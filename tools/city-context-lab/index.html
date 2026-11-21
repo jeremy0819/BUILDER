@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BUILDER · City Context Lab</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-K1/Z/cw/fE5nmC04FCrIcKl2zczMJKGXW/tekEm+TQg='; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="./os-unified.css"><link rel="stylesheet" href="./city-context-lab/lab.css">
+  <script type="importmap">{"imports":{"three":"./city-context-lab/vendor/three.module.min.js"}}</script>
+  <script type="module" src="./city-context-lab/lab.mjs"></script>
+</head>
+<body class="uros-unified">
+  <header><strong>BUILDER <span>City Context Lab · 0.7 Preview</span></strong><span class="label">Synthetic / Demo Geometry · 未綁定案件</span><a href="./dashboard.html">返回①基地</a></header>
+  <div class="intro"><h1>街廓情境 3D</h1><p>同一個合成老街廓，切換「現況／老宅延壽／危老／都更」四種路徑，或左右對照，看量體分棟、開放空間與周邊脈絡的差異。這裡只呈現合成幾何，不計算容積、財務或法規門檻；案件數字以四步流程的 Core 結果為準。</p></div>
+  <main>
+    <section class="viewer" aria-label="合成街廓檢視">
+      <div class="toolbar" role="toolbar" aria-label="路徑與視角">
+        <div class="modes" role="group" aria-label="重建路徑">
+          <button data-scenario="now" aria-pressed="false">現況</button><button data-scenario="renovate" aria-pressed="false">老宅延壽</button>
+          <button data-scenario="dangerous" aria-pressed="false">危老</button><button data-scenario="urban" aria-pressed="true">都更</button>
+        </div>
+        <button id="compare" aria-pressed="false" title="左側固定為現況，右側為目前選取的路徑">和現況對照</button>
+        <button id="iso" aria-pressed="true">立體</button><button id="top" aria-pressed="false">俯視</button>
+        <button id="zoom-in" aria-label="放大" title="放大">＋</button><button id="zoom-out" aria-label="縮小" title="縮小">−</button>
+        <button id="frame-block" title="回到街廓">街廓</button><button id="frame-district" title="看整個周邊">周邊</button>
+        <button id="reset" title="恢復視角、路徑與圖層">重設</button>
+        <details id="layers"><summary>圖層</summary><div class="layer-body">
+          <label><input type="checkbox" data-layer="zoning">土地使用分區</label>
+          <label><input type="checkbox" data-layer="roads">道路層級</label>
+          <label><input type="checkbox" data-layer="walk">步行動線</label>
+          <label><input type="checkbox" data-layer="disaster">防災動線與避難</label>
+          <label><input type="checkbox" data-layer="age">屋齡（合成年份）</label>
+          <label><input type="checkbox" data-layer="labels" checked>標籤</label>
+          <div id="zone-legend" class="legend" hidden><span class="z-res">住宅區</span><span class="z-com">商業區</span><span class="z-park">公園</span><span class="z-school">學校</span></div>
+        </div></details>
+      </div>
+      <div id="scene" tabindex="0" aria-label="合成街廓與周邊量體" aria-describedby="interaction-help">
+        <div id="labels" class="labels" aria-hidden="true"></div>
+        <div id="compare-tags" class="compare-tags" hidden><span class="tag-left">現況</span><span class="tag-right" id="compare-right">都更（整體）</span></div>
+        <button id="divider" class="divider" role="slider" aria-label="左右對照分割線" aria-valuemin="8" aria-valuemax="92" aria-valuenow="50" hidden>⟷</button>
+      </div>
+      <div id="fallback" hidden role="status">無法使用 3D 檢視，合成資料仍列於下方。</div>
+      <div id="interaction-help" class="interaction-help"><span>拖曳旋轉 · 滾輪縮放 · 點量體看資料</span><span>對照模式：拖曳中間分割線，或聚焦後用左右方向鍵。</span></div>
+      <div class="caption"><span id="viewer-status" role="status">載入中</span><span>合成示意 · 非真實基地／核定圖說／案件量體</span></div>
+    </section>
+    <aside id="object-inspector" aria-label="路徑與物件資料">
+      <h2 class="aside-title" id="scenario-title">都更（整體）</h2>
+      <ul id="scenario-notes" class="notes"></ul>
+      <dl><dt>最高點</dt><dd id="scenario-height">—</dd><dt>主要量體</dt><dd id="scenario-count">—</dd><dt>周邊建物</dt><dd id="context-count">—</dd></dl>
+      <h2 id="selection">尚未選取</h2>
+      <dl><dt>物件 ID</dt><dd id="object-id">—</dd><dt>高度</dt><dd id="object-height">—</dd><dt>年份</dt><dd id="object-year">—</dd><dt>屬於</dt><dd id="object-scenario">—</dd><dt>資料來源</dt><dd>Synthetic / Demo Geometry</dd><dt>座標</dt><dd id="coordinate-system">—</dd><dt>正式案件</dt><dd>未綁定</dd></dl>
+      <details open><summary>幾何溯源</summary><dl><dt>來源版本</dt><dd id="source-version">—</dd><dt>產生時間</dt><dd id="generated-at">—</dd><dt>geometry_hash</dt><dd id="geometry-hash">—</dd><dt>input_hash</dt><dd>未綁定</dd></dl></details>
+      <details><summary>四種路徑的合成量體</summary><table><caption>平面範圍為 [X0, Z0, X1, Z1]；高度欄為頂部標高。所有數值的單位為 m，皆為示意值。</caption><thead><tr><th scope="col">路徑</th><th scope="col">量體</th><th scope="col">範圍</th><th scope="col">高度</th></tr></thead><tbody id="scenario-rows"></tbody></table></details>
+      <p class="boundary">量體高度是外部教學沙盒的示意值，不由容積、面積或樓層推導；同意門檻、獎勵與財務請看四步流程與 M9.2 法規路徑。檢視操作不寫入案件或操作歷程。</p>
+    </aside>
+  </main>
+</body></html>
