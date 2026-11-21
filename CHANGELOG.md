@@ -5,7 +5,7 @@
 
 ## Unreleased — 2026-09-26 OS 0.7.0 工作批次
 
-- 2026-11-21 新增獨立合成「街廓情境 3D」實驗頁（`tools/city-context-lab/`）：同一合成老街廓切換現況／老宅延壽／危老／都更並可左右對照，附分區、道路層級、步行與防災圖層。只呈現合成幾何，不計算容積、財務或法規門檻；沿用 three 0.180 供應鏈與原型資源預算（≤12 draw calls、<2,000 triangles、無陰影）。新增 Gate 25 與 Gate 19 瀏覽器驗證；未接四步、未進 Pages（組裝與嵌入待核准）。整合提案與法規路徑候選資料見 `docs/architecture/CITY_CONTEXT_INTEGRATION_PROPOSAL.md`、`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`。Core、凍結 Schema、部署設定不變。
+- 2026-11-21 新增獨立、說明用的合成「街廓情境 3D」實驗頁（`tools/city-context-lab/`，第二個 Three.js 實驗頁，合併前需核准 ADR 範圍延伸）：同一合成老街廓切換現況／老宅延壽／危老／都更並可和現況左右對照，附分區、道路層級、步行、防災與合成屋齡分組圖層及圖例。只呈現合成幾何，不計算容積、財務或法規門檻，不判定申請資格；沿用 three 0.180 供應鏈，資源預算以每一幀計（含對照模式，≤12 draw calls、<2,000 triangles、無陰影、無貼圖；實測最差 9 calls、1,578 triangles）。新增 Gate 25（字詞與存取防護，非公式偵測）與 Gate 19 瀏覽器驗證；未接四步、未進 Pages（組裝與嵌入待核准）。整合提案與法規路徑候選資料見 `docs/architecture/CITY_CONTEXT_INTEGRATION_PROPOSAL.md`、`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`。Core、凍結 Schema、部署設定不變。
 
 - 2026-10-07 整合主管 Dashboard／建案引導與 main 的 M9 候選證據交付；兩份新增契約共同納入凍結檢核，合計 24 檔。待審核分支不代表已部署。
 
