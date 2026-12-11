@@ -78,13 +78,13 @@
 .sbx-chart-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:12.5px;color:var(--mute)}
 .sbx-chart-h b{color:var(--ink);margin-right:4px}
 .sbx-chart .lg::before{content:"";display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px;background:currentColor}
-.sbx-chart .lg.c1{color:var(--strand)} .sbx-chart .lg.c2{color:var(--amber)} .sbx-chart .lg.c3{color:var(--warn)}
+.sbx-chart .lg.c1{color:var(--strand)} .sbx-chart .lg.c2{color:var(--amber)} .sbx-chart .lg.c3{color:var(--ink)}
 .sbx-chart svg{display:block;overflow:visible}
 .sbx-chart .g{stroke:var(--line);stroke-width:1}
 .sbx-chart .t{fill:var(--mute);font-size:10.5px;font-family:var(--mono)}
 .sbx-chart path{fill:none;stroke-width:2;stroke-linejoin:round}
-.sbx-chart path.c1{stroke:var(--strand)} .sbx-chart path.c2{stroke:var(--amber)} .sbx-chart path.c3{stroke:var(--warn)}
-.sbx-chart circle.c1{fill:var(--strand)} .sbx-chart circle.c2{fill:var(--amber)} .sbx-chart circle.c3{fill:var(--warn)}
+.sbx-chart path.c1{stroke:var(--strand)} .sbx-chart path.c2{stroke:var(--amber)} .sbx-chart path.c3{stroke:var(--ink)}
+.sbx-chart circle.c1{fill:var(--strand)} .sbx-chart circle.c2{fill:var(--amber)} .sbx-chart circle.c3{fill:var(--ink)}
 
 @media(min-width:900px){
   html:has(body.sbx-home),body.sbx-home{height:100%}
