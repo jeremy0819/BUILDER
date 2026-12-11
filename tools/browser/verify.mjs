@@ -58,7 +58,9 @@ try {
   await home.locator('#evidence-add').click();
   check(await home.locator('#evidence-list .evidence-item').count()===1&&(await home.locator('#evidence-list').innerText()).includes('觀察紀錄 · 未核驗'),'manual observation retains an unverified label');
   check(await home.evaluate(hash=>CaseBus.activeRecord().snap.input_hash===hash&&CaseBus.activeRecord().evidence_facts[0].verification_status==='unverified',evidenceHash),'evidence entry leaves Core identity and verification unchanged');
-  await home.getByRole('link',{name:'＋ 建立新案件'}).click();
+  // Wait for the navigation to finish; checking right after the click reads the page while it is still unloading.
+  await Promise.all([home.waitForURL(/\/index\.html\?new=1/),home.getByRole('link',{name:'＋ 建立新案件'}).click()]);
+  await home.locator('#entry').waitFor({state:'visible'});
   check(await home.locator('#entry').isVisible()&&await home.locator('#pm-resume').isHidden(),'new case opens a fresh quick evaluation');
   await home.waitForFunction(()=>{const b=document.getElementById('btn-go');return !b.disabled&&b.textContent.includes('快速評估');},{},{timeout:120000});
   const beforeQuick=await home.evaluate(()=>localStorage.getItem('uros.workflow.v1'));
@@ -408,10 +410,10 @@ try {
   check(await page.evaluate(()=>localStorage.getItem('uros.workflow.v1'))===factualBefore,'complete sandbox play preserves factual consent records');
   await page.waitForTimeout(450);
   await page.screenshot({path:resolve(artifacts,'people-settlement-desktop.png'),fullPage:true});
-  await page.locator('#uros-stepnav a[href="report.html"]').click();
-  await page.waitForFunction(()=>!document.getElementById('analysis-run').disabled,{},{timeout:150000});
+  await Promise.all([page.waitForURL(/\/report\.html/),page.locator('#uros-stepnav a[href="report.html"]').click()]);
+  await page.waitForFunction(()=>{const b=document.getElementById('analysis-run');return !!b&&!b.disabled;},{},{timeout:150000});
   await page.locator('#analysis-run').click();
-  await page.waitForFunction(()=>document.getElementById('analysis-status').textContent.startsWith('分析完成'),{},{timeout:120000});
+  await page.waitForFunction(()=>(document.getElementById('analysis-status')?.textContent||'').startsWith('分析完成'),{},{timeout:120000});
   check(await page.locator('#export-strategy').isEnabled(),'four-step journey ends with a current Core strategy');
   check(await page.locator('#household-observations').getAttribute('open')===null,'return to Decision keeps household details collapsed');
   await page.waitForTimeout(450);await page.screenshot({path:resolve(artifacts,'decision-finished-desktop.png'),fullPage:true});
