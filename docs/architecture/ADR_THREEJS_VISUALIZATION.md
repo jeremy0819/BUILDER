@@ -10,6 +10,8 @@
 
 2026-09-27 使用者明確要求 3D 在專案工作區內呈現，因此首頁、案件工作室與①基地頁可嵌入同一合成頁的 `?embed=1` 版本。父頁不 import Three.js、不傳遞案件資料、hash 或選配資料；子文件仍只載入固定合成 fixture。這是同源子文件的呈現隔離，並非安全沙箱。頁面持續標示「合成場景 · 非本案量體」，不將展示改稱正式案件 Viewer；②③④不需要此依賴。
 
+2026-12-11 使用者指示「將 BUILDER 首頁改為沙盒介面」（分支 `claude/sandbox-home`，未合併前不部署）：首頁左側以同源 iframe 嵌入合成街廓實驗頁（`tools/city-context-lab/`，`city-context-lab.html?embed=1&stage=1`），右側為章節面板。延續 09-27 的原則：父頁不 import Three.js、不傳案件資料；子頁只接受同源父頁的「情境＋示範塔樓層數」幾何指令，資源預算不變（每幀 ≤ 12 draw calls、< 2,000 triangles，預覽超出樓層時多 1 個量體）。這同時是對第二個合成實驗頁的核准；合併前請確認。
+
 ## 決策範圍
 
 允許在 `tools/spatial-prototype/` 建立 synthetic-only 測試頁，以獨立 loopback origin 運行。

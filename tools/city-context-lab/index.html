@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BUILDER · City Context Lab</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-K1/Z/cw/fE5nmC04FCrIcKl2zczMJKGXW/tekEm+TQg='; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="./os-unified.css"><link rel="stylesheet" href="./city-context-lab/lab.css">
+  <script type="importmap">{"imports":{"three":"./city-context-lab/vendor/three.module.min.js"}}</script>
+  <script type="module" src="./city-context-lab/lab.mjs"></script>
+</head>
+<body class="uros-unified">
+  <header><strong>BUILDER <span>City Context Lab · 0.7 Preview</span></strong><span class="label">Synthetic / Demo Geometry · 未綁定案件</span><a href="./dashboard.html">返回①基地</a></header>
+  <div class="intro"><h1>街廓情境 3D</h1><p>同一個合成老街廓，切換「現況／老宅延壽／危老／都更」四種路徑，或和現況左右對照，看量體分棟、開放空間與周邊脈絡的差異。這是說明用的合成場景：不計算容積、面積、財務或法規門檻，也不判定任何建物的申請資格；案件數字以四步流程的 Core 結果為準。</p></div>
+  <main>
+    <section class="viewer" aria-label="合成街廓檢視">
+      <div class="toolbar" role="toolbar" aria-label="路徑與視角">
+        <div class="modes" role="group" aria-label="重建路徑">
+          <button data-scenario="now" aria-pressed="false">現況</button><button data-scenario="renovate" aria-pressed="false">老宅延壽</button>
+          <button data-scenario="dangerous" aria-pressed="false">危老</button><button data-scenario="urban" aria-pressed="true">都更</button>
+        </div>
+        <button id="compare" aria-pressed="false" title="左側固定為現況，右側為目前選取的路徑">和現況對照</button>
+        <button id="iso" aria-pressed="true">立體</button><button id="top" aria-pressed="false">俯視</button>
+        <button id="zoom-in" aria-label="放大" title="放大">＋</button><button id="zoom-out" aria-label="縮小" title="縮小">−</button>
+        <button id="frame-block" title="回到街廓">街廓</button><button id="frame-district" title="看整個周邊">周邊</button>
+        <button id="reset" title="恢復視角、路徑、圖層與選取">重設</button>
+        <details id="layers"><summary>圖層</summary><div class="layer-body">
+          <label><input type="checkbox" data-layer="zoning">土地使用分區</label>
+          <label><input type="checkbox" data-layer="roads">道路層級</label>
+          <label><input type="checkbox" data-layer="walk">步行動線</label>
+          <label><input type="checkbox" data-layer="disaster">防災動線與避難</label>
+          <label><input type="checkbox" data-layer="age">屋齡分組（合成）</label>
+          <label><input type="checkbox" data-layer="labels" checked>標籤</label>
+        </div></details>
+        <button id="inspect" hidden aria-expanded="false" aria-controls="object-inspector">路徑資料</button>
+      </div>
+      <div id="scene" tabindex="0" aria-label="合成街廓與周邊量體" aria-describedby="interaction-help">
+        <div id="labels" class="labels" aria-hidden="true"></div>
+        <div id="compare-tags" class="compare-tags" hidden><span class="tag-left">現況</span><span class="tag-right" id="compare-right">都更（整體）</span></div>
+        <div id="divider" class="divider" role="slider" tabindex="0" aria-label="左右對照分割線" aria-orientation="horizontal" aria-valuemin="8" aria-valuemax="92" aria-valuenow="50" aria-valuetext="左側 50%" hidden><span aria-hidden="true">⟷</span></div>
+        <div id="legends" class="legends">
+          <div id="zone-legend" class="legend" hidden><b>土地使用分區（合成）</b><span class="sw z-res">住宅區</span><span class="sw z-com">商業區</span><span class="sw z-park">公園</span><span class="sw z-school">學校</span></div>
+          <div id="road-legend" class="legend" hidden><b>道路層級（合成）</b><span class="sw r-emergency">緊急道路</span><span class="sw r-rescue">救援輸送</span><span class="sw r-aux">避難輔助</span><span class="sw r-lane">巷道</span></div>
+          <div id="walk-legend" class="legend" hidden><span class="sw l-walk">步行動線：基地到生活設施（合成）</span></div>
+          <div id="disaster-legend" class="legend" hidden><b>防災（合成）</b><span class="sw l-evac">防災動線</span><span class="sw l-refuge">避難空間</span></div>
+          <div id="age-legend" class="legend" hidden><b>屋齡分組（合成・示意）</b><span class="sw a-lt15">15 年內</span><span class="sw a-15-30">15–30 年</span><span class="sw a-30-45">30–45 年</span><span class="sw a-45plus">45 年以上</span><small>合成資料的分組，不是危老或老宅延壽的資格判定。</small></div>
+        </div>
+      </div>
+      <div id="fallback" hidden role="status">無法使用 3D 檢視，合成資料仍列於路徑資料。</div>
+      <div id="interaction-help" class="interaction-help"><span>拖曳旋轉 · 滾輪縮放 · 點量體看資料</span><span>觸控：單指旋轉、雙指平移／縮放。鍵盤：聚焦畫布後用方向鍵平移；量體也可從路徑資料的清單選取。</span><span>對照模式：拖曳中間分割線，或聚焦分割線後用方向鍵、Home、End。</span></div>
+      <div class="caption"><span id="viewer-status" role="status">載入中</span><span>合成示意 · 非真實基地／核定圖說／案件量體</span></div>
+    </section>
+    <aside id="object-inspector" aria-label="路徑與物件資料">
+      <div class="inspector-heading"><h2 class="aside-title" id="scenario-title">都更（整體）</h2><button id="close-inspector" hidden aria-label="關閉路徑資料">×</button></div>
+      <ul id="scenario-notes" class="notes"></ul>
+      <dl><dt>最高點</dt><dd id="scenario-height">—</dd><dt>主要量體</dt><dd id="scenario-count">—</dd><dt>周邊建物</dt><dd id="context-count">—</dd></dl>
+      <h3 class="list-title" id="object-list-title">這條路徑的量體</h3>
+      <div id="object-list" class="objects" role="group" aria-labelledby="object-list-title"></div>
+      <h2 id="selection" aria-live="polite">尚未選取</h2>
+      <dl><dt>物件 ID</dt><dd id="object-id">—</dd><dt>高度</dt><dd id="object-height">—</dd><dt>屋齡分組</dt><dd id="object-age">—</dd><dt>屬於</dt><dd id="object-scenario">—</dd><dt>資料來源</dt><dd>Synthetic / Demo Geometry</dd><dt>座標</dt><dd id="coordinate-system">—</dd><dt>正式案件</dt><dd>未綁定</dd></dl>
+      <details open><summary>幾何溯源</summary><dl><dt>來源版本</dt><dd id="source-version">—</dd><dt>產生時間</dt><dd id="generated-at">—</dd><dt>geometry_hash</dt><dd id="geometry-hash">—</dd><dt>input_hash</dt><dd>未綁定</dd></dl></details>
+      <details><summary>四種路徑的合成量體</summary><table><caption>平面範圍為 [X0, Z0, X1, Z1]；高度欄為頂部標高。所有數值的單位為 m，皆為示意值。</caption><thead><tr><th scope="col">路徑</th><th scope="col">量體</th><th scope="col">範圍</th><th scope="col">高度</th></tr></thead><tbody id="scenario-rows"></tbody></table></details>
+      <details><summary>周邊建物（合成）</summary><table><caption>平面範圍為 [X0, Z0, X1, Z1]，單位 m。屋齡分組是合成資料，不是資格判定。</caption><thead><tr><th scope="col">建物</th><th scope="col">範圍</th><th scope="col">高度</th><th scope="col">屋齡分組</th></tr></thead><tbody id="context-rows"></tbody></table></details>
+      <p class="boundary">量體高度是外部教學沙盒的示意值，原樣複製到合成 fixture；本頁不計算容積、面積、財務或法規門檻，也不判定申請資格。同意門檻、獎勵與財務以四步流程的 Core 結果為準。檢視操作不寫入案件或操作歷程。</p>
+    </aside>
+  </main>
+</body></html>

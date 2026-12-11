@@ -1,3 +1,4 @@
+<!doctype html>
 <meta charset="utf-8">
 <script src="studio-theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -165,9 +166,16 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
 <link rel="stylesheet" href="builder-studio.css">
 <link rel="stylesheet" href="pm-workflow.css">
 <link rel="stylesheet" href="home-onboarding.css">
+<link rel="stylesheet" href="home-sandbox.css">
 
-<body class="studio-home">
-<div class="wrap">
+<body class="studio-home sbx-home">
+<div class="sbx-shell">
+<!-- 3D 舞台：合成街廓（同源子頁，本頁不載入 three.js）。只收情境與示範塔樓層數，不傳案件資料。 -->
+<section class="sbx-stage" aria-label="合成街廓 3D">
+  <iframe id="sbx-frame" src="city-context-lab.html?embed=1&amp;stage=1" title="合成街廓 3D：現況、老宅延壽、危老與都更（合成場景，非本案量體）"></iframe>
+</section>
+<aside class="sbx-panel" aria-label="BUILDER 首頁">
+<div class="wrap sbx-head">
   <header>
     <span class="brand"><span data-home-icon="map" aria-hidden="true"></span><b>BUILDER</b> / 工作室</span>
     <a class="home-command" href="executive-dashboard.html"><span data-home-icon="chart" aria-hidden="true"></span>主管 Dashboard</a>
@@ -179,6 +187,15 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
       <span class="chip" title="計算核心來源">runtime <span data-uros-runtime>—</span></span>
     </div></details>
   </header>
+  <nav class="sbx-tabs" role="tablist" aria-label="首頁章節">
+    <button type="button" role="tab" id="tab-work" aria-controls="pane-work" aria-selected="true">工作台</button>
+    <button type="button" role="tab" id="tab-demo" aria-controls="pane-demo" aria-selected="false" tabindex="-1">示範街廓・四步</button>
+    <button type="button" role="tab" id="tab-market" aria-controls="pane-market" aria-selected="false" tabindex="-1">房市</button>
+    <button type="button" role="tab" id="tab-learn" aria-controls="pane-learn" aria-selected="false" tabindex="-1">教學沙盒</button>
+  </nav>
+</div>
+<div class="sbx-pane" id="pane-work" role="tabpanel" aria-labelledby="tab-work">
+<div class="wrap">
 
   <div class="hero"><div><span class="stage-eyebrow">都市更新決策工作台</span><h1>BUILDER 工作室</h1><p>基地、財務與地主資訊，從上次停下的地方繼續。</p></div><a class="home-command" id="hero-overview" href="overview.html" hidden><span data-home-icon="folder" aria-hidden="true"></span>案件總覽</a></div>
   <section class="pm-resume" id="pm-resume" hidden aria-label="繼續案件">
@@ -237,7 +254,6 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
     每一格都標了來源：<b>Core</b>＝計算核心產出、<b>輸入</b>＝你填的事實、<b>決策引擎</b>＝Decision Engine 判定。
     取不到就顯示「—」，介面不會自己算一個給你看。
   </div>
-  <details class="pm-spatial-tool"><summary>3D 操作展示 · 合成場景，非本案量體</summary><section data-spatial-stage></section></details>
 
   <details class="more">
     <summary>案件檔案與進階工具</summary>
@@ -295,6 +311,12 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
           <a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener">BUILDER</a></span>
   </footer>
 </div>
+</div>
+<div class="sbx-pane" id="pane-demo" role="tabpanel" aria-labelledby="tab-demo" hidden></div>
+<div class="sbx-pane" id="pane-market" role="tabpanel" aria-labelledby="tab-market" hidden></div>
+<div class="sbx-pane" id="pane-learn" role="tabpanel" aria-labelledby="tab-learn" hidden></div>
+</aside>
+</div>
 
 <script src="version.js"></script>
 <script src="security.js"></script>
@@ -307,7 +329,6 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
 <script src="case-bus.js"></script>
 <script src="pm-workflow.js"></script>
 <script src="home-onboarding.js"></script>
-<script src="spatial-stage.js"></script>
 <script src="core-runtime.js"></script>
 <script src="demo-cases.js"></script>
 <script src="demo-case.js"></script>
@@ -585,9 +606,11 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
       就緒 = true; 失敗 = false;
       狀態("Core " + (m.core_version || "") + " 就緒", true);
       試算();
+      document.dispatchEvent(new Event("home-core-ready"));
     },
     onError: function(m){
       就緒 = false; 失敗 = true;
+      document.dispatchEvent(new Event("home-core-failed"));
       狀態(人話(m.msg || "未知錯誤"), false, m.msg || "");
       畫讀數(null);
       /* 算不出來 ≠ 連你打的字都不能存。基地面積、容積率是**抄謄本抄來的事實**，
@@ -601,7 +624,13 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
     }
   });
 
+  /* 首頁的「示範街廓」章（home-sandbox.js）共用這一個 Core Worker，不另起一份。 */
+  window.HomeCore = { runtime: function(){ return RT; }, ready: function(){ return 就緒 && !失敗; }, failed: function(){ return 失敗; } };
+
   /* 別的分頁改了案件，這裡跟著動（連動不只在同一頁內）。 */
   B.onChange(function(){ if(有既有){ 畫四步(); } });
 })();
 </script>
+<script src="demo-block.js"></script>
+<script src="market-snapshot.js"></script>
+<script src="home-sandbox.js"></script>
