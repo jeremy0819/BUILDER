@@ -4,7 +4,7 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2026-10-07｜PR #42 整合 main 後的實測基準）
+> ### 現況（2026-12-11｜main `a4eb9df` 實測基準）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|
@@ -35,9 +35,11 @@
 >
 > **2026-10-06 main 已合併 PR #43**：M9.0／M9.1 候選證據基礎與模型狀態揭露；人工紀錄一律未核驗，
 > 不提升 Data Status、不修改 Core／Decision。M9.2 以後尚未交付，沒有正式 M9 tag。
-> **PR #42 待使用者審核**：主管 Dashboard、首頁圖示與數字建案引導；已接入上述 M9 main 更新。
-> 不自動合併／部署。Site Geometry 為獨立 PR #41，勿與 M9 或合成 3D 展示混同。
-> 收尾交接見 `docs/releases/WORKSTATION_HANDOFF-2026-10-07.md`。
+> **PR #42（主管 Dashboard、首頁圖示與數字建案引導）2026-10-07 已合併；PR #41（Site Geometry 提案）2026-10-10 已合併。**
+> 目前沒有開啟中的 PR。收尾交接見 `docs/releases/WORKSTATION_HANDOFF-2026-10-07.md`。
+> **CI 狀態**：main 自 2026-10-10 起為紅（Gate 19 瀏覽器測試的時序競態）；2026-11 起 `ubuntu-latest` 改為 26.04，
+> Playwright 1.58.2 無法安裝瀏覽器，所有分支在 Gate 19 前即失敗。修正與全庫盤點見
+> `docs/architecture/REPO_STATUS-2026-12.md`。
 >
 > **P3 未開工**——開工 Gate 卡在「stage_tree 存活率僅 n=1 錨定」與「真實清冊 PII 隔離方案未定案」。
 
