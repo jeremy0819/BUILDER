@@ -9,6 +9,8 @@ from prepare_spatial_prototype import check, DEST
 
 ROOT = Path(__file__).resolve().parents[1]
 LAB_FILES = ("lab.css", "lab.mjs", "fixture.mjs", "core-fixture.json")
+# The synthetic city context lab is the homepage's 3D stage (embedded same-origin; the homepage never imports three).
+CITY_LAB_FILES = ("lab.css", "lab.mjs", "fixture.mjs")
 VENDOR_FILES = ("three.module.min.js", "three.core.min.js", "OrbitControls.js", "LICENSE")
 
 
@@ -32,8 +34,16 @@ def build(output):
         shutil.copyfile(lab / name, dest / name)
     for name in VENDOR_FILES:
         shutil.copyfile(DEST / name, dest / "vendor" / name)
+    city = ROOT / "tools/city-context-lab"
+    city_dest = output / "city-context-lab"
+    (city_dest / "vendor").mkdir(parents=True)
+    shutil.copyfile(city / "index.html", output / "city-context-lab.html")
+    for name in CITY_LAB_FILES:
+        shutil.copyfile(city / name, city_dest / name)
+    for name in VENDOR_FILES:
+        shutil.copyfile(DEST / name, city_dest / "vendor" / name)
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    (output / "build-info.json").write_text(json.dumps({"commit": sha, "spatial_prototype": "synthetic-only"}), encoding="utf-8")
+    (output / "build-info.json").write_text(json.dumps({"commit": sha, "spatial_prototype": "synthetic-only", "city_context_lab": "synthetic-only"}), encoding="utf-8")
     size = sum(p.stat().st_size for p in output.rglob("*") if p.is_file())
     print(json.dumps({"output": str(output), "commit": sha, "bytes": size}))
     return output

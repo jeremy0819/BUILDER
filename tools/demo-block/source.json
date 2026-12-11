@@ -1,0 +1,738 @@
+{
+ "_note": "示範街廓（虛構）的 Core 輸入來源。幾何與住戶沿用外部教學沙盒的合成資料；不是任何真實基地或案件。由 tools/build_demo_block.py 產生 apps/web/demo-block.js。",
+ "site": {
+  "area": 2560,
+  "far": 3
+ },
+ "design": {
+  "podium": [
+   {
+    "id": "1F",
+    "counted": 900,
+    "h": 4.5
+   },
+   {
+    "id": "2F",
+    "counted": 900,
+    "h": 4.2
+   }
+  ],
+  "podium_gross": 1092,
+  "tower_plate": 600,
+  "tower_counted": 510,
+  "typ_h": 3.2,
+  "balcony": 40,
+  "lobby": 25,
+  "stair": 24,
+  "units_per_floor": 8,
+  "basement_area": 1512,
+  "roof_area": 80,
+  "share_ratio": 0.34,
+  "shop_ping": 120
+ },
+ "market": {
+  "price_old": 48,
+  "car_price": 230,
+  "rent": 3,
+  "relocation_months": 60,
+  "shop_price": 128
+ },
+ "buildings": [
+  {
+   "id": "A",
+   "name": "A 棟公寓"
+  },
+  {
+   "id": "B",
+   "name": "B 棟公寓"
+  },
+  {
+   "id": "C",
+   "name": "C 棟公寓"
+  },
+  {
+   "id": "D",
+   "name": "D 棟公寓"
+  },
+  {
+   "id": "E",
+   "name": "E 排透天"
+  },
+  {
+   "id": "F",
+   "name": "F 排街屋"
+  }
+ ],
+ "units": [
+  {
+   "id": "A-1F-1",
+   "bld": "A",
+   "floor": 1,
+   "kind": "shop",
+   "label": "A 棟公寓 1 樓之 1（店面）",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1.9
+  },
+  {
+   "id": "A-1F-2",
+   "bld": "A",
+   "floor": 1,
+   "kind": "shop",
+   "label": "A 棟公寓 1 樓之 2（店面）",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1.9
+  },
+  {
+   "id": "A-1F-3",
+   "bld": "A",
+   "floor": 1,
+   "kind": "shop",
+   "label": "A 棟公寓 1 樓之 3（店面）",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1.9
+  },
+  {
+   "id": "A-1F-4",
+   "bld": "A",
+   "floor": 1,
+   "kind": "shop",
+   "label": "A 棟公寓 1 樓之 4（店面）",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1.9
+  },
+  {
+   "id": "A-2F-1",
+   "bld": "A",
+   "floor": 2,
+   "kind": "flat",
+   "label": "A 棟公寓 2 樓之 1",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1
+  },
+  {
+   "id": "A-2F-2",
+   "bld": "A",
+   "floor": 2,
+   "kind": "flat",
+   "label": "A 棟公寓 2 樓之 2",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1
+  },
+  {
+   "id": "A-2F-3",
+   "bld": "A",
+   "floor": 2,
+   "kind": "flat",
+   "label": "A 棟公寓 2 樓之 3",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1
+  },
+  {
+   "id": "A-2F-4",
+   "bld": "A",
+   "floor": 2,
+   "kind": "flat",
+   "label": "A 棟公寓 2 樓之 4",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1
+  },
+  {
+   "id": "A-3F-1",
+   "bld": "A",
+   "floor": 3,
+   "kind": "flat",
+   "label": "A 棟公寓 3 樓之 1",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.98
+  },
+  {
+   "id": "A-3F-2",
+   "bld": "A",
+   "floor": 3,
+   "kind": "flat",
+   "label": "A 棟公寓 3 樓之 2",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.98
+  },
+  {
+   "id": "A-3F-3",
+   "bld": "A",
+   "floor": 3,
+   "kind": "flat",
+   "label": "A 棟公寓 3 樓之 3",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.98
+  },
+  {
+   "id": "A-3F-4",
+   "bld": "A",
+   "floor": 3,
+   "kind": "flat",
+   "label": "A 棟公寓 3 樓之 4",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.98
+  },
+  {
+   "id": "A-4F-1",
+   "bld": "A",
+   "floor": 4,
+   "kind": "flat",
+   "label": "A 棟公寓 4 樓之 1",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.95
+  },
+  {
+   "id": "A-4F-2",
+   "bld": "A",
+   "floor": 4,
+   "kind": "flat",
+   "label": "A 棟公寓 4 樓之 2",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.95
+  },
+  {
+   "id": "A-4F-3",
+   "bld": "A",
+   "floor": 4,
+   "kind": "flat",
+   "label": "A 棟公寓 4 樓之 3",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.95
+  },
+  {
+   "id": "A-4F-4",
+   "bld": "A",
+   "floor": 4,
+   "kind": "flat",
+   "label": "A 棟公寓 4 樓之 4",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.95
+  },
+  {
+   "id": "A-5F-1",
+   "bld": "A",
+   "floor": 5,
+   "kind": "flat",
+   "label": "A 棟公寓 5 樓之 1",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.93
+  },
+  {
+   "id": "A-5F-2",
+   "bld": "A",
+   "floor": 5,
+   "kind": "flat",
+   "label": "A 棟公寓 5 樓之 2",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.93
+  },
+  {
+   "id": "A-5F-3",
+   "bld": "A",
+   "floor": 5,
+   "kind": "flat",
+   "label": "A 棟公寓 5 樓之 3",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.93
+  },
+  {
+   "id": "A-5F-4",
+   "bld": "A",
+   "floor": 5,
+   "kind": "flat",
+   "label": "A 棟公寓 5 樓之 4",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.93
+  },
+  {
+   "id": "B-1F-1",
+   "bld": "B",
+   "floor": 1,
+   "kind": "shop",
+   "label": "B 棟公寓 1 樓之 1（店面）",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1.9
+  },
+  {
+   "id": "B-1F-2",
+   "bld": "B",
+   "floor": 1,
+   "kind": "shop",
+   "label": "B 棟公寓 1 樓之 2（店面）",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1.9
+  },
+  {
+   "id": "B-1F-3",
+   "bld": "B",
+   "floor": 1,
+   "kind": "shop",
+   "label": "B 棟公寓 1 樓之 3（店面）",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1.9
+  },
+  {
+   "id": "B-1F-4",
+   "bld": "B",
+   "floor": 1,
+   "kind": "shop",
+   "label": "B 棟公寓 1 樓之 4（店面）",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1.9
+  },
+  {
+   "id": "B-2F-1",
+   "bld": "B",
+   "floor": 2,
+   "kind": "flat",
+   "label": "B 棟公寓 2 樓之 1",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1
+  },
+  {
+   "id": "B-2F-2",
+   "bld": "B",
+   "floor": 2,
+   "kind": "flat",
+   "label": "B 棟公寓 2 樓之 2",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1
+  },
+  {
+   "id": "B-2F-3",
+   "bld": "B",
+   "floor": 2,
+   "kind": "flat",
+   "label": "B 棟公寓 2 樓之 3",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1
+  },
+  {
+   "id": "B-2F-4",
+   "bld": "B",
+   "floor": 2,
+   "kind": "flat",
+   "label": "B 棟公寓 2 樓之 4",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 1
+  },
+  {
+   "id": "B-3F-1",
+   "bld": "B",
+   "floor": 3,
+   "kind": "flat",
+   "label": "B 棟公寓 3 樓之 1",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.98
+  },
+  {
+   "id": "B-3F-2",
+   "bld": "B",
+   "floor": 3,
+   "kind": "flat",
+   "label": "B 棟公寓 3 樓之 2",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.98
+  },
+  {
+   "id": "B-3F-3",
+   "bld": "B",
+   "floor": 3,
+   "kind": "flat",
+   "label": "B 棟公寓 3 樓之 3",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.98
+  },
+  {
+   "id": "B-3F-4",
+   "bld": "B",
+   "floor": 3,
+   "kind": "flat",
+   "label": "B 棟公寓 3 樓之 4",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.98
+  },
+  {
+   "id": "B-4F-1",
+   "bld": "B",
+   "floor": 4,
+   "kind": "flat",
+   "label": "B 棟公寓 4 樓之 1",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.95
+  },
+  {
+   "id": "B-4F-2",
+   "bld": "B",
+   "floor": 4,
+   "kind": "flat",
+   "label": "B 棟公寓 4 樓之 2",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.95
+  },
+  {
+   "id": "B-4F-3",
+   "bld": "B",
+   "floor": 4,
+   "kind": "flat",
+   "label": "B 棟公寓 4 樓之 3",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.95
+  },
+  {
+   "id": "B-4F-4",
+   "bld": "B",
+   "floor": 4,
+   "kind": "flat",
+   "label": "B 棟公寓 4 樓之 4",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.95
+  },
+  {
+   "id": "B-5F-1",
+   "bld": "B",
+   "floor": 5,
+   "kind": "flat",
+   "label": "B 棟公寓 5 樓之 1",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.93
+  },
+  {
+   "id": "B-5F-2",
+   "bld": "B",
+   "floor": 5,
+   "kind": "flat",
+   "label": "B 棟公寓 5 樓之 2",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.93
+  },
+  {
+   "id": "B-5F-3",
+   "bld": "B",
+   "floor": 5,
+   "kind": "flat",
+   "label": "B 棟公寓 5 樓之 3",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.93
+  },
+  {
+   "id": "B-5F-4",
+   "bld": "B",
+   "floor": 5,
+   "kind": "flat",
+   "label": "B 棟公寓 5 樓之 4",
+   "m2": 84,
+   "ping": 25.41,
+   "fac": 0.93
+  },
+  {
+   "id": "C-1F-1",
+   "bld": "C",
+   "floor": 1,
+   "kind": "flat",
+   "label": "C 棟公寓 1 樓之 1",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 1.05
+  },
+  {
+   "id": "C-1F-2",
+   "bld": "C",
+   "floor": 1,
+   "kind": "flat",
+   "label": "C 棟公寓 1 樓之 2",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 1.05
+  },
+  {
+   "id": "C-1F-3",
+   "bld": "C",
+   "floor": 1,
+   "kind": "flat",
+   "label": "C 棟公寓 1 樓之 3",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 1.05
+  },
+  {
+   "id": "C-2F-1",
+   "bld": "C",
+   "floor": 2,
+   "kind": "flat",
+   "label": "C 棟公寓 2 樓之 1",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 1
+  },
+  {
+   "id": "C-2F-2",
+   "bld": "C",
+   "floor": 2,
+   "kind": "flat",
+   "label": "C 棟公寓 2 樓之 2",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 1
+  },
+  {
+   "id": "C-2F-3",
+   "bld": "C",
+   "floor": 2,
+   "kind": "flat",
+   "label": "C 棟公寓 2 樓之 3",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 1
+  },
+  {
+   "id": "C-3F-1",
+   "bld": "C",
+   "floor": 3,
+   "kind": "flat",
+   "label": "C 棟公寓 3 樓之 1",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 0.98
+  },
+  {
+   "id": "C-3F-2",
+   "bld": "C",
+   "floor": 3,
+   "kind": "flat",
+   "label": "C 棟公寓 3 樓之 2",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 0.98
+  },
+  {
+   "id": "C-3F-3",
+   "bld": "C",
+   "floor": 3,
+   "kind": "flat",
+   "label": "C 棟公寓 3 樓之 3",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 0.98
+  },
+  {
+   "id": "C-4F-1",
+   "bld": "C",
+   "floor": 4,
+   "kind": "flat",
+   "label": "C 棟公寓 4 樓之 1",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 0.95
+  },
+  {
+   "id": "C-4F-2",
+   "bld": "C",
+   "floor": 4,
+   "kind": "flat",
+   "label": "C 棟公寓 4 樓之 2",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 0.95
+  },
+  {
+   "id": "C-4F-3",
+   "bld": "C",
+   "floor": 4,
+   "kind": "flat",
+   "label": "C 棟公寓 4 樓之 3",
+   "m2": 96,
+   "ping": 29.04,
+   "fac": 0.95
+  },
+  {
+   "id": "D-1F-1",
+   "bld": "D",
+   "floor": 1,
+   "kind": "flat",
+   "label": "D 棟公寓 1 樓之 1",
+   "m2": 120,
+   "ping": 36.3,
+   "fac": 1.05
+  },
+  {
+   "id": "D-1F-2",
+   "bld": "D",
+   "floor": 1,
+   "kind": "flat",
+   "label": "D 棟公寓 1 樓之 2",
+   "m2": 120,
+   "ping": 36.3,
+   "fac": 1.05
+  },
+  {
+   "id": "D-2F-1",
+   "bld": "D",
+   "floor": 2,
+   "kind": "flat",
+   "label": "D 棟公寓 2 樓之 1",
+   "m2": 120,
+   "ping": 36.3,
+   "fac": 1
+  },
+  {
+   "id": "D-2F-2",
+   "bld": "D",
+   "floor": 2,
+   "kind": "flat",
+   "label": "D 棟公寓 2 樓之 2",
+   "m2": 120,
+   "ping": 36.3,
+   "fac": 1
+  },
+  {
+   "id": "D-3F-1",
+   "bld": "D",
+   "floor": 3,
+   "kind": "flat",
+   "label": "D 棟公寓 3 樓之 1",
+   "m2": 120,
+   "ping": 36.3,
+   "fac": 0.98
+  },
+  {
+   "id": "D-3F-2",
+   "bld": "D",
+   "floor": 3,
+   "kind": "flat",
+   "label": "D 棟公寓 3 樓之 2",
+   "m2": 120,
+   "ping": 36.3,
+   "fac": 0.98
+  },
+  {
+   "id": "D-4F-1",
+   "bld": "D",
+   "floor": 4,
+   "kind": "flat",
+   "label": "D 棟公寓 4 樓之 1",
+   "m2": 120,
+   "ping": 36.3,
+   "fac": 0.95
+  },
+  {
+   "id": "D-4F-2",
+   "bld": "D",
+   "floor": 4,
+   "kind": "flat",
+   "label": "D 棟公寓 4 樓之 2",
+   "m2": 120,
+   "ping": 36.3,
+   "fac": 0.95
+  },
+  {
+   "id": "E1",
+   "bld": "E",
+   "floor": 0,
+   "kind": "house",
+   "label": "E 排透天 第 1 戶（2 層透天）",
+   "m2": 122.67,
+   "ping": 37.107,
+   "fac": 1.2
+  },
+  {
+   "id": "E2",
+   "bld": "E",
+   "floor": 0,
+   "kind": "house",
+   "label": "E 排透天 第 2 戶（2 層透天）",
+   "m2": 122.67,
+   "ping": 37.107,
+   "fac": 1.2
+  },
+  {
+   "id": "E3",
+   "bld": "E",
+   "floor": 0,
+   "kind": "house",
+   "label": "E 排透天 第 3 戶（2 層透天）",
+   "m2": 122.67,
+   "ping": 37.107,
+   "fac": 1.2
+  },
+  {
+   "id": "F1",
+   "bld": "F",
+   "floor": 0,
+   "kind": "house",
+   "label": "F 排街屋 第 1 戶（3 層透天）",
+   "m2": 168,
+   "ping": 50.82,
+   "fac": 1.2
+  },
+  {
+   "id": "F2",
+   "bld": "F",
+   "floor": 0,
+   "kind": "house",
+   "label": "F 排街屋 第 2 戶（3 層透天）",
+   "m2": 168,
+   "ping": 50.82,
+   "fac": 1.2
+  },
+  {
+   "id": "F3",
+   "bld": "F",
+   "floor": 0,
+   "kind": "house",
+   "label": "F 排街屋 第 3 戶（3 層透天）",
+   "m2": 168,
+   "ping": 50.82,
+   "fac": 1.2
+  },
+  {
+   "id": "F4",
+   "bld": "F",
+   "floor": 0,
+   "kind": "house",
+   "label": "F 排街屋 第 4 戶（3 層透天）",
+   "m2": 168,
+   "ping": 50.82,
+   "fac": 1.2
+  }
+ ]
+}

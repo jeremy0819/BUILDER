@@ -45,3 +45,14 @@ def test_city_lab_import_map_hash_matches_page_and_server(monkeypatch):
     assert digest == server.MAP_HASH
     meta = re.search(r'Content-Security-Policy" content="([^"]+)"', html).group(1)
     assert f"'sha256-{digest}'" in meta
+
+
+def test_preview_server_serves_the_homepage_stage(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import serve_web
+    handler = object.__new__(serve_web.Handler)
+    assert Path(handler.translate_path("/city-context-lab.html")) == ROOT / "tools/city-context-lab/index.html"
+    assert Path(handler.translate_path("/city-context-lab/lab.mjs")) == ROOT / "tools/city-context-lab/lab.mjs"
+    assert Path(handler.translate_path("/city-context-lab/vendor/three.module.min.js")) == serve_web.ARTIFACTS / "spatial-vendor/three.module.min.js"
+    for path in ("/city-context-lab/README.md", "/city-context-lab/../../LICENSE", "/city-context-lab/vendor/three.lock.json"):
+        assert Path(handler.translate_path(path)) == serve_web.WEB / "__invalid_path__", path

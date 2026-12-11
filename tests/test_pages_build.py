@@ -54,6 +54,10 @@ def test_pages_assembly_and_overwrite_guard(tmp_path, monkeypatch):
     lab.mkdir(parents=True)
     for name in (*builder.LAB_FILES, "index.html", "private.txt"):
         (lab / name).write_text(name, encoding="utf-8")
+    city = tmp_path / "tools/city-context-lab"
+    city.mkdir(parents=True)
+    for name in (*builder.CITY_LAB_FILES, "index.html", "README.md"):
+        (city / name).write_text(name, encoding="utf-8")
     builder.DEST.mkdir()
     for name in builder.VENDOR_FILES:
         (builder.DEST / name).write_text(name, encoding="utf-8")
@@ -61,6 +65,11 @@ def test_pages_assembly_and_overwrite_guard(tmp_path, monkeypatch):
     assert (output / "index.html").read_text() == "production"
     assert (output / "spatial-prototype.html").is_file()
     assert not (output / "spatial-prototype/private.txt").exists()
+    assert (output / "city-context-lab.html").read_text() == "index.html"
+    assert all((output / "city-context-lab" / name).is_file() for name in builder.CITY_LAB_FILES)
+    assert all((output / "city-context-lab/vendor" / name).is_file() for name in builder.VENDOR_FILES)
+    assert not (output / "city-context-lab/README.md").exists()
+    assert json.loads((output / "build-info.json").read_text())["city_context_lab"] == "synthetic-only"
     assert json.loads((output / "build-info.json").read_text())["commit"] == "a" * 40
     with pytest.raises(ValueError, match="never overwritten"):
         builder.build(output)

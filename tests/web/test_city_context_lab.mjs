@@ -102,8 +102,16 @@ check("CSP pins the import map and blocks remote connections", () => {
   assert.ok(!/unsafe-eval|unsafe-inline|https?:/.test(csp));
 });
 check("lab source below 96 KiB", () => assert.ok(readdirSync(lab).reduce((n, f) => n + statSync(resolve(lab, f)).size, 0) < 98304));
-const prod = readdirSync(resolve(root, "apps/web")).filter(f => /\.(js|html)$/.test(f)).map(f => readFileSync(resolve(root, "apps/web", f), "utf8")).join("\n");
-check("four-step pages do not reference the lab yet", () => assert.ok(!/city-context-lab/.test(prod)));
+// Only the homepage embeds the lab (its 3D stage, per the 2026-12-11 instruction); the four-step pages do not.
+const webFiles = readdirSync(resolve(root, "apps/web")).filter(f => /\.(js|html)$/.test(f));
+const referencing = webFiles.filter(f => /city-context-lab/.test(readFileSync(resolve(root, "apps/web", f), "utf8"))).sort();
+check("only the homepage stage references the lab", () => assert.equal(referencing.join(), "home-sandbox.js,index.html"));
+check("stage messages are accepted only from the same-origin parent frame", () => {
+  assert.match(source, /if \(!stage \|\| e\.source !== parent \|\| e\.origin !== location\.origin\) return;/);
+  assert.match(source, /d\.type !== "builder-stage"/);
+  assert.match(source, /parent\.postMessage\(\{type: "builder-stage-ready"\}, location\.origin\)/);
+});
+check("tower preview accepts only bounded integer floors and a floor height", () => assert.match(source, /int\(t\.floors, 1, 40\) && int\(t\.fit, 0, 40\) && typeof t\.typH === "number"/));
 check("fallback keeps the data tables", () => assert.ok(source.includes("webglcontextlost") && source.includes("fallback(") && html.includes("scenario-rows") && html.includes("context-rows")));
 
 console.log(`CITY CONTEXT LAB HEADLESS: ${count} passed`);

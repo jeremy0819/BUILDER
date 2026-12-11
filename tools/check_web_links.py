@@ -11,6 +11,11 @@ import os
 from urllib.parse import unquote
 
 WEB = "apps/web"
+# Pages 組裝時才放進站內的頁面（tools/build_pages.py）：連結到這些頁面時，改查其來源檔是否存在。
+組裝頁 = {
+    "spatial-prototype.html": "tools/spatial-prototype/index.html",
+    "city-context-lab.html": "tools/city-context-lab/index.html",
+}
 連結樣式 = re.compile(r'(?:href|src)\s*=\s*["\']([^"\']+)["\']', re.IGNORECASE)
 
 
@@ -46,7 +51,8 @@ def main() -> int:
                     continue
                 目標路徑 = os.path.normpath(os.path.join(根, 相對))
                 檢查數 += 1
-                if not os.path.exists(目標路徑):
+                站內 = os.path.relpath(目標路徑, WEB).replace(os.sep, "/")
+                if not os.path.exists(目標路徑) and not (站內 in 組裝頁 and os.path.exists(組裝頁[站內])):
                     壞連結.append(f"{頁路徑} → {目標}（找不到 {目標路徑}）")
     if 壞連結:
         print(f"❌ Gate4 FAIL：{len(壞連結)} 個死連結：")

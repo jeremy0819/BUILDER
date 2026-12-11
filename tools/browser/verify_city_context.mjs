@@ -47,7 +47,7 @@ try {
   const {page, external, errors, response} = await open(context);
   await ready(page);
   const csp = response.headers()["content-security-policy"];
-  check(csp.includes("connect-src 'self'") && csp.includes("frame-ancestors 'none'"), "same-origin CSP");
+  check(csp.includes("connect-src 'self'") && csp.includes("frame-ancestors 'self'"), "same-origin CSP; only same-origin pages may frame the lab");
   check((await context.request.get(origin + "/dashboard.html")).status() === 404 && (await context.request.get(origin + "/runtime/")).status() === 404, "lab server serves no product or runtime paths");
   check((await page.locator(".label").innerText()).includes("Synthetic"), "synthetic label persistent");
   check(await page.locator("#geometry-hash").innerText() !== "—", "geometry hash present");
@@ -208,6 +208,34 @@ try {
   check(await g.page.locator("#object-id").innerText() === "weilao-P3" && (await g.page.locator("#object-height").innerText()).includes("28.8"), "fallback object list shows synthetic object data");
   check(await g.page.locator("#context-rows tr").count() === fixture.context.length, "fallback keeps the context table");
   check(g.errors.length === 0 && g.external.length === 0, "WebGL fallback has no errors or external requests");
+
+  // Stage mode: the homepage frame previews a tower height through same-origin messages only.
+  const stageCtx = await browser.newContext({viewport: {width: 1200, height: 800}});
+  const sp = await open(stageCtx);
+  await ready(sp.page);
+  await sp.page.evaluate(() => {const f = document.createElement("iframe"); f.id = "stageFrame"; f.width = "900"; f.height = "600"; f.src = "/?embed=1&stage=1"; document.body.append(f);});
+  const frame = await (await sp.page.waitForSelector("#stageFrame")).contentFrame();
+  await frame.waitForFunction(() => !!window.cityDiagnostics, {}, {timeout: 30000});
+  const post = msg => sp.page.evaluate(m => document.getElementById("stageFrame").contentWindow.postMessage(m, location.origin), msg);
+  await post({type: "builder-stage", scenario: "urban", tower: {floors: 23, fit: 19, typH: 3.2}});
+  await frame.waitForFunction(() => cityDiagnostics().urbanInstances === 4);
+  await settle(frame); let fd = await diag(frame);
+  check(fd.scenario === "urban" && fd.tower.floors === 23 && fd.tower.fit === 19, "stage frame applies the parent's tower preview");
+  check(withinBudget(fd) && fd.triangles === expected(fd) + 12, "over-height preview adds one box and stays within budget");
+  check(fd.visibleLabels.some(t => t.includes("88.3 m")), "preview label follows the previewed height");
+  await frame.evaluate(() => window.postMessage({type: "builder-stage", tower: null}, "*"));
+  await sp.page.waitForTimeout(150);
+  check((await diag(frame)).urbanInstances === 4, "messages that do not come from the parent frame are ignored");
+  await post({type: "builder-stage", tower: {floors: 23.5, fit: 19, typH: 3.2}});
+  await frame.waitForFunction(() => cityDiagnostics().urbanInstances === 3);
+  check((await diag(frame)).tower === null, "invalid tower input clears the preview instead of drawing it");
+  await post({type: "builder-stage", tower: {floors: 17, fit: 19, typH: 3.2}});
+  await frame.waitForFunction(() => cityDiagnostics().tower && cityDiagnostics().tower.floors === 17);
+  check((await diag(frame)).urbanInstances === 3, "a feasible tower draws no over-height box");
+  await sp.page.evaluate(() => window.postMessage({type: "builder-stage", tower: {floors: 23, fit: 19, typH: 3.2}}, location.origin));
+  await sp.page.waitForTimeout(150);
+  check((await diag(sp.page)).tower === null, "the standalone lab ignores stage messages");
+  check(sp.errors.length === 0 && sp.external.length === 0, "stage mode has no errors or external requests");
 
   // Missing vendor file: fall back to the tables, never to a CDN.
   const broken = await browser.newContext({viewport: {width: 1200, height: 900}});

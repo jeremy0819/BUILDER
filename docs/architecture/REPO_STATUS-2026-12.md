@@ -66,7 +66,7 @@
 ## 6. 進行中的工作
 
 - `claude/city-context-lab`：合成街廓 3D 實驗頁、Gate 25、整合提案（`CITY_CONTEXT_INTEGRATION_PROPOSAL.md`）。待決：核准第二個 Three.js 實驗頁、Pages 接線與①嵌入。
-- `claude/sandbox-home`：依使用者 2026-12-11 指示把首頁改為沙盒式介面（建立在上一條分支之上）。
+- `claude/sandbox-home`：依使用者 2026-12-11 指示把首頁改為沙盒式介面（建立在上一條分支之上，並合併 `claude/repo-health`）。首頁＝左側合成街廓 3D（同源子頁）＋右側章節面板；示範街廓四步的數字全部由瀏覽器內 Core 算出；本機全部 Gate 通過（verify_home 75 項、verify_pages 66 項、verify_city_context 76 項）。
 
 ## 7. 建議優先序
 

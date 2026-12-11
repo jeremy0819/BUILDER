@@ -33,6 +33,22 @@ class Handler(SimpleHTTPRequestHandler):
             if relative in allowed and target.is_relative_to(base.resolve()):
                 return str(target)
             return str(WEB / "__invalid_path__")
+        # The homepage's 3D stage: the synthetic city context lab (same allowlist as the Pages build).
+        if decoded == "/city-context-lab.html":
+            return str(ROOT / "tools/city-context-lab/index.html")
+        if decoded.startswith("/city-context-lab/"):
+            if decoded.startswith("/city-context-lab/vendor/"):
+                base = ARTIFACTS / "spatial-vendor"
+                relative = decoded.removeprefix("/city-context-lab/vendor/")
+                allowed = {"three.module.min.js", "three.core.min.js", "OrbitControls.js", "LICENSE"}
+            else:
+                base = ROOT / "tools/city-context-lab"
+                relative = decoded.removeprefix("/city-context-lab/")
+                allowed = {"lab.css", "lab.mjs", "fixture.mjs"}
+            target = (base / relative).resolve()
+            if relative in allowed and target.is_relative_to(base.resolve()):
+                return str(target)
+            return str(WEB / "__invalid_path__")
         base = ARTIFACTS if decoded.startswith("/runtime/") else WEB
         target = (base / decoded.lstrip("/")).resolve()
         if not target.is_relative_to(base.resolve()):

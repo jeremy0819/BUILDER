@@ -51,7 +51,7 @@ class Handler(WebHandler):
         self.send_header("Content-Security-Policy", "default-src 'self'; "
                          f"script-src 'self' 'sha256-{MAP_HASH}'; "
                          "style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; "
-                         "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+                         "base-uri 'none'; frame-ancestors 'self'; form-action 'none'")
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 

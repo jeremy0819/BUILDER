@@ -5,6 +5,9 @@
 
 ## Unreleased — 2026-09-26 OS 0.7.0 工作批次
 
+- 2026-12-11 首頁改為沙盒介面（使用者指示）：左側同源嵌入合成街廓 3D（`city-context-lab.html?embed=1&stage=1`，首頁本身不載入 three.js），右側章節面板＝工作台（原首頁內容與流程不變）／示範街廓・四步（示範輸入表 `apps/web/demo-block.js` 送進與工作台共用的瀏覽器內 Core，數字全為 Core 結果；設計超出允建容積時 3D 以紅色樓層預覽）／房市（儀表板 2026-11-21 快照）／教學沙盒（逐項獎勵、日照、城市模擬留在 BUILDER 外）。Pages 組裝與本機預覽加入實驗頁；Gate 4 認得組裝頁；新增 `test_home_sandbox.mjs`（Gate 18）、`test_demo_block.py`、首頁與 Pages 瀏覽器檢查。Core、凍結 Schema 不變。
+- 2026-12-11 CI 修正：固定 ubuntu-24.04（26.04 無法安裝 Playwright 瀏覽器）、修正三處瀏覽器測試時序競態；新增 `docs/architecture/REPO_STATUS-2026-12.md` 全庫盤點。
+
 - 2026-11-21 新增獨立、說明用的合成「街廓情境 3D」實驗頁（`tools/city-context-lab/`，第二個 Three.js 實驗頁，合併前需核准 ADR 範圍延伸）：同一合成老街廓切換現況／老宅延壽／危老／都更並可和現況左右對照，附分區、道路層級、步行、防災與合成屋齡分組圖層及圖例。只呈現合成幾何，不計算容積、財務或法規門檻，不判定申請資格；沿用 three 0.180 供應鏈，資源預算以每一幀計（含對照模式，≤12 draw calls、<2,000 triangles、無陰影、無貼圖；實測最差 9 calls、1,578 triangles）。新增 Gate 25（字詞與存取防護，非公式偵測）與 Gate 19 瀏覽器驗證；未接四步、未進 Pages（組裝與嵌入待核准）。整合提案與法規路徑候選資料見 `docs/architecture/CITY_CONTEXT_INTEGRATION_PROPOSAL.md`、`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`。Core、凍結 Schema、部署設定不變。
 
 - 2026-10-07 整合主管 Dashboard／建案引導與 main 的 M9 候選證據交付；兩份新增契約共同納入凍結檢核，合計 24 檔。待審核分支不代表已部署。
