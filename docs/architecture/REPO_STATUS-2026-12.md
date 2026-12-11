@@ -60,18 +60,18 @@
 |---|---|
 | `CLAUDE.md` 現況段寫「PR #42 待使用者審核」 | 已過時（#42 於 10-07、#41 於 10-10 合併）；本分支已更新，舊版備份於 `docs/backups/CLAUDE-2026-12-11.md` |
 | `CLAUDE.md` 寫「真實校準一律 `/local_calibration/`（gitignored）」 | 與第 3 節事實不符，待第 3 節處理後即一致 |
-| `index.html`、`dashboard.html`、`workspace.html`、`os-simulator.html` 沒有 `<!doctype html>` | 以 quirks mode 渲染；補上前需逐頁實測版面，列為後續 |
+| `dashboard.html`、`workspace.html`、`os-simulator.html` 沒有 `<!doctype html>`（`index.html` 已隨沙盒首頁補上） | 以 quirks mode 渲染；補上前需逐頁實測版面，列為後續 |
 | `apps/web/demo-cases.js` 5,076 行（124 KB）內嵌合成示範資料 | 可改為獨立 JSON 並按需載入，非急迫 |
 
 ## 6. 進行中的工作
 
-- `claude/city-context-lab`：合成街廓 3D 實驗頁、Gate 25、整合提案（`CITY_CONTEXT_INTEGRATION_PROPOSAL.md`）。待決：核准第二個 Three.js 實驗頁、Pages 接線與①嵌入。
-- `claude/sandbox-home`：依使用者 2026-12-11 指示把首頁改為沙盒式介面（建立在上一條分支之上，並合併 `claude/repo-health`）。首頁＝左側合成街廓 3D（同源子頁）＋右側章節面板；示範街廓四步的數字全部由瀏覽器內 Core 算出；本機全部 Gate 通過（verify_home 75 項、verify_pages 66 項、verify_city_context 76 項）。
+- `claude/city-context-lab`：合成街廓 3D 實驗頁、Gate 25、整合提案（`CITY_CONTEXT_INTEGRATION_PROPOSAL.md`）。已併入 `claude/sandbox-home`，隨 PR #45 進 main。
+- `claude/sandbox-home`：依使用者 2026-12-11 指示把首頁改為沙盒式介面（建立在上一條分支之上；PR #45）。首頁＝左側合成街廓 3D（同源子頁）＋右側章節面板；示範街廓四步的數字全部由瀏覽器內 Core 算出；本機全部 Gate 通過（verify_home 75 項、verify_pages 66 項、verify_city_context 76 項）。
 
 ## 7. 建議優先序
 
 1. **第 3 節**：取消追蹤含真實段名的檔案、補 Gate 0 守衛（需核准；歷史改寫另行決定）。
-2. 合併 `claude/repo-health`，讓 CI 恢復可信。
-3. 審查 `claude/city-context-lab` 與 `claude/sandbox-home`（3D 首頁），決定是否部署。
+2. ~~合併 `claude/repo-health`，讓 CI 恢復可信。~~ 已完成：PR #44（2026-12-11）。
+3. ~~審查 `claude/city-context-lab` 與 `claude/sandbox-home`（3D 首頁），決定是否部署。~~ 使用者 2026-12-11 指示合併：PR #45。
 4. M9.2 官方條文核對後更新 `law_db`（黃金測試期望值若需變動須另行核准）。
 5. GitHub Actions 版本升級、補 `<!doctype html>`、示範資料拆檔。
