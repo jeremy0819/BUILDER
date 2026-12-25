@@ -43,8 +43,11 @@ node tools/browser/verify_city_context.mjs
   context buildings are listed in a table; the compare divider is a keyboard slider (arrows, Home, End) that
   never moves the camera.
 - Missing WebGL, a lost context or missing vendor files fall back to the synthetic data tables; never to a CDN.
-- Homepage stage mode (`?embed=1&stage=1`): the BUILDER homepage frames the lab (same origin; the server sends
-  `frame-ancestors 'self'`). Only messages from the same-origin parent frame are accepted: a scenario id and a
-  bounded tower preview `{floors, fit, typH}`. Floors above `fit` are drawn as one red box; nothing else changes.
+- Homepage 3D stage (`stage.html`, `stage.mjs`, `stage.css`, published as `city-stage.html`): a separate page that
+  draws the same `fixture.mjs` as a white card model on a cutting mat. The homepage frames it (same origin) and sends
+  its full state in every `builder-stage` message: path, bounded tower preview `{floors, fit, typH}`, a two-colour
+  split, the highlighted old home, label texts, camera focus and panel insets. The stage validates each field, draws
+  it and replies only with `builder-stage-ready`, `builder-stage-pick` (label id) or `builder-stage-failed`.
+  It computes no result, reads no case and stores nothing. Budget: ADR addendum 2026-12-25.
 - Integration plan, pending decisions and ready-to-apply wiring:
   `docs/architecture/CITY_CONTEXT_INTEGRATION_PROPOSAL.md`.

@@ -46,9 +46,11 @@ try{
   await page.setViewportSize({width:1440,height:1000});
   // A fresh browser has no case: enter through the visible synthetic-demo action.
   await page.goto(base+"index.html");
-  await page.waitForFunction(()=>{try{return !!document.getElementById('sbx-frame').contentWindow.cityDiagnostics;}catch(e){return false;}},{},{timeout:60000});
-  check(await page.evaluate(()=>document.getElementById('sbx-frame').contentWindow.location.pathname.endsWith('/BUILDER/city-context-lab.html')&&typeof window.THREE==='undefined'),'published homepage stage loads the synthetic lab under the project prefix');
-  check(await page.locator('#entry').isVisible()&&await page.locator('#pm-resume').isHidden(),'first visit starts with quick evaluation');
+  await page.waitForFunction(()=>{try{return !!document.getElementById('sbx-frame').contentWindow.stageDiagnostics;}catch(e){return false;}},{},{timeout:60000});
+  check(await page.evaluate(()=>document.getElementById('sbx-frame').contentWindow.location.pathname.endsWith('/BUILDER/city-stage.html')&&typeof window.THREE==='undefined'),'published homepage loads the synthetic 3D stage under the project prefix');
+  check(await page.locator('#pane-city').isVisible(),'published first visit opens the city');
+  await page.locator('#tab-work').click();
+  check(await page.locator('#entry').isVisible()&&await page.locator('#pm-resume').isHidden(),'the case tab starts with quick evaluation');
   await page.waitForFunction(()=>!document.getElementById('btn-go').disabled,{},{timeout:120000});
   if((await page.locator('#btn-go').innerText()).includes('快速評估')){
     await page.locator('#btn-go').click();

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BUILDER · 模型桌</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-K1/Z/cw/fE5nmC04FCrIcKl2zczMJKGXW/tekEm+TQg='; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="./city-context-lab/stage.css">
+  <script type="importmap">{"imports":{"three":"./city-context-lab/vendor/three.module.min.js"}}</script>
+  <script type="module" src="./city-context-lab/stage.mjs"></script>
+</head>
+<body>
+  <div id="scene" tabindex="0" role="application" aria-label="合成街廓 3D 模型。拖曳旋轉、滾輪或雙指縮放；方向鍵平移。" aria-describedby="caption"></div>
+  <div id="labels"></div>
+  <div id="corner">
+    <div id="legend" hidden><b>屋齡（合成示意，不是資格判定）</b><span class="k k4">45 年以上</span><span class="k k3">30–45 年</span><span class="k k2">15–30 年</span><span class="k k1">15 年內</span></div>
+    <p id="caption">合成街廓 · 非真實基地或案件量體</p>
+  </div>
+  <div id="view" role="group" aria-label="視角">
+    <button type="button" id="zoom-in" aria-label="放大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" id="zoom-out" aria-label="縮小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button type="button" id="top" aria-label="俯視" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg></button>
+    <button type="button" id="reset" aria-label="回到預設視角"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/></svg></button>
+  </div>
+  <p id="fallback" role="status" hidden>這台裝置無法顯示 3D。右側面板的資料與試算照常可用。</p>
+</body></html>

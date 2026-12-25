@@ -248,7 +248,7 @@ try {
 
   const recovery=await browser.newContext();
   await recovery.addInitScript(()=>{Object.defineProperty(window,'showSaveFilePicker',{value:undefined,configurable:true});});
-  const savePage=await recovery.newPage();await savePage.goto(origin+'/index.html');
+  const savePage=await recovery.newPage();await savePage.goto(origin+'/index.html#work');
   await savePage.locator('#backup-status').waitFor();
   await savePage.evaluate(async rec=>{
     CaseBus.upsert(rec);
@@ -268,7 +268,7 @@ try {
   check(!!await savePage.evaluate(()=>CaseStore.meta('uros.last_backup_at')),'confirmed download persists last_backup_at');
   check(await savePage.evaluate(async doc=>{const before=localStorage.getItem('uros.workflow.v1');try{await BrowserBackup.restore(doc);return false;}catch{return before===localStorage.getItem('uros.workflow.v1');}},backupDoc),'restore refuses populated browser without changing data');
 
-  const fresh=await browser.newContext(),restorePage=await fresh.newPage();await restorePage.goto(origin+'/index.html');
+  const fresh=await browser.newContext(),restorePage=await fresh.newPage();await restorePage.goto(origin+'/index.html#work');
   await restorePage.waitForFunction(()=>document.querySelector('#backup-status')?.textContent==='尚無有效備份紀錄');
   restorePage.on('dialog',dialog=>dialog.accept());
   await restorePage.locator('#browser-backup details summary').first().click();
@@ -357,8 +357,9 @@ try {
   const phone=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
     userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"});
   const phonePage=await phone.newPage();
-  for(const route of ["index.html","dashboard.html","evaluator.html","os-simulator.html","report.html"]){
+  for(const route of ["index.html","index.html#work","dashboard.html","evaluator.html","os-simulator.html","report.html"]){
     await phonePage.goto(origin+"/"+route,{waitUntil:"domcontentloaded"});
+    if(route.includes("#"))await phonePage.reload({waitUntil:"domcontentloaded"}); // a hash change alone does not reload
     await phonePage.waitForTimeout(900);
     const m=await phonePage.evaluate(()=>{
       // 觸控目標只計真正的控制項；句中的行內文字連結由 WCAG 2.5.8 明文豁免

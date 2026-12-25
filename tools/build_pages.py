@@ -9,8 +9,8 @@ from prepare_spatial_prototype import check, DEST
 
 ROOT = Path(__file__).resolve().parents[1]
 LAB_FILES = ("lab.css", "lab.mjs", "fixture.mjs", "core-fixture.json")
-# The synthetic city context lab is the homepage's 3D stage (embedded same-origin; the homepage never imports three).
-CITY_LAB_FILES = ("lab.css", "lab.mjs", "fixture.mjs")
+# The synthetic district: the full lab page plus the homepage's 3D stage (embedded same-origin; the homepage never imports three).
+CITY_LAB_FILES = ("lab.css", "lab.mjs", "stage.css", "stage.mjs", "fixture.mjs")
 VENDOR_FILES = ("three.module.min.js", "three.core.min.js", "OrbitControls.js", "LICENSE")
 
 
@@ -38,6 +38,7 @@ def build(output):
     city_dest = output / "city-context-lab"
     (city_dest / "vendor").mkdir(parents=True)
     shutil.copyfile(city / "index.html", output / "city-context-lab.html")
+    shutil.copyfile(city / "stage.html", output / "city-stage.html")
     for name in CITY_LAB_FILES:
         shutil.copyfile(city / name, city_dest / name)
     for name in VENDOR_FILES:

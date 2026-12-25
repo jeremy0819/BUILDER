@@ -12,6 +12,10 @@
 
 2026-12-11 使用者指示「將 BUILDER 首頁改為沙盒介面」（分支 `claude/sandbox-home`，未合併前不部署）：首頁左側以同源 iframe 嵌入合成街廓實驗頁（`tools/city-context-lab/`，`city-context-lab.html?embed=1&stage=1`），右側為章節面板。延續 09-27 的原則：父頁不 import Three.js、不傳案件資料；子頁只接受同源父頁的「情境＋示範塔樓層數」幾何指令，資源預算不變（每幀 ≤ 12 draw calls、< 2,000 triangles，預覽超出樓層時多 1 個量體）。這同時是對第二個合成實驗頁的核准；合併前請確認。
 
+2026-12-25 使用者指示「優化當前介面，整體使用上太複雜……介面要再有設計感」（分支 `claude/model-desk`，未合併前不部署）：首頁改嵌專用舞台頁 `city-stage.html`（原始檔 `tools/city-context-lab/stage.html|css|mjs`），取代前一則的 `embed=1&stage=1` 模式；該模式的程式已自 `lab.mjs` 移除。舞台與實驗頁共用同一份合成 fixture、同一套 vendor、CSP 與 import map。父頁仍不載入 Three.js，只以同源 `postMessage` 傳遞畫面狀態：情境、示範塔樓的樓層數、以 Core 回傳比例切分的雙色段、標籤文字與鏡頭位置；不傳案件資料。舞台不計算、不讀案件、不寫儲存。
+
+**舞台資源預算（與下方原型／實驗頁預算分開，待使用者確認）**：draw calls ≤ 16、triangles < 8,000（實測 6／約 2,500）；像素比上限 1.5；按需 render，閒置不渲染。與「無動態陰影、無動畫」的差異有兩項：(1) 使用一張靜態陰影圖，`autoUpdate=false`，只在幾何改變時重算一次；(2) 切換時有短暫的鏡頭移動與量體生長，結束即停止渲染，系統設定「減少動態效果」時直接跳到結果。仍無貼圖、外部模型、外部請求。低階手機實機效能尚未量測。
+
 ## 決策範圍
 
 允許在 `tools/spatial-prototype/` 建立 synthetic-only 測試頁，以獨立 loopback origin 運行。

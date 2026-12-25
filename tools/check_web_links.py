@@ -15,6 +15,7 @@ WEB = "apps/web"
 組裝頁 = {
     "spatial-prototype.html": "tools/spatial-prototype/index.html",
     "city-context-lab.html": "tools/city-context-lab/index.html",
+    "city-stage.html": "tools/city-context-lab/stage.html",
 }
 連結樣式 = re.compile(r'(?:href|src)\s*=\s*["\']([^"\']+)["\']', re.IGNORECASE)
 

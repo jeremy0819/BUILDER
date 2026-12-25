@@ -2,22 +2,15 @@
 <meta charset="utf-8">
 <script src="studio-theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>URBAN RENEWAL OS · 都市更新作業系統</title>
+<title>BUILDER · 都市更新決策工作台</title>
 <style>
-/* ————————————————————————————————————————————————
-   URBAN RENEWAL OS — 起始介面（OS shell）
-   ------------------------------------------------------------------
-   改版理由（使用者回饋）：舊版開場是「點選示範案 A～D」——那要求使用者先看懂
-   四個他沒見過的案子，才輪到自己的地。順序反了。
-   新版：**先問你的地**（四個你一定知道的數字）→ Core 立刻算 → 四步同步亮起來。
-   示範案降級為次要入口（想看別人的案子再點）。
-
-   兩條紀律（沿用，未鬆動）：
+/* 首頁（OS shell）。版面在 home-sandbox.css：整頁是 3D 模型桌，右側一張面板、三個分頁。
+   本檔只保留「我的案件」工作台的表單與讀數樣式。
+   兩條紀律（未鬆動）：
      · 本頁零公式：所有數字都來自 core-runtime（Pyodide 跑同一份 core/redcf）。
        核心還沒就緒時顯示「計算中」，**絕不先給一個估算值頂著**。
      · 四步連動由 case-bus.js 提供：同一份 engine 輸入、同一份 Core result，
-       四步各自 verbatim 取用。UI 不得自行換算。
-———————————————————————————————————————————————— */
+       四步各自 verbatim 取用。UI 不得自行換算。 */
 :root{
   --bg:#0a0d12; --panel:#11161d; --panel2:#0d1117; --line:#1f2833; --line2:#2a3644;
   --ink:#dce6ec; --mute:#6d7c88; --dim:#43505a;
@@ -46,13 +39,6 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 .stats{display:flex;gap:7px;flex-wrap:wrap;font-family:var(--mono);font-size:10px}
 .chip{border:1px solid var(--line2);color:var(--mute);border-radius:999px;padding:3px 10px;letter-spacing:.06em}
 .chip.hot{border-color:var(--strand-dim);color:var(--strand)}
-
-.hero{text-align:center;padding:34px 10px 6px}
-.logo{font-family:var(--mono);font-weight:700;font-size:clamp(30px,5.6vw,52px);
-  letter-spacing:.12em;margin:0 0 2px}
-.logo b{color:var(--strand)}
-.logo .os{color:var(--dim);font-size:.42em;vertical-align:.62em;letter-spacing:.3em;margin-left:8px}
-.tagline{font-family:var(--serif);font-size:15px;color:var(--mute);letter-spacing:.2em;margin:4px 0 0}
 
 /* ── 開場：問四個你知道的數字 ───────────────────────────── */
 .start{margin:26px 0 0;background:linear-gradient(135deg,#0d1b1f 0%,var(--panel2) 60%);
@@ -122,25 +108,6 @@ details.adv .q input{font-size:14px}
 .prov{margin-top:12px;font-family:var(--mono);font-size:10px;color:var(--dim);line-height:1.7}
 .prov b{color:var(--mute);font-weight:400}
 
-details.more{margin-top:26px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-details.more>summary{cursor:pointer;list-style:none;padding:14px 18px;font-family:var(--mono);font-size:11px;
-  letter-spacing:.2em;color:var(--mute);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
-details.more>summary::-webkit-details-marker{display:none}
-details.more>summary::after{content:"▾ 展開";color:var(--dim);font-size:10px}
-details.more[open]>summary::after{content:"▴ 收合"}
-details.more>summary:hover{color:var(--strand)}
-.more-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
-.more-grid a,.more-grid button{background:var(--panel2);padding:13px 16px;color:var(--ink);
-  text-align:left;border:0;font-family:var(--sans);font-size:inherit;cursor:pointer;display:block;width:100%}
-.more-grid a:hover,.more-grid button:hover{background:var(--panel)}
-.more-grid .rt{font-weight:700;font-size:13px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
-.more-grid .rt .x{font-family:var(--mono);font-size:8.5px;color:var(--mute);border:1px solid var(--line2);border-radius:4px;padding:1px 6px}
-.more-grid .rd{font-size:11px;color:var(--mute);margin-top:3px;line-height:1.5}
-
-.ssot{margin-top:26px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;
-  padding:14px 17px;font-size:11.5px;color:var(--mute);line-height:1.8}
-.ssot b{color:var(--ink)}
-.ssot .mono{color:var(--dim);font-size:10px}
 /* ── 手機規範（UI_UX_PLAN §6）──
    本頁是獨立深色頁，不吃 os-unified.css，故規範在此重述一次。
    實測：首頁原有 95 處 <12px 文字、10 個 <44px 觸控目標。
@@ -148,20 +115,17 @@ details.more>summary:hover{color:var(--strand)}
 @media(max-width:560px){
   .q .ask{font-size:12px;min-height:0}
   .q label{font-size:13px}
-  .q .u,.rcell .rl,.rcell .rn,.step dt,.more-grid .rd{font-size:11.5px}
-  .prov,.ssot{font-size:12px}
-  .more-grid .rt .x{font-size:10px}
+  .q .u,.rcell .rl,.rcell .rn,.step dt{font-size:11.5px}
+  .prov{font-size:12px}
   .chip{font-size:11px;padding:5px 11px}
   /* 觸控目標 44px；輸入框 16px 以免 iOS Safari 自動放大整頁 */
   .q input{min-height:44px;font-size:16px}
   .seg button,.cta button.go,.cta .ghost{min-height:44px}
-  details.adv>summary,details.more>summary{min-height:44px;display:flex;align-items:center}
+  details.adv>summary{min-height:44px;display:flex;align-items:center}
   .step{padding:15px 16px}
   /* 其餘按鈕一律 44px；行內文字連結不適用（WCAG 2.5.8 豁免句中連結） */
   button:not(.ghost):not(.go){min-height:44px}
 }
-footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display:flex;
-  justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;color:var(--dim)}
 </style>
 <link rel="stylesheet" href="builder-studio.css">
 <link rel="stylesheet" href="pm-workflow.css">
@@ -169,40 +133,70 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
 <link rel="stylesheet" href="home-sandbox.css">
 
 <body class="studio-home sbx-home">
-<div class="sbx-shell">
-<!-- 3D 舞台：合成街廓（同源子頁，本頁不載入 three.js）。只收情境與示範塔樓層數，不傳案件資料。 -->
-<section class="sbx-stage" aria-label="合成街廓 3D">
-  <iframe id="sbx-frame" src="city-context-lab.html?embed=1&amp;stage=1" title="合成街廓 3D：現況、老宅延壽、危老與都更（合成場景，非本案量體）"></iframe>
+<div class="sbx-shell" data-mode="city">
+<!-- 3D 模型桌：合成街廓（同源子頁，本頁不載入 three.js）。只送合成幾何與要顯示的文字，不傳案件資料。 -->
+<section class="sbx-stage" aria-label="合成街廓 3D 模型">
+  <iframe id="sbx-frame" src="city-stage.html" title="合成街廓 3D 模型（非真實基地或案件量體）"></iframe>
 </section>
+<header class="sbx-bar">
+  <a class="brand" href="index.html"><span data-home-icon="map" aria-hidden="true"></span><b>BUILDER</b></a>
+  <details class="sbx-menu" id="more-menu">
+    <summary>更多</summary>
+    <div class="sbx-menu-body">
+      <section><h2>案件</h2><ul>
+        <li><a href="overview.html">案件總覽</a></li>
+        <li><a href="workspace.html">案件工作區<small>多案列表、匯入與匯出</small></a></li>
+        <li><a href="dashboard.html">基地與量體<small>逐層樓板與產權清冊</small></a></li>
+        <li><a href="executive-dashboard.html">主管 Dashboard</a></li>
+      </ul></section>
+      <section><h2>工具</h2><ul>
+        <li><a href="evaluator.html">坪效與投報試算<small>教學示意，另可匯入 Core JSON</small></a></li>
+        <li><a href="city-context-lab.html">合成街廓完整檢視<small>圖層、動線與防災</small></a></li>
+        <li><a href="https://claude.ai/artifact/YEM9AHxjfc1mSkHV8nzyVj" target="_blank" rel="noopener">城市更新教學沙盒 ↗<small>教學公式，與 Core 不同時以 Core 為準</small></a></li>
+        <li><a href="https://builder-9sczgrez3a3qsbmkebd6ey.streamlit.app/" target="_blank" rel="noopener">RE-DCF 精確計算 ↗<small>外部伺服器：在該網站輸入或上傳的資料會送往其伺服器</small></a></li>
+      </ul></section>
+      <section><h2>閱讀</h2><ul>
+        <li><a href="guide.html">都更 11 關指南</a></li>
+        <li><a href="whitepaper.html">整合開發總論</a></li>
+        <li><a href="briefing.html">住戶說明會簡報</a></li>
+        <li><a href="simulator.html">整合策略沙盤<small>V4 封版保留</small></a></li>
+        <li><a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener">程式庫 ↗</a></li>
+      </ul></section>
+      <div class="sbx-menu-foot">
+        <button type="button" class="sbx-btn" id="theme-toggle">切換淺色</button>
+        <details class="pm-model-info" id="model-info"><summary><span id="model-status">模型啟動中</span>，<span id="save-status">尚未儲存案件</span></summary><div class="stats">
+          <span class="chip hot">core <span data-uros-ver="core">—</span></span>
+          <span class="chip">schema <span data-uros-ver="schema">—</span></span>
+          <span class="chip"><span data-uros-ver="release">—</span> 已發布</span>
+          <span class="chip hot" id="chip-engine">計算核心啟動中…</span>
+          <span class="chip" title="計算核心來源">runtime <span data-uros-runtime>—</span></span>
+        </div></details>
+        <p>案件數字只有一個來源：瀏覽器內執行的 <code>core/redcf</code>。每組結果都帶 input_hash 與 core_version，不含真實案件資料。</p>
+      </div>
+    </div>
+  </details>
+</header>
 <aside class="sbx-panel" aria-label="BUILDER 首頁">
-<div class="wrap sbx-head">
-  <header>
-    <span class="brand"><span data-home-icon="map" aria-hidden="true"></span><b>BUILDER</b> / 工作室</span>
-    <a class="home-command" href="executive-dashboard.html"><span data-home-icon="chart" aria-hidden="true"></span>主管 Dashboard</a>
-    <details class="pm-model-info" id="model-info"><summary><span id="model-status">模型啟動中</span> · <span id="save-status">尚未儲存案件</span></summary><div class="stats">
-      <span class="chip hot">core <span data-uros-ver="core">—</span></span>
-      <span class="chip">schema <span data-uros-ver="schema">—</span></span>
-      <span class="chip"><span data-uros-ver="release">—</span> 已發布</span>
-      <span class="chip hot" id="chip-engine">計算核心啟動中…</span>
-      <span class="chip" title="計算核心來源">runtime <span data-uros-runtime>—</span></span>
-    </div></details>
-  </header>
-  <nav class="sbx-tabs" role="tablist" aria-label="首頁章節">
-    <button type="button" role="tab" id="tab-work" aria-controls="pane-work" aria-selected="true">工作台</button>
-    <button type="button" role="tab" id="tab-demo" aria-controls="pane-demo" aria-selected="false" tabindex="-1">示範街廓・四步</button>
-    <button type="button" role="tab" id="tab-market" aria-controls="pane-market" aria-selected="false" tabindex="-1">房市</button>
-    <button type="button" role="tab" id="tab-learn" aria-controls="pane-learn" aria-selected="false" tabindex="-1">教學沙盒</button>
-  </nav>
+<nav class="sbx-tabs" role="tablist" aria-label="首頁分頁">
+  <button type="button" role="tab" id="tab-city" aria-controls="pane-city" aria-selected="true">看城市</button>
+  <button type="button" role="tab" id="tab-demo" aria-controls="pane-demo" aria-selected="false" tabindex="-1">算開發</button>
+  <button type="button" role="tab" id="tab-work" aria-controls="pane-work" aria-selected="false" tabindex="-1">我的案件</button>
+</nav>
+<div class="sbx-card">
+<div class="sbx-pane" id="pane-city" role="tabpanel" aria-labelledby="tab-city">
+  <h1>一個街廓，四條更新的路</h1>
+  <p class="sbx-lead">選一條路，看模型怎麼變。點模型上的標籤，看現在的房市數字。</p>
 </div>
-<div class="sbx-pane" id="pane-work" role="tabpanel" aria-labelledby="tab-work">
+<div class="sbx-pane" id="pane-demo" role="tabpanel" aria-labelledby="tab-demo" hidden></div>
+<div class="sbx-pane" id="pane-work" role="tabpanel" aria-labelledby="tab-work" hidden>
 <div class="wrap">
 
-  <div class="hero"><div><span class="stage-eyebrow">都市更新決策工作台</span><h1>BUILDER 工作室</h1><p>基地、財務與地主資訊，從上次停下的地方繼續。</p></div><a class="home-command" id="hero-overview" href="overview.html" hidden><span data-home-icon="folder" aria-hidden="true"></span>案件總覽</a></div>
+  <div class="hero"><h2>我的案件</h2><a class="home-command" id="hero-overview" href="overview.html" hidden><span data-home-icon="folder" aria-hidden="true"></span>案件總覽</a></div>
   <section class="pm-resume" id="pm-resume" hidden aria-label="繼續案件">
     <span class="pm-kicker">繼續上次工作</span><h2 id="pm-case-name"></h2><div class="pm-meta" id="pm-case-stage"></div>
     <div class="pm-facts"><div><small>同意進度</small><strong id="pm-consent"></strong><span id="pm-consent-source"></span></div><div><small>全案投報率 · Core 快照</small><strong id="pm-return"></strong></div><div><small>共同負擔比 · Core 快照</small><strong id="pm-cost"></strong></div></div>
-    <div class="pm-next"><div><span class="pm-kicker">NEXT ACTION</span><p id="pm-next-text"></p></div><a class="pm-primary home-command" id="pm-next-link" href="dashboard.html">繼續處理<span data-home-icon="arrow" aria-hidden="true"></span></a></div>
-    <ul class="pm-issues" id="pm-issues"></ul><div class="pm-actions"><a class="pm-secondary" href="overview.html"><span data-home-icon="folder" aria-hidden="true"></span>查看案件總覽</a><a class="pm-secondary" href="workspace.html#cases"><span data-home-icon="folder" aria-hidden="true"></span>其他案件</a><button class="pm-secondary-button" type="button" id="new-case"><span data-home-icon="plus" aria-hidden="true"></span>建立新案件</button><button class="pm-secondary-button" type="button" id="edit-case"><span data-home-icon="pencil" aria-hidden="true"></span>調整目前案件輸入</button></div>
+    <div class="pm-next"><div><span class="pm-kicker">下一步</span><p id="pm-next-text"></p></div><a class="pm-primary home-command" id="pm-next-link" href="dashboard.html">繼續處理<span data-home-icon="arrow" aria-hidden="true"></span></a></div>
+    <ul class="pm-issues" id="pm-issues"></ul><div class="pm-actions"><a class="pm-secondary" href="workspace.html#cases"><span data-home-icon="folder" aria-hidden="true"></span>其他案件</a><button class="pm-secondary-button" type="button" id="new-case"><span data-home-icon="plus" aria-hidden="true"></span>建立新案件</button><button class="pm-secondary-button" type="button" id="edit-case"><span data-home-icon="pencil" aria-hidden="true"></span>調整目前案件輸入</button></div>
   </section>
 
   <!-- ① 開場：問四個你一定知道的數字 -->
@@ -247,74 +241,15 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
     <div class="prov" id="prov" role="status" aria-live="polite"></div>
   </section>
 
-  <!-- ② 四步連動帶：同一份 result，四步各自 verbatim 取用 -->
-  <div class="sect" id="steps-heading">建案後的四步工作</div>
-  <div class="steps" id="steps"></div>
-  <div class="prov" id="steps-note">
-    每一格都標了來源：<b>Core</b>＝計算核心產出、<b>輸入</b>＝你填的事實、<b>決策引擎</b>＝Decision Engine 判定。
-    取不到就顯示「—」，介面不會自己算一個給你看。
-  </div>
-
-  <details class="more">
-    <summary>案件檔案與進階工具</summary>
-    <div class="more-grid">
-      <a href="workspace.html">
-        <div class="rt">🗂️ 案件工作區 WORKSPACE <span class="x">多案管理</span></div>
-        <div class="rd">匯入 v2.1 案件 JSON、多案列表、同意看板／任務／決策日誌／時間軸、wf 匯出入。</div></a>
-      <a href="dashboard.html">
-        <div class="rt">基地與量體工作區 <span class="x">樓層與條件</span></div>
-        <div class="rd">逐層樓板表、產權清冊、傳動軸滑桿——要細調就到這裡。</div></a>
-      <a href="evaluator.html">
-        <div class="rt">🧮 坪效×投報試算 <span class="x">教學·示意</span></div>
-        <div class="rd">教學試算（非權威）＋「對接 Core」JSON 匯入。</div></a>
-      <a href="https://builder-9sczgrez3a3qsbmkebd6ey.streamlit.app/" target="_blank" rel="noopener">
-        <div class="rt">⚙️ RE-DCF 精確計算 <span class="x">↗ STREAMLIT</span></div>
-        <div class="rd">外部伺服器路徑：將離開瀏覽器本機計算。在該網站輸入或上傳的資料會送往其伺服器。</div></a>
-    </div>
+  <!-- 四步連動帶：同一份 result，四步各自 verbatim 取用 -->
+  <details class="steps-box" id="steps-box">
+    <summary id="steps-heading">建案後的四步工作</summary>
+    <div class="steps" id="steps"></div>
+    <p class="prov" id="steps-note">取不到的數字顯示「—」，介面不會自己算一個。</p>
   </details>
-  <details class="more">
-    <summary>方法論與閱讀資料</summary>
-    <div class="more-grid">
-      <a href="guide.html">
-        <div class="rt">📖 都更 11 關指南</div>
-        <div class="rd">S1–S11 全生命週期流程與名詞小幫手。</div></a>
-      <a href="whitepaper.html">
-        <div class="rt">📈 整合開發總論</div>
-        <div class="rd">開發評估方法論白皮書——法規×估價×趨勢×人文。</div></a>
-      <a href="briefing.html">
-        <div class="rt">🗣️ 住戶說明會簡報</div>
-        <div class="rd">對住戶溝通的制式簡報範本（HTML）。</div></a>
-    </div>
-  </details>
-  <details class="more">
-    <summary>經典版本與程式庫</summary>
-    <div class="more-grid">
-      <a href="simulator.html">
-        <div class="rt">🎮 整合策略沙盤 <span class="x">V4 經典版</span></div>
-        <div class="rd">封版保留；優點已蒸餾進《整合人》主線。</div></a>
-      <a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener">
-        <div class="rt">🗂️ 程式庫 <span class="x">↗ GITHUB</span></div>
-        <div class="rd">Urban Renewal OS monorepo——計算核心、凍結合約、CI Gate、治理與手冊。</div></a>
-    </div>
-  </details>
-
-  <div class="ssot">
-    <b>數字紀律（SSOT）</b>：全 OS 只有一個計算來源 <span class="mono">core/redcf</span>——
-    本頁的數字是瀏覽器內以 Pyodide 執行的**同一份** Core 算出來的，不是另寫一套。
-    每組結果帶 <span class="mono">input_hash × core_version</span> 溯源二元組。
-    合約 schema 凍結中（Gate 6 位元組守衛）。零真實案件資料。
-  </div>
-
-  <footer>
-    <span>URBAN RENEWAL OS — 先講你的地 → 四步同步 → 決策</span>
-    <span><a href="overview.html">案件總覽</a> · <a href="dashboard.html">基地工作區</a> · <a href="workspace.html">案件列表</a> ·
-          <a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener">BUILDER</a></span>
-  </footer>
 </div>
 </div>
-<div class="sbx-pane" id="pane-demo" role="tabpanel" aria-labelledby="tab-demo" hidden></div>
-<div class="sbx-pane" id="pane-market" role="tabpanel" aria-labelledby="tab-market" hidden></div>
-<div class="sbx-pane" id="pane-learn" role="tabpanel" aria-labelledby="tab-learn" hidden></div>
+</div>
 </aside>
 </div>
 
@@ -624,7 +559,7 @@ footer{margin-top:24px;border-top:1px solid var(--line);padding-top:13px;display
     }
   });
 
-  /* 首頁的「示範街廓」章（home-sandbox.js）共用這一個 Core Worker，不另起一份。 */
+  /* 首頁的「算開發」分頁（home-sandbox.js）共用這一個 Core Worker，不另起一份。 */
   window.HomeCore = { runtime: function(){ return RT; }, ready: function(){ return 就緒 && !失敗; }, failed: function(){ return 失敗; } };
 
   /* 別的分頁改了案件，這裡跟著動（連動不只在同一頁內）。 */

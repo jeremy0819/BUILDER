@@ -12,30 +12,9 @@ const LAYERS = {...DEFAULT_LAYERS};
 const state = {scenario: "urban", compare: false, left: "now", right: "urban", split: .5};
 let selected = null, cleanup = () => {}, resume = () => {};
 // Hooks installed by the 3D view; the data panel keeps working without them (WebGL fallback).
-const view = {scenario() {}, select() {}, tower() {}};
+const view = {scenario() {}, select() {}};
 const topOf = b => (b.y0 || 0) + b.height;
 const metres = v => Math.round(v * 10) / 10 + " m";
-// Stage mode: the BUILDER homepage (same origin, the parent frame) may pick the scenario and preview a tower
-// height for the synthetic block. Geometry only; no case data crosses the frame.
-const stage = embedded && new URLSearchParams(location.search).get("stage") === "1";
-document.documentElement.classList.toggle("is-stage", stage);
-const stageState = {tower: null};
-const urbanDef = scenarioById.urban;
-const TOWER = urbanDef.buildings.findIndex(b => b.id === "urban-tower"), ROOF = urbanDef.buildings.findIndex(b => b.id === "urban-roof");
-function validTower(t) {
-  const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-  return t && typeof t === "object" && int(t.floors, 1, 40) && int(t.fit, 0, 40) && typeof t.typH === "number" && t.typH >= 2.5 && t.typH <= 5
-    ? {floors: t.floors, fit: t.fit, typH: t.typH} : null;
-}
-// Boxes drawn for a scenario: the fixture, or for "urban" the previewed tower (floors stacked at the given floor height).
-function boxesFor(id) {
-  const list = scenarioById[id].buildings, t = id === "urban" ? stageState.tower : null;
-  if (!t) return list;
-  const tower = list[TOWER], base = tower.y0 || 0, keep = Math.min(t.floors, t.fit);
-  const out = list.map((b, i) => (i === TOWER ? {...b, height: keep * t.typH} : i === ROOF ? {...b, y0: base + t.floors * t.typH} : b));
-  if (t.floors > t.fit) out.push({id: "urban-over", label: "超出上限的樓層（首頁預覽）", rect: tower.rect, y0: base + t.fit * t.typH, height: (t.floors - t.fit) * t.typH, kind: "over"});
-  return out;
-}
 
 function inspect(open) {
   $("object-inspector").hidden = !open;
@@ -85,7 +64,7 @@ function describeScenario(id) {
   const s = scenarioById[id];
   $("scenario-title").textContent = s.label;
   $("scenario-notes").replaceChildren(...s.notes.map(n => {const li = document.createElement("li"); li.textContent = n; return li;}));
-  $("scenario-height").textContent = metres(Math.max(...boxesFor(id).map(topOf)));
+  $("scenario-height").textContent = metres(Math.max(...s.buildings.map(topOf)));
   $("scenario-count").textContent = s.buildings.filter(b => b.kind !== "roof" && b.kind !== "elevator").length + " 棟";
   $("object-list").replaceChildren(...s.buildings.map((b, index) => {
     const button = document.createElement("button");
@@ -97,7 +76,7 @@ function describeScenario(id) {
 }
 function select(sel) {
   selected = sel;
-  const item = !sel ? null : sel.kind === "context" ? fixture.context[sel.index] : boxesFor(sel.scenario)[sel.index];
+  const item = !sel ? null : sel.kind === "context" ? fixture.context[sel.index] : scenarioById[sel.scenario].buildings[sel.index];
   $("selection").textContent = item ? item.label : "尚未選取";
   $("object-id").textContent = item ? item.id : "—";
   $("object-height").textContent = item ? (item.y0 ? "離地 " + item.y0 + " m，" : "") + "高 " + item.height + " m" : "—";
@@ -117,14 +96,6 @@ function setScenario(id) {
   view.scenario();
 }
 document.querySelectorAll("[data-scenario]").forEach(b => {b.onclick = () => setScenario(b.dataset.scenario);});
-addEventListener("message", e => {
-  if (!stage || e.source !== parent || e.origin !== location.origin) return;
-  const d = e.data;
-  if (!d || d.type !== "builder-stage") return;
-  if (typeof d.scenario === "string") setScenario(d.scenario);
-  if ("tower" in d) {stageState.tower = validTower(d.tower); describeScenario(state.scenario); view.tower();}
-});
-if (stage && parent !== window) parent.postMessage({type: "builder-stage-ready"}, location.origin);
 
 try {
   validateDistrict(fixture);
@@ -147,7 +118,7 @@ try {
   const resources = [];
   let observer, overlayGeometry = new THREE.BufferGeometry(), mode = "iso", renders = 0, disposed = false, queued = false;
   let frameInfo = {calls: 0, triangles: 0, passes: []};
-  cleanup = () => {if (disposed) return; disposed = true; observer?.disconnect(); controls.dispose(); resources.forEach(r => r.dispose()); overlayGeometry.dispose(); previewGeometries.forEach(g => g.dispose()); renderer.dispose();};
+  cleanup = () => {if (disposed) return; disposed = true; observer?.disconnect(); controls.dispose(); resources.forEach(r => r.dispose()); overlayGeometry.dispose(); renderer.dispose();};
   controls.enableDamping = false;
   controls.minZoom = .6; controls.maxZoom = 8;
   controls.maxPolarAngle = Math.PI / 2 - .02;
@@ -250,30 +221,18 @@ try {
 
   // Site scenarios live in their own scene: instanced boxes, edges and open-space plates (three draw calls each).
   const SITE = {now: 0xc9a26f, renovate: 0x9cc9b8, dangerous: 0xa9a2d6, urban: 0x7cc2c3};
-  const KIND = {roof: 0x5d86ad, elevator: 0x3e6e6c, podium: 0xe9e3d8, over: 0xd8344a};
+  const KIND = {roof: 0x5d86ad, elevator: 0x3e6e6c, podium: 0xe9e3d8};
   const sites = {};
   for (const s of fixture.scenarios) {
-    // "urban" keeps one spare instance for the homepage's over-height preview.
-    const mesh = new THREE.InstancedMesh(box, own(new THREE.MeshLambertMaterial({color: 0xffffff})), s.buildings.length + (s.id === "urban" ? 1 : 0));
+    const mesh = new THREE.InstancedMesh(box, own(new THREE.MeshLambertMaterial({color: 0xffffff})), s.buildings.length);
     siteScene.add(mesh);
-    sites[s.id] = {mesh, edges: edges(boxesFor(s.id), 0x23453f, [], siteScene), open: plates(s.open.map(r => [r, .08, 0x2fb3a8]), siteScene, .55)};
-    layoutSite(s.id);
-  }
-  function layoutSite(id) {
-    const s = sites[id], boxes = boxesFor(id);
-    boxes.forEach((b, i) => place(s.mesh, i, b.rect, b.y0 || 0, b.height));
-    s.mesh.count = boxes.length; s.mesh.instanceMatrix.needsUpdate = true; s.mesh.boundingSphere = null;
-  }
-  const previewGeometries = new Set();
-  function rebuildEdges(id) {
-    const line = sites[id].edges;
-    if (previewGeometries.delete(line.geometry)) line.geometry.dispose();
-    line.geometry = edgeGeometry(boxesFor(id), 0x23453f, []);
-    previewGeometries.add(line.geometry);
+    sites[s.id] = {mesh, edges: edges(s.buildings, 0x23453f, [], siteScene), open: plates(s.open.map(r => [r, .08, 0x2fb3a8]), siteScene, .55)};
+    s.buildings.forEach((b, i) => place(mesh, i, b.rect, b.y0 || 0, b.height));
+    mesh.instanceMatrix.needsUpdate = true;
   }
   function paintSites() {
     for (const s of fixture.scenarios) {
-      boxesFor(s.id).forEach((b, i) => sites[s.id].mesh.setColorAt(i, color(selected?.kind === "site" && selected.scenario === s.id && selected.index === i ? PICK : KIND[b.kind] || SITE[s.id])));
+      s.buildings.forEach((b, i) => sites[s.id].mesh.setColorAt(i, color(selected?.kind === "site" && selected.scenario === s.id && selected.index === i ? PICK : KIND[b.kind] || SITE[s.id])));
       sites[s.id].mesh.instanceColor.needsUpdate = true;
     }
   }
@@ -290,15 +249,9 @@ try {
   }
   const centre = r => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
   label(fixture.site.label, [centre(fixture.site.rect)[0], .5, fixture.site.rect[3] + 3], () => true);
-  const scenarioLabels = {};
-  function tallestLabel(id) {
-    const L = scenarioLabels[id], tallest = boxesFor(id).reduce((a, b) => (topOf(b) > topOf(a) ? b : a)), [cx, cz] = centre(tallest.rect);
-    L.el.textContent = scenarioById[id].label + " · " + metres(topOf(tallest));
-    L.p.set(cx, topOf(tallest) + 3, cz);
-  }
   for (const s of fixture.scenarios) {
-    scenarioLabels[s.id] = label("", [0, 0, 0], () => !state.compare && state.scenario === s.id);
-    tallestLabel(s.id);
+    const tallest = s.buildings.reduce((a, b) => (topOf(b) > topOf(a) ? b : a)), [cx, cz] = centre(tallest.rect);
+    label(s.label + " · " + metres(topOf(tallest)), [cx, topOf(tallest) + 3, cz], () => !state.compare && state.scenario === s.id);
   }
   for (const r of fixture.roads.filter(r => r.tier !== "lane" || r.id === "road-east")) {
     const [cx, cz] = centre(r.rect);
@@ -379,10 +332,6 @@ try {
   }
   view.scenario = () => setSplit(state.split);
   view.select = () => {paintContext(); paintSites(); schedule();};
-  view.tower = () => {
-    if (selected?.kind === "site" && selected.scenario === "urban" && selected.index >= boxesFor("urban").length) select(null);
-    layoutSite("urban"); rebuildEdges("urban"); paintSites(); tallestLabel("urban"); schedule();
-  };
 
   $("iso").onclick = () => frame(viewSphere, "iso"); $("top").onclick = () => frame(viewSphere, "top");
   $("frame-block").onclick = () => frame(blockView); $("frame-district").onclick = () => frame(districtView);
@@ -433,7 +382,6 @@ try {
     scenario: state.scenario, compare: state.compare, split: state.split, mode, renders,
     calls: frameInfo.calls, triangles: frameInfo.triangles, passes: frameInfo.passes,
     pixelRatio: renderer.getPixelRatio(), zoom: camera.zoom, position: camera.position.toArray(), target: controls.target.toArray(),
-    tower: stageState.tower, urbanInstances: sites.urban.mesh.count,
     layers: {...LAYERS}, visibleLabels: labels.filter(L => !L.el.hidden).map(L => L.el.textContent), selected: selected ? {...selected} : null,
   });
   window.cityScreenPoint = (x, y, z) => {

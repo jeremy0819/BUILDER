@@ -9,9 +9,9 @@ const root=fileURLToPath(new URL('../../',import.meta.url)),web=resolve(root,'ap
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.css':'text/css; charset=utf-8','.wasm':'application/wasm'};
 const server=createServer((req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/BUILDER\//,'/');
-  // The homepage's 3D stage is the synthetic city context lab (allowlisted like the Pages build).
-  const lab=pathname==='/city-context-lab.html'?resolve(root,'tools/city-context-lab/index.html')
-    :/^\/city-context-lab\/(lab\.css|lab\.mjs|fixture\.mjs)$/.test(pathname)?resolve(root,'tools/city-context-lab',pathname.split('/').pop())
+  // The homepage's 3D stage draws the synthetic city fixture (allowlisted like the Pages build).
+  const lab=pathname==='/city-stage.html'?resolve(root,'tools/city-context-lab/stage.html')
+    :/^\/city-context-lab\/(stage\.css|stage\.mjs|fixture\.mjs)$/.test(pathname)?resolve(root,'tools/city-context-lab',pathname.split('/').pop())
     :/^\/city-context-lab\/vendor\/(three\.module\.min\.js|three\.core\.min\.js|OrbitControls\.js)$/.test(pathname)?resolve(artifacts,'spatial-vendor',pathname.split('/').pop()):null;
   if(lab){res.writeHead(200,{'Content-Type':types[extname(lab)]||(extname(lab)==='.mjs'?'text/javascript; charset=utf-8':'application/octet-stream')});res.end(readFileSync(lab));return;}
   const base=pathname.startsWith('/runtime/')?artifacts:web,file=resolve(base,'.'+pathname);
@@ -33,10 +33,17 @@ try{
   await context.route('https://**',r=>{external.push(r.request().url());return r.fulfill({status:403,body:'blocked'});});
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message);});
   await page.goto(origin+'/BUILDER/index.html');
+  check(await page.locator('#pane-city').isVisible()&&await page.locator('#pane-work').isHidden(),'first visit opens the city, not a form');
+  await page.locator('#cta-case').click();
+  check(await page.evaluate(()=>location.hash==='#work'),'the main action leads to the case workbench');
   check(await page.locator('#entry-progress').isVisible(),'first use shows the creation stepper');
   check(await current(page)==='1','first use starts at step 1');
   check((await page.locator('.entry-step-number').allTextContents()).join(',')==='1,2,3','three clear numeric creation steps');
-  check(await page.locator('.brand svg').isVisible()&&await page.locator('a[href="executive-dashboard.html"] svg').isVisible(),'landing purpose icons rendered');
+  check(await page.locator('.brand svg').isVisible(),'brand icon rendered');
+  await page.locator('#more-menu > summary').click();
+  check(await page.locator('#more-menu a[href="executive-dashboard.html"]').isVisible()&&await page.locator('#more-menu a[href^="https://claude.ai/artifact/"][rel~="noopener"]').count()===1,'secondary tools and the teaching sandbox stay reachable from the menu');
+  await page.keyboard.press('Escape');
+  check(await page.locator('#more-menu').getAttribute('open')===null,'the menu closes with Escape');
   check(await page.locator('#steps a').count()===0,'unsaved case cannot navigate into another active case');
   await ready(page);
   check(await current(page)==='1','Core readiness alone does not move the current step');
@@ -115,7 +122,7 @@ try{
 
   const offline=await browser.newContext({viewport:{width:390,height:844}}),down=await offline.newPage();
   await offline.addInitScript(()=>{window.Worker=class{constructor(){throw Error('Worker blocked');}};});
-  await down.goto(origin+'/BUILDER/index.html');await down.waitForFunction(()=>!document.querySelector('#btn-go').disabled);
+  await down.goto(origin+'/BUILDER/index.html#work');await down.waitForFunction(()=>!document.querySelector('#btn-go').disabled);
   check(await current(down)==='1'&&await down.locator('[data-entry-step="2"] .entry-step-status').innerText()==='尚未計算','Core failure never marks evaluation completed');
   check(await down.locator('[data-entry-step="3"] .entry-step-status').innerText()==='可先儲存輸入','offline flow visibly permits input-only save');
   await down.locator('#f-基地面積').fill('920');
@@ -140,55 +147,109 @@ try{
   await down.waitForFunction(()=>/無法使用/.test(document.getElementById('demo-out')?.textContent||''),null,{timeout:60000});
   check(!(await down.locator('#demo-out').innerText()).includes('萬元'),'Core failure shows no demo figures, only the reason');
 
-  // ── 首頁沙盒介面：3D 舞台、示範街廓四步（Core）、房市、教學沙盒 ──
+  // ── 模型桌：3D 舞台、房市主題、示範街廓四步（Core）──
   const sbx=await browser.newContext({viewport:{width:1440,height:900}}),home=await sbx.newPage(),sbxErrors=[],sbxExternal=[];
   await sbx.route('https://**',r=>{sbxExternal.push(r.request().url());return r.fulfill({status:403,body:'blocked'});});
   home.on('pageerror',e=>sbxErrors.push(e.message));
-  await home.goto(origin+'/BUILDER/index.html#demo');
-  const stage=()=>home.evaluate(()=>{try{return document.getElementById('sbx-frame').contentWindow.cityDiagnostics();}catch(e){return null;}});
-  await home.waitForFunction(()=>{try{return !!document.getElementById('sbx-frame').contentWindow.cityDiagnostics;}catch(e){return false;}},null,{timeout:60000});
+  await home.goto(origin+'/BUILDER/index.html');
+  const stageReady=()=>home.waitForFunction(()=>{try{return !!document.getElementById('sbx-frame').contentWindow.stageDiagnostics;}catch(e){return false;}},null,{timeout:60000});
+  const stage=()=>home.evaluate(()=>document.getElementById('sbx-frame').contentWindow.stageDiagnostics());
+  // The predicate runs in the page against the stage's own state, so a slow camera move cannot race the check.
+  const until=fn=>home.waitForFunction(src=>{const d=document.getElementById('sbx-frame').contentWindow.stageDiagnostics();return !d.moving&&(0,eval)('('+src+')')(d);},fn.toString(),{timeout:30000});
+  const budget=async label=>{const d=await stage();check(d.calls>0&&d.calls<=16&&d.triangles>0&&d.triangles<8000&&d.pixelRatio<=1.5,'stage budget holds: '+label+' ('+d.calls+' calls, '+d.triangles+' triangles)');};
+  await stageReady();await until(d=>d.visiblePins.length===5);
   check(await home.evaluate(()=>typeof window.THREE==='undefined'&&!document.querySelector('script[src*="three"]')),'homepage itself never loads three.js; the 3D stage is a same-origin sub-page');
-  check(await home.locator('#tab-demo').getAttribute('aria-selected')==='true'&&await home.locator('#pane-demo').isVisible()&&await home.locator('#pane-work').isHidden(),'#demo deep link opens the demo chapter');
+  check(true,'desktop city view shows all five market labels on the model');
+  const painted=await home.evaluate(()=>document.getElementById('sbx-frame').contentWindow.stagePixelCheck());
+  check(painted.different>painted.total*.2,'stage canvas is not blank');
+  await budget('city');
+  const idle=(await stage()).renders;await home.waitForTimeout(400);
+  check((await stage()).renders===idle,'an idle stage renders nothing');
+  check(await home.locator('#pane-city [data-topic]').count()===6&&await home.locator('#pane-city button:visible').count()<=14,'city tab keeps to one screen of choices');
+  for(const [path,box] of [['dangerous','weilao'],['urban','urban-tower']]){
+    await home.locator('[data-path="'+path+'"]').click();
+    await home.waitForFunction(b=>{const d=document.getElementById('sbx-frame').contentWindow.stageDiagnostics();return !d.moving&&d.boxes.some(x=>x.startsWith(b));},box);
+    check((await home.locator('#pane-city').innerText()).includes('未逐條核驗'),'path '+path+' redraws the block and marks its teaching facts as unverified');
+  }
+  const pin=home.frameLocator('#sbx-frame').locator('[data-pin="credit"]');
+  await until(d=>d.visiblePins.includes('credit'));await pin.click();
+  await home.waitForFunction(()=>location.hash==='#credit');
+  const credit=await home.locator('#pane-city').innerText();
+  check(credit.includes('2.125%')&&credit.includes('33.73%')&&/尚未收錄|補登/.test(credit),'clicking a label on the model opens its topic with the dated supplement note');
+  await until(d=>d.focus==='credit');check(true,'the camera follows the opened topic');
+  check(await home.locator('#pane-city a[target="_blank"]').evaluateAll(as=>as.length>0&&as.every(a=>/^https?:\/\//.test(a.getAttribute('href'))&&a.rel.includes('noopener'))),'market links open safely in a new tab');
+  await home.locator('.sbx-back').click();
+  await home.locator('#pane-city [data-topic="supply"]').click();
+  check(await home.locator('#mk-chart svg path.c1').count()===1,'supply topic draws the dashboard series');
+  await home.goBack();await home.waitForFunction(()=>!/supply/.test(location.hash));
+  check(await home.locator('#pane-city [data-path]').first().isVisible(),'browser Back leaves the topic');
+  await home.goto(origin+'/BUILDER/index.html#renew');await home.reload();await stageReady();await until(d=>d.focus==='renew');
+  check((await home.locator('#pane-city h1').innerText())==='老屋與延壽補助','topic deep link survives a reload');
+
+  await home.locator('#tab-demo').click();
+  check(await home.locator('#tab-demo').getAttribute('aria-selected')==='true'&&await home.locator('#pane-demo').isVisible()&&await home.locator('#pane-city').isHidden(),'development tab replaces the city card');
   const done=()=>home.waitForFunction(()=>/已完成計算/.test(document.getElementById('demo-status')?.textContent||''),null,{timeout:150000});
   await done();
   const siteText=await home.locator('#demo-out').innerText();
-  check(siteText.includes('11,520')&&!siteText.includes('容積超出'),'demo chapter shows Core allowance for the feasible tower');
+  check(siteText.includes('11,520')&&!siteText.includes('容積超出'),'development tab shows Core allowance for the feasible tower');
   const storeBefore=await home.evaluate(()=>localStorage.getItem(CaseBus.KEY));
   await home.locator('#demo-floors').fill('23');
   await home.waitForFunction(()=>/紅色樓層/.test(document.getElementById('demo-out')?.textContent||''),null,{timeout:60000});
   check((await home.locator('#demo-out').innerText()).includes('容積超出'),'over-height design shows the Core warning verbatim');
-  await home.waitForFunction(()=>{const d=document.getElementById('sbx-frame').contentWindow.cityDiagnostics();return !!d.tower&&d.tower.floors===23&&d.urbanInstances===4;});
-  check(true,'the 3D stage previews the floors above the Core limit');
-  await home.locator('#demo-fit').click();await done();
-  check((await stage()).urbanInstances===3,'adopting the Core-feasible height clears the over-height preview');
-  await home.locator('#demo-steps [data-step="product"]').click();await done();
-  check(/總銷[\s\S]*萬元/.test(await home.locator('#demo-out').innerText()),'product step shows Core totals');
+  await until(d=>!!d.tower&&d.tower.floors===23&&d.boxes.includes('urban-over'));
+  check(true,'the 3D stage previews the floors above the Core limit');await budget('over-height tower');
+  await home.locator('#demo-fit').click();await done();await until(d=>!d.boxes.includes('urban-over'));
+  check(true,'adopting the Core-feasible height clears the over-height preview');
+  await home.locator('[data-next="product"]').click();await done();
+  check(/總銷[\s\S]*萬元/.test(await home.locator('#demo-out').innerText()),'next-step button opens the product step with Core totals');
+  await until(d=>d.boxes.includes('urban-tower-shared'));
+  const split=(await stage()).split,burden=parseFloat(await home.locator('#demo-out .sbx-big b').first().innerText());
+  check(Math.abs(split*100-burden)<.06,'the tower split repeats the Core burden ratio ('+burden+'%)');
+  await home.locator('[data-preset="70,28"]').click();
+  await home.waitForFunction(()=>/^70 /.test(document.getElementById('demo-price-v')?.textContent||''));await done();
+  check(await home.locator('#demo-cost-v').innerText()==='28 萬／坪','market scenario presets set both prices and recompute');
   await home.locator('#demo-steps [data-step="people"]').click();await done();
   check(await home.locator('#demo-out tbody tr').count()===await home.evaluate(()=>DEMO_BLOCK.groups.length),'people step lists Core allocations for every owner group');
+  await until(d=>d.boxes.includes('owner-floor'));check(true,"people step marks the chosen owner's old floor");
   await home.locator('#demo-steps [data-step="decision"]').click();await done();
-  check(['GO','CAUTION','STOP'].includes(await home.locator('.sbx-verdict b').innerText()),'decision step shows the Core decision engine verdict');
-  check(await home.evaluate(()=>localStorage.getItem(CaseBus.KEY))===storeBefore,'demo chapter never writes a case');
-  await home.locator('#tab-market').click();
-  check(await home.locator('#mk-chart svg path.c1').count()===1&&(await home.locator('#pane-market').innerText()).includes('34.44%'),'market chapter shows the dashboard snapshot');
-  check(await home.locator('#pane-market a[target="_blank"]').evaluateAll(as=>as.every(a=>/^https?:\/\//.test(a.getAttribute('href'))&&a.rel.includes('noopener'))),'market links open safely in a new tab');
-  await home.locator('[data-preset="70,28"]').click();
-  await home.waitForFunction(()=>location.hash==='#demo'&&/^70 /.test(document.getElementById('demo-price-v')?.textContent||''));
-  check(await home.locator('#demo-cost-v').innerText()==='28 萬／坪','market scenario carries prices into the product step');
-  await home.locator('#tab-learn').click();
-  check(await home.locator('#pane-learn a[href^="https://claude.ai/artifact/"][rel~="noopener"]').count()===1,'learn chapter links the teaching sandbox');
+  const verdict=(await home.locator('#demo-out').innerText()).match(/\b(GO|CAUTION|STOP)\b/);
+  check(!!verdict&&((await stage()).flagText||'').includes(verdict[1]),'decision step shows the Core verdict in the card and on the model');
+  check((await home.locator('#pane-demo').innerText()).includes('不進入計算'),'market reference beside the result is labelled as outside the calculation');
+  check(await home.evaluate(()=>localStorage.getItem(CaseBus.KEY))===storeBefore,'development tab never writes a case');
   await home.locator('#tab-work').click();
-  check(await home.evaluate(()=>location.hash===''&&!document.getElementById('pane-work').hidden),'work tab returns to the workbench');
-  await home.waitForFunction(()=>document.getElementById('sbx-frame').contentWindow.cityDiagnostics().tower===null);
-  check(true,'leaving the demo clears the 3D preview');
+  check(await home.evaluate(()=>location.hash==='#work'&&!document.getElementById('pane-work').hidden),'case tab opens the workbench');
+  await until(d=>d.tower===null&&d.split===null&&d.owner===null);check(true,'leaving the development tab clears the 3D preview');
   await home.locator('#tab-work').focus();await home.keyboard.press('ArrowRight');
-  check(await home.locator('#tab-demo').getAttribute('aria-selected')==='true'&&await home.evaluate(()=>document.activeElement.id)==='tab-demo','arrow keys move between chapter tabs');
-  await home.screenshot({path:resolve(artifacts,'home-sandbox-desktop.png')});
+  check(await home.locator('#tab-city').getAttribute('aria-selected')==='true'&&await home.evaluate(()=>document.activeElement.id)==='tab-city','arrow keys move between tabs and wrap around');
+  await home.evaluate(()=>window.postMessage({type:'builder-stage-pick',pin:'trend'},location.origin));await home.waitForTimeout(150);
+  check(await home.evaluate(()=>location.hash!=='#trend'),'stage replies that do not come from the stage frame are ignored');
+  const frame=home.frames().find(f=>f.url().endsWith('/city-stage.html')),before=JSON.stringify((await stage()).tower);
+  await frame.evaluate(()=>window.postMessage({type:'builder-stage',tower:{floors:23,fit:19,typH:3.2}},'*'));await home.waitForTimeout(150);
+  check(JSON.stringify((await stage()).tower)===before,'the stage ignores messages that do not come from the homepage');
+  await home.evaluate(()=>document.getElementById('sbx-frame').contentWindow.postMessage({type:'builder-stage',scenario:'urban',tower:{floors:23.5,fit:19,typH:3.2},split:7,flag:{label:'<img src=x onerror=1>',value:'x'}},location.origin));
+  await until(d=>d.scenario==='urban');const bad=await stage();
+  check(bad.tower===null&&bad.split===null&&await frame.locator('img').count()===0,'out-of-range stage input is dropped and label text never becomes markup');
+  await home.goto(origin+'/BUILDER/index.html#market');
+  check(await home.locator('#pane-city').isVisible(),'old section links still open the matching tab');
+  await stageReady();await until(d=>d.visiblePins.length===5);await home.screenshot({path:resolve(artifacts,'home-sandbox-desktop.png')});
   await home.setViewportSize({width:390,height:844});
-  check(await home.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'sandbox homepage fits a phone');
-  check(await home.locator('.sbx-tabs button').evaluateAll(ns=>ns.every(n=>n.getBoundingClientRect().height>=44)),'chapter tabs are 44 px touch targets');
-  await home.screenshot({path:resolve(artifacts,'home-sandbox-mobile.png'),fullPage:true});
-  check(sbxErrors.length===0,'sandbox chapters have no unhandled errors');
-  check(sbxExternal.length===0,'sandbox chapters make no external request');
+  for(const tab of ['city','demo','work']){
+    await home.locator('#tab-'+tab).click();
+    check(await home.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),tab+' tab fits a phone');
+  }
+  check(await home.locator('.sbx-tabs button').evaluateAll(ns=>ns.every(n=>{const r=n.getBoundingClientRect();return r.height>=44&&r.bottom<=innerHeight+1;})),'phone tabs are 44 px touch targets fixed at the bottom');
+  await home.locator('#tab-city').click();await home.screenshot({path:resolve(artifacts,'home-sandbox-mobile.png')});
+  check(sbxErrors.length===0,'model desk has no unhandled errors');
+  check(sbxExternal.length===0,'model desk makes no external request');
   await sbx.close();
+
+  // No WebGL: the stage explains itself and the card keeps working.
+  const flat=await browser.newContext({viewport:{width:1200,height:800}}),plain=await flat.newPage();
+  await flat.addInitScript(()=>{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return /webgl/.test(t)?null:g.call(this,t,...a);};});
+  await plain.goto(origin+'/BUILDER/index.html');
+  await plain.frameLocator('#sbx-frame').locator('#fallback:not([hidden])').waitFor({timeout:30000});
+  await plain.locator('#pane-city [data-topic="household"]').click();
+  check((await plain.locator('#pane-city').innerText()).includes('40.5'),'without WebGL the city data stays readable');
+  await flat.close();
   console.log('HOME BROWSER: '+passed+' passed');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

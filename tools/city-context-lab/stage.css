@@ -1,0 +1,45 @@
+/* 模型桌：首頁的 3D 舞台。綠色切割墊＋白卡紙模型；橘色標出重點（會改變的量體，或目前主題的建物）。 */
+@font-face{font-family:"Barlow Semi Condensed";src:url("../fonts/barlow-semi-condensed-600.woff2") format("woff2");font-weight:600;font-display:swap}
+:root{--mat:#1c7560;--paper:#fff;--ink:#12332a;--soft:#4b6a60;--orange:#e8640c;color-scheme:light}
+:root[data-theme=dark]{--mat:#0d3b31;--paper:#0c221c;--ink:#f1f6f2;--soft:#a9c3b8;--orange:#ff9a4d;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--mat);color:var(--ink);
+  font:14px/1.45 "Barlow Semi Condensed","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+#scene{position:absolute;inset:0;outline:0;touch-action:none}
+#scene:focus-visible{box-shadow:inset 0 0 0 3px var(--orange)}
+#scene canvas{display:block;width:100%;height:100%}
+#scene::after{content:"";position:absolute;inset:0 0 auto;height:96px;background:linear-gradient(var(--mat),transparent);pointer-events:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+/* 大頭針＋紙標籤：針腳長度由程式調整，避免互相遮住 */
+.pin{position:absolute;left:0;top:0;display:grid;justify-items:start;gap:0;margin:0;padding:5px 10px 6px;border:0;border-radius:3px;background:var(--paper);color:var(--ink);
+  font:inherit;text-align:left;white-space:nowrap;box-shadow:0 2px 10px rgb(0 0 0/.28);will-change:transform}
+.pin::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:var(--stem,24px);margin-left:-1px;background:var(--ink)}
+.pin::before{content:"";position:absolute;left:50%;top:calc(100% + var(--stem,24px) - 3px);width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--orange)}
+.pin small{font-size:12.5px;color:var(--soft)}
+.pin b{font-size:19px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+button.pin{pointer-events:auto;cursor:pointer;min-height:44px;align-content:center}
+button.pin:hover,button.pin[aria-pressed=true]{background:#f7913f;color:#2a1200}
+button.pin:hover small,button.pin[aria-pressed=true] small{color:#2a1200}
+button.pin[aria-pressed=true]::after{background:#f7913f}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pin.is-off{visibility:hidden}
+.flag b{font-size:16px}
+#corner{position:absolute;left:20px;bottom:18px;max-width:calc(100% - var(--inset-r,0px) - 40px);pointer-events:none}
+#corner>*{width:fit-content;padding:4px 9px;border-radius:3px;background:var(--mat);color:#e4f2ea}
+#caption{margin:0;font-size:13px}
+#legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:6px;font-size:13px}
+#legend b{flex-basis:100%;font-weight:600}
+.k::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+.k4::before{background:#f0701a}.k3::before{background:#f6b46f}.k2::before{background:#cfe0d6}.k1::before{background:#fff}
+#view{position:absolute;right:calc(var(--inset-r,0px) + 20px);bottom:18px;display:flex;border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgb(0 0 0/.22)}
+#view button{display:grid;place-items:center;width:44px;height:44px;border:0;background:var(--paper);color:var(--ink);cursor:pointer}
+#view button+button{border-left:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
+#view button[aria-pressed=true]{color:var(--orange)}
+#view svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#fallback{position:absolute;left:24px;bottom:56px;max-width:32ch;margin:0;color:#fff;font-size:16px}
+@media(max-width:640px){
+  .pin{padding:3px 8px 4px}.pin b{font-size:15px}.pin small{font-size:12px}
+  #view{right:12px;top:10px;bottom:auto}#view #zoom-in,#view #zoom-out{display:none}#view #top{border-left:0}
+  #corner{left:14px;bottom:24px}#legend{gap:2px 10px;font-size:12px}#caption{font-size:12px}
+}

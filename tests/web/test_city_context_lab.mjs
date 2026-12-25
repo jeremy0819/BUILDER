@@ -101,17 +101,43 @@ check("CSP pins the import map and blocks remote connections", () => {
   assert.match(csp, /connect-src 'self'/);
   assert.ok(!/unsafe-eval|unsafe-inline|https?:/.test(csp));
 });
-check("lab source below 96 KiB", () => assert.ok(readdirSync(lab).reduce((n, f) => n + statSync(resolve(lab, f)).size, 0) < 98304));
-// Only the homepage embeds the lab (its 3D stage, per the 2026-12-11 instruction); the four-step pages do not.
+const bytes = keep => readdirSync(lab).filter(keep).reduce((n, f) => n + statSync(resolve(lab, f)).size, 0);
+check("lab source below 96 KiB, homepage stage below 40 KiB", () => assert.ok(bytes(f => !f.startsWith("stage.")) < 98304 && bytes(f => f.startsWith("stage.")) < 40960));
+// Only the homepage frames the stage and links the lab; the four-step pages do not.
 const webFiles = readdirSync(resolve(root, "apps/web")).filter(f => /\.(js|html)$/.test(f));
-const referencing = webFiles.filter(f => /city-context-lab/.test(readFileSync(resolve(root, "apps/web", f), "utf8"))).sort();
-check("only the homepage stage references the lab", () => assert.equal(referencing.join(), "home-sandbox.js,index.html"));
-check("stage messages are accepted only from the same-origin parent frame", () => {
-  assert.match(source, /if \(!stage \|\| e\.source !== parent \|\| e\.origin !== location\.origin\) return;/);
-  assert.match(source, /d\.type !== "builder-stage"/);
-  assert.match(source, /parent\.postMessage\(\{type: "builder-stage-ready"\}, location\.origin\)/);
-});
-check("tower preview accepts only bounded integer floors and a floor height", () => assert.match(source, /int\(t\.floors, 1, 40\) && int\(t\.fit, 0, 40\) && typeof t\.typH === "number"/));
+const referencing = webFiles.filter(f => /city-context-lab|city-stage/.test(readFileSync(resolve(root, "apps/web", f), "utf8"))).sort();
+check("only the homepage references the lab and its stage", () => assert.equal(referencing.join(), "index.html"));
 check("fallback keeps the data tables", () => assert.ok(source.includes("webglcontextlost") && source.includes("fallback(") && html.includes("scenario-rows") && html.includes("context-rows")));
+
+// Homepage stage: same synthetic fixture, drawn as a card model. It shows what the parent sends and decides nothing.
+const stage = readFileSync(resolve(lab, "stage.mjs"), "utf8"), stageHtml = readFileSync(resolve(lab, "stage.html"), "utf8"), stageCss = readFileSync(resolve(lab, "stage.css"), "utf8");
+check("stage: no workflow, Core or case access; reads only the theme preference", () => {
+  assert.ok(!/sessionStorage|indexedDB|CaseBus|CaseStore|createCoreRuntime|\.recompute\(|\.decide\(|\.activity|\.allocate\(|localStorage\.(?:set|remove|clear)/.test(stage));
+  assert.deepEqual([...stage.matchAll(/localStorage\.getItem\("([^"]+)"\)/g)].map(m => m[1]), ["uros.theme"]);
+});
+check("stage: word guard, no domain formula vocabulary", () => assert.ok(!/容積率|獎勵率|共同負擔|共負|投報|坪效|分回|允建|IRR|報酬率/.test(stage)));
+check("stage: no continuous loop, dates, textures, models or remote assets", () => {
+  assert.ok(!/setAnimationLoop|setInterval|getFullYear|Date\.now|new Date|TextureLoader|GLTFLoader/.test(stage));
+  assert.ok(!/https?:\/\//.test(stage + stageHtml + stageCss));
+});
+check("stage: shadows are static and refreshed only when geometry changes (ADR addendum)", () => {
+  assert.match(stage, /shadowMap\.autoUpdate = false/);
+  assert.equal((stage.match(/shadowMap\.needsUpdate = true/g) || []).length, 1);
+});
+check("stage: messages come only from the same-origin parent and replies go only to it", () => {
+  assert.match(stage, /if \(e\.source !== parent \|\| e\.origin !== location\.origin \|\| e\.data\?\.type !== "builder-stage"\) return;/);
+  assert.match(stage, /if \(parent !== window\) parent\.postMessage\(msg, location\.origin\)/);
+});
+check("stage: every message field is bounded and label text never becomes markup", () => {
+  assert.match(stage, /int\(t\.floors, 1, 40\) && int\(t\.fit, 0, 40\) && typeof t\.typH === "number"/);
+  assert.match(stage, /d\.split > 0 && d\.split < 1/);
+  assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(stage));
+});
+check("stage: motion respects the reduced-motion preference", () => assert.match(stage, /prefers-reduced-motion: reduce/));
+check("stage: synthetic caption, age legend disclaimer and fallback text stay on the page", () => {
+  assert.match(stageHtml, /合成街廓 · 非真實基地或案件量體/);
+  assert.match(stageHtml, /不是資格判定/);
+  assert.match(stageHtml, /id="fallback" role="status"/);
+});
 
 console.log(`CITY CONTEXT LAB HEADLESS: ${count} passed`);

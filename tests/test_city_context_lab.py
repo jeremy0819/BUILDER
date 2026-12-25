@@ -47,12 +47,22 @@ def test_city_lab_import_map_hash_matches_page_and_server(monkeypatch):
     assert f"'sha256-{digest}'" in meta
 
 
+def test_homepage_stage_shares_the_import_map_and_csp():
+    policy = r'Content-Security-Policy" content="([^"]+)"'
+    lab, stage = PAGE.read_text(encoding="utf-8"), (PAGE.parent / "stage.html").read_text(encoding="utf-8")
+    import_map = r'<script type="importmap">(.*?)</script>'
+    assert re.search(import_map, stage).group(1) == re.search(import_map, lab).group(1)
+    assert re.search(policy, stage).group(1) == re.search(policy, lab).group(1)
+
+
 def test_preview_server_serves_the_homepage_stage(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "tools"))
     import serve_web
     handler = object.__new__(serve_web.Handler)
     assert Path(handler.translate_path("/city-context-lab.html")) == ROOT / "tools/city-context-lab/index.html"
-    assert Path(handler.translate_path("/city-context-lab/lab.mjs")) == ROOT / "tools/city-context-lab/lab.mjs"
+    assert Path(handler.translate_path("/city-stage.html")) == ROOT / "tools/city-context-lab/stage.html"
+    for name in ("lab.mjs", "stage.mjs", "stage.css", "fixture.mjs"):
+        assert Path(handler.translate_path("/city-context-lab/" + name)) == ROOT / "tools/city-context-lab" / name
     assert Path(handler.translate_path("/city-context-lab/vendor/three.module.min.js")) == serve_web.ARTIFACTS / "spatial-vendor/three.module.min.js"
     for path in ("/city-context-lab/README.md", "/city-context-lab/../../LICENSE", "/city-context-lab/vendor/three.lock.json"):
         assert Path(handler.translate_path(path)) == serve_web.WEB / "__invalid_path__", path
