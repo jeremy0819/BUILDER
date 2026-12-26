@@ -287,6 +287,33 @@
   // ── 區域行情 ─────────────────────────────────────────────
   // 統計值來自 land-prices.js（建置時彙整好的實價登錄），這裡只查表與排序。
   var PERIOD = P.from.replace("-", "/") + "–" + P.to.replace("-", "/");
+  // 路段統計較大，第一次有人用路名查才下載。null＝還沒讀到，false＝讀取失敗。
+  var roadPrices = null,
+    roadJob = null;
+  function needRoads() {
+    if (roadJob) return;
+    roadJob = document.createElement("script");
+    roadJob.src = "land-road-prices.js";
+    var done = function () {
+      roadPrices = window.LAND_ROAD_PRICES ? window.LAND_ROAD_PRICES.towns : false;
+      if (!roadPrices) roadJob = null; // 下次問到再試一次
+      renderPrice();
+      fillArea();
+    };
+    roadJob.addEventListener("load", done);
+    roadJob.addEventListener("error", done);
+    document.head.appendChild(roadJob);
+  }
+  function roadRows(s) {
+    var town = s.road && roadPrices && roadPrices[s.roadTown];
+    return (town && town[s.road]) || null;
+  }
+  function onRoad(where) {
+    if (!where || !where.road) return;
+    spot.road = where.road;
+    spot.roadTown = where.place.code;
+    needRoads();
+  }
   function pricesOf(s) {
     var town = s.town && P.towns[s.town],
       county = s.county && P.counties[s.county];
@@ -307,10 +334,39 @@
         : "成交不到 " + P.min + " 筆",
     );
   }
+  function roadHtml(s) {
+    if (!s.road) return "";
+    var rows = roadRows(s);
+    if (rows)
+      return (
+        '<h3 class="sbx-h3">' +
+        esc(s.road) +
+        '</h3><div class="sbx-rows">' +
+        priceRow("預售中位數", rows[0]) +
+        priceRow("成屋中位數", rows[1]) +
+        '</div><h3 class="sbx-h3">' +
+        esc(townLabel(s.town || s.roadTown)) +
+        "全區</h3>"
+      );
+    return (
+      '<p class="sbx-note">' +
+      (roadPrices === null
+        ? "正在讀取路段行情…"
+        : roadPrices === false
+          ? "路段行情讀不到，以下是全區的統計。"
+          : "本站沒有「" +
+            esc(s.road) +
+            "」的統計：一年內成交不到 " +
+            P.min +
+            " 筆，或這個路名沒有收錄。以下是全區。") +
+      "</p>"
+    );
+  }
   function priceHtml(s) {
     var p = pricesOf(s);
     if (!p) return "";
     return (
+      roadHtml(s) +
       (p.wide ? '<p class="sbx-note">這一區成交太少或沒有分區資料，以下是' + esc(p.of) + "全市的統計。</p>" : "") +
       '<div class="sbx-rows">' +
       priceRow("預售中位數", p.rows[0]) +
@@ -318,16 +374,26 @@
       "</div>"
     );
   }
+  // 新建案的售價看預售。這段路沒有預售統計時，才另外給成屋，並寫明是成屋。
   function useHtml(s) {
     var p = pricesOf(s),
-      v = p && p.rows[0];
-    if (!v || Number(W.form().住宅單價) === v[0]) return "";
+      road = roadRows(s),
+      now = Number(W.form().住宅單價);
+    var button = function (v, name) {
+      if (!v || now === v[0]) return "";
+      return (
+        '<button type="button" class="sbx-btn" data-ask="房價 ' +
+        v[0] +
+        '">用' +
+        name +
+        "中位數 " +
+        num(v[0], 1) +
+        " 萬試算</button>"
+      );
+    };
     return (
-      '<button type="button" class="sbx-btn" data-ask="房價 ' +
-      v[0] +
-      '">用預售中位數 ' +
-      num(v[0], 1) +
-      " 萬試算</button>"
+      (road ? button(road[0], "這段路預售") || button(!road[0] && road[1], "這段路成屋") : "") +
+      button(p && p.rows[0], road ? "全區預售" : "預售")
     );
   }
   var PRICE_NOTE =
@@ -342,6 +408,59 @@
       mine > v[2] ? "高於四分之三的預售成交" : mine < v[1] ? "低於四分之三的預售成交" : "在預售成交的中間一半";
     return (
       '<div class="sbx-rows join">' + row("你的試算房價", perPing(mine) + "<small>" + where + "</small>") + "</div>"
+    );
+  }
+  /* 問了行情或分區、但位置還在查的時候，先留一格，找到位置再填。
+     只跟著「這一次問到的地方」更新；之後另外點地圖，舊的回答不會跟著變。 */
+  var area = null;
+  function fillArea() {
+    var host = $("area-say");
+    if (!host || !area || area.token !== asked || area.spot !== spot) return;
+    if (area.waiting && !spot.town) {
+      host.innerHTML = '<p class="sbx-status">找到位置後，這裡會顯示行情與分區。</p>';
+      return;
+    }
+    host.innerHTML =
+      (area.price && pricesOf(spot)
+        ? "<p>" +
+          esc(pricesOf(spot).of) +
+          "的住宅成交行情：</p>" +
+          priceHtml(spot) +
+          (spot.town ? '<div class="sbx-btns">' + useHtml(spot) + "</div>" : "") +
+          PRICE_NOTE
+        : "") + (area.zoning ? zoneHtml() : "");
+    bindAsk(host);
+  }
+  function zoneHtml() {
+    var f = W.form(),
+      unset = W.unset(),
+      own = S.linksFor(spot.county).own.filter(function (l) {
+        return /分區/.test(l.name);
+      })[0],
+      url = own ? own.url : S.officialMap(spot.point || [121, 23.7]);
+    return window.LandZoning.html({
+      esc: esc,
+      code: spot.town,
+      label: spot.town ? townLabel(spot.town) : spot.county || "",
+      link: '到<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">官方圖台 ↗</a>',
+      now: "建蔽率 " + num(f.建蔽率) + "%、容積率 " + num(f.容積率) + "%",
+      isDefault: unset.indexOf("容積率") >= 0 || unset.indexOf("建蔽率") >= 0,
+    });
+  }
+  function lawHtml() {
+    var rule = window.ConsentRules.data;
+    return (
+      '<h2 class="sbx-h3">都更法規</h2><ul class="todo"><li>同意門檻：' +
+      rule.routes
+        .map(function (r) {
+          return esc(r.label) + esc(r.text);
+        })
+        .join("；") +
+      "。" +
+      esc(rule.notes.area) +
+      "</li><li>容積獎勵有法定上限（第 65 條）。獎勵率填超過時，Core 會提醒。</li></ul>" +
+      '<p class="sbx-note"><a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070008"' +
+      ' target="_blank" rel="noopener noreferrer">都市更新條例全文 ↗</a></p>'
     );
   }
   function renderPrice() {
@@ -631,10 +750,10 @@
       "</div>"
     );
   }
-  function warn(r) {
+  function warn(r, said) {
     return (r.warnings || [])
       .filter(function (w) {
-        return w && w.message && w.level !== "info";
+        return w && w.message && w.level !== "info" && w.code !== said;
       })
       .slice(0, 3)
       .map(function (w) {
@@ -762,51 +881,63 @@
         return up ? (ok ? walk(n + 1, true) : n - 1) : ok ? n : walk(n - 1, false);
       });
     };
-    whenCore(function () {
+    var show = function (html) {
+      if (token === scnToken) host.innerHTML = html;
+      return html;
+    };
+    return whenCore(function () {
       return fits(from).then(function (ok) {
         return walk(ok ? from + 1 : from - 1, ok);
       });
     }).then(
       function (n) {
         button.disabled = false;
-        if (token !== scnToken) return;
-        if (n < 1) {
-          host.innerHTML = '<p class="sbx-warn">這個標準層樓板連一層都放不下，請縮小標準層或提高容積條件。</p>';
-          return;
-        }
-        W.set({ 地上樓層: n });
-        $("scn-out").innerHTML =
+        if (token !== scnToken) return "";
+        if (n < 1) return show('<p class="sbx-warn">這個標準層樓板連一層都放不下，請縮小標準層或提高容積條件。</p>');
+        var done =
           '<p class="sbx-note">已改成 ' +
           n +
           " 層：Core 逐層試算，再加一層就會超出允建容積。每層樓板依目前的建蔽率假設。</p>";
+        W.set({ 地上樓層: n }); // 會重畫情境區，所以結果要寫進重畫後的那一格
+        $("scn-out").innerHTML = done;
+        return done;
       },
       function () {
         button.disabled = false;
-        if (token === scnToken) host.innerHTML = '<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。</p>';
+        return show('<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。</p>');
       },
     );
   }
+  window.LandDesk = { fitFloors: fitFloors };
 
   var searches = {};
-  function searchPlace(q, address) {
+  // 位置的進度只寫在自己這一格，同一句話裡的行情、條件、圖層回答留著。
+  function whereSay(parts) {
+    $("where-say").innerHTML = parts
+      .map(function (p) {
+        return /^</.test(p) ? p : "<p>" + p + "</p>";
+      })
+      .join("");
+  }
+  function searchPlace(address, where) {
     var token = asked;
     if (mapState !== "ready") {
-      answer(q, ["地圖沒有載入，現在不能查地名。可以改用行政區，例如「台北市大安區」。"]);
+      whereSay(["地圖沒有載入，現在不能查地名。可以改用行政區，例如「台北市大安區」。"]);
       return;
     }
     if (!allowSearch) {
-      answer(q, [
+      whereSay([
         "要查「" + esc(address) + "」在哪裡嗎？這幾個字會送到 OpenStreetMap 的地名服務，其他資料不會送出。",
         '<div class="sbx-btns"><button type="button" class="sbx-go" id="allow-search">查位置</button></div>',
       ]);
       $("allow-search").addEventListener("click", function () {
         allowSearch = true;
-        searchPlace(q, address);
+        searchPlace(address, where);
       });
       return;
     }
-    answer(q, ["正在查「" + esc(address) + "」…"]);
-    searches[token] = { q: q, address: address };
+    whereSay(["正在查「" + esc(address) + "」…"]);
+    searches[token] = { address: address, where: where };
     send({ type: "land-map-search", id: token, q: address });
   }
   function searchDone(d) {
@@ -814,23 +945,47 @@
     delete searches[d.id];
     if (!s || d.id !== asked) return;
     if (d.failed) {
-      answer(s.q, ["地名服務沒有回應，稍後再試，或直接在地圖上點位置。"]);
+      whereSay(["地名服務沒有回應，稍後再試，或直接在地圖上點位置。"]);
       return;
     }
     if (!d.items.length) {
-      answer(s.q, ["找不到「" + esc(s.address) + "」。換成路名或附近的車站、學校試試，或直接點地圖。"]);
+      whereSay(["找不到「" + esc(s.address) + "」。換成路名或附近的車站、學校試試，或直接點地圖。"]);
       return;
     }
+    // 使用者寫了里名：優先用落在那個里的結果。一個都沒有就講出來，但地名服務不會列出整條路，所以不能說里名一定錯。
+    var village = s.where && s.where.village,
+      inside = d.items.findIndex(function (x) {
+        return village && x.name.indexOf(village) >= 0;
+      }),
+      first = Math.max(0, inside),
+      found = villagesOf(d.items),
+      road = s.where && s.where.road,
+      label = d.roadOnly ? s.address.replace(/(?:\d+巷)?(?:\d+弄)?\d+(?:之\d+)?號$/, "") : s.address;
     var use = function (i) {
-      pickPoint(d.items[i].point, null, { centre: d.items[i].point, zoom: 17, pitch: 55 }, s.address);
+      pickPoint(
+        d.items[i].point,
+        s.where ? s.where.place.code : null,
+        { centre: d.items[i].point, zoom: 17, pitch: 55 },
+        label,
+      );
+      onRoad(s.where);
+      if (area) area.spot = spot;
+      renderPrice();
+      fillArea();
     };
-    use(0);
-    answer(
-      s.q,
+    use(first);
+    whereSay(
       [
         d.roadOnly
-          ? "門牌查不到，先移到這條路。實際位置請在地圖上點。"
+          ? "門牌查不到，先移到" + (road ? "「" + esc(road) + "」" : "這條路") + "。實際位置請在地圖上點。"
           : "已移到「" + esc(s.address) + "」。位置來自 OpenStreetMap，請在地圖上確認。",
+        village && inside < 0 && found.length
+          ? '<p class="sbx-warn">你寫的是' +
+            esc(village) +
+            "，找到的位置在" +
+            esc(found.join("、")) +
+            "。可能是路段或里名不對，也可能這條路還有別段沒列出來。請在地圖上點出正確位置，分區會跟著不同。</p>"
+          : "<!-- -->",
       ].concat(
         d.items.length > 1
           ? [
@@ -838,9 +993,8 @@
                 (d.items.length - 1) +
                 ' 個結果</summary><div class="chips col">' +
                 d.items
-                  .slice(1)
                   .map(function (x, i) {
-                    return '<button type="button" data-hit="' + (i + 1) + '">' + esc(x.name) + "</button>";
+                    return i === first ? "" : '<button type="button" data-hit="' + i + '">' + esc(x.name) + "</button>";
                   })
                   .join("") +
                 "</div></details>",
@@ -853,6 +1007,17 @@
         use(Number(b.getAttribute("data-hit")));
       });
     });
+  }
+
+  // 地名服務的回答形如「○○路二段, 中埔里, 桃園區, …」：只取里、村那一段。
+  function villagesOf(items) {
+    var names = {};
+    items.forEach(function (x) {
+      x.name.split(/[,，]\s*/).forEach(function (part) {
+        if (/^[\u4e00-\u9fff]{2,3}[里村]$/.test(part)) names[part] = 1;
+      });
+    });
+    return Object.keys(names);
   }
 
   function quakeSay() {
@@ -917,9 +1082,18 @@
     if (q.coord) {
       pickPoint([q.coord.lng, q.coord.lat], null, { centre: [q.coord.lng, q.coord.lat], zoom: 17, pitch: 55 });
       say.push("已移到座標 " + q.coord.lat + ", " + q.coord.lng + "。");
+    } else if (q.where) {
+      goPlace(q.where.place);
+      onRoad(q.where);
+      if (q.where.typed) say.push(typoSay(q.where.typed, q.where.place));
     } else if (q.places.length === 1) {
-      goPlace(q.places[0]);
-      say.push("已移到" + esc(spot.label) + "。");
+      var one = q.places[0],
+        missing = !one.town && /^[\u4e00-\u9fff]{1,3}[鄉鎮市區]$/.test(q.leftover || "");
+      goPlace(one);
+      if (one.typed) say.push(typoSay(one.typed, one));
+      say.push(
+        (missing ? esc(one.county) + "沒有「" + esc(q.leftover) + "」，先" : "已") + "移到" + esc(spot.label) + "。",
+      );
     } else if (q.places.length > 1) {
       var rest = q.text;
       say.push(
@@ -953,6 +1127,8 @@
       say.push("回到全台灣。");
     }
 
+    if (q.address && !q.coord) say.push('<div id="where-say"></div>');
+
     // 2 圖層
     if (q.clearLayers) {
       layers.slice().forEach(function (id) {
@@ -977,21 +1153,28 @@
       prices.forEach(function (id) {
         toggle(id, true);
       });
-      var one = q.places[0] || spot,
-        stats = priceHtml(one);
-      if (stats && !summing)
-        say.push(
-          "<p>" + esc(pricesOf(one).of) + "的住宅成交行情：</p>",
-          stats,
-          one.town ? '<div class="sbx-btns">' + useHtml(spot) + "</div>" : "",
-        );
-      if (ranking || !stats || !one.town)
-        say.push(
-          rankHtml(prices[prices.length - 1], one.county, /最便宜|最低/.test(q.text)) ||
-            "這個範圍的成交太少，排不出來。",
-        );
-      say.push(PRICE_NOTE);
     }
+    // 有好幾個同名的地方時還不知道是哪一個，先不給數字；選了之後會帶著原本的問題再問一次。
+    var unsure = q.places.length > 1,
+      waiting = !!q.address && !q.where,
+      zoning =
+        (q.actions.indexOf("zoning") >= 0 && q.params.容積率 == null && q.params.建蔽率 == null) ||
+        (q.actions.indexOf("sources") >= 0 && /分區|都市計畫/.test(q.text));
+    area = {
+      token: token,
+      spot: spot,
+      waiting: waiting,
+      price: prices.length > 0 && !summing,
+      zoning: zoning,
+    };
+    if ((area.price || zoning) && !unsure) say.push('<div id="area-say"></div>');
+    if (prices.length && !unsure && !waiting && (ranking || !pricesOf(spot) || !spot.town))
+      say.push(
+        rankHtml(prices[prices.length - 1], spot.county, /最便宜|最低/.test(q.text)) ||
+          "這個範圍的成交太少，排不出來。",
+        pricesOf(spot) ? "" : PRICE_NOTE,
+      );
+    if (/法規/.test(q.text)) say.push(lawHtml());
     q.layersOn
       .filter(function (id) {
         return prices.indexOf(id) < 0;
@@ -1073,6 +1256,7 @@
         q.changes.length ||
         q.metrics.length ||
         q.actions.indexOf("calc") >= 0 ||
+        q.actions.indexOf("fit") >= 0 ||
         q.actions.indexOf("save") >= 0;
     if (keys.length) {
       W.set(q.params);
@@ -1090,15 +1274,17 @@
       );
     }
     if (wantsDev) say.push('<div id="dev-say"><p class="sbx-status">Core 計算中…</p></div>');
-    if (q.address) {
-      searchPlace(text, q.address);
-      if (wantsDev)
-        out.insertAdjacentHTML("beforeend", '<div id="dev-say"><p class="sbx-status">Core 計算中…</p></div>');
-    } else answer(text, say.filter(Boolean));
-    if (wantsDev) develop(q, token);
+    answer(text, say.filter(Boolean));
+    fillArea();
+    if (q.address && !q.coord) searchPlace(q.where ? q.where.search : q.address, q.where);
+    if (q.actions.indexOf("fit") >= 0) fitThenDevelop(q, token);
+    else if (wantsDev) develop(q, token);
     // 摘要已經列出位置與行情，下面那張卡就先收起重複的部分。
     place.classList.toggle("in-summary", summing && !q.address);
     if (summing) summarise(token);
+  }
+  function typoSay(typed, p) {
+    return esc(p.county) + "沒有「" + esc(typed) + "」，改用「" + esc(p.town) + "」查。";
   }
   var summary = null;
   function summarise(token) {
@@ -1163,6 +1349,28 @@
       "</li></ul>";
     bindAsk(host);
   }
+  // 先改樓層再重算，結果接在同一則回答裡，上面的行情與分區留著。
+  function fitThenDevelop(q, token) {
+    fitFloors().then(function (said) {
+      if (token !== asked) return;
+      var old = out.querySelector(".fit-say");
+      if (old) old.remove();
+      $("dev-say").insertAdjacentHTML("beforebegin", '<div class="fit-say">' + said + "</div>");
+      develop(q, token);
+    });
+  }
+  // 樓層超出允建容積時，投報率會被「蓋了卻不能賣」的樓板拉低，要先改樓層再看。
+  function overHtml(r, form) {
+    if (!(r.remaining_floor_area < 0)) return "";
+    return (
+      '<p class="sbx-warn">現在設定 ' +
+      num(form.地上樓層 || FIELD.地上樓層.def) +
+      " 層，超出允建容積 " +
+      num(-r.remaining_floor_area) +
+      " ㎡。超出的樓板要花營造費卻不能賣，先改樓層再看投報率。</p>" +
+      '<div class="sbx-btns"><button type="button" class="sbx-go" data-fit>找容積用滿的樓層數</button></div>'
+    );
+  }
   function develop(q, token) {
     var metrics = q.metrics.filter(function (k) {
         return METRIC[k];
@@ -1185,21 +1393,18 @@
           var r = m.result,
             html =
               (Object.keys(q.params).length ? "" : "<p>依目前的條件（" + inputs(form) + "）：</p>") +
+              overHtml(r, form) +
               resultTable(
                 r,
                 metrics.length
                   ? metrics
                   : ["allow_floor_area", "remaining_floor_area", "shared_cost_ratio", "return_rate"],
               ) +
-              warn(r).join("");
+              warn(r, "VOLUME_EXCEEDED").join(""); // 超出容積已經寫在最上面
           if (q.metrics.indexOf("verdict") >= 0) html += verdictSay();
           return (
             html +
-            '<div class="sbx-btns"><button type="button" class="sbx-btn" data-to="sec-dev">看完整試算</button>' +
-            (r.remaining_floor_area < 0
-              ? '<button type="button" class="sbx-btn" data-fit>找容積用滿的樓層數</button>'
-              : "") +
-            "</div>"
+            '<div class="sbx-btns"><button type="button" class="sbx-btn" data-to="sec-dev">看完整試算</button></div>'
           );
         });
     work
@@ -1222,8 +1427,8 @@
           });
         if (host.querySelector("[data-fit]"))
           host.querySelector("[data-fit]").addEventListener("click", function () {
-            $("sec-dev").scrollIntoView({ block: "start" });
-            fitFloors();
+            this.disabled = true;
+            fitThenDevelop(q, token);
           });
         if ($("use-scn"))
           $("use-scn").addEventListener("click", function () {

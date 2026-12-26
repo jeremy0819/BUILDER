@@ -14,8 +14,9 @@
 |---|---|---|
 | `main` `f874f8b` | 土地策略儀表板首頁 | 2026-12-26 已部署到 https://jeremy0819.github.io/BUILDER/ 。GitHub 回報部署成功；**雲端環境連不到 `github.io`，正式網址的畫面還沒有人確認** |
 | `main` `d5e540e` | 工程審查、首頁風險演練、修正「從首頁改舊案件會清掉清冊」、可讀性檢查 | 2026-12-26 經使用者同意合併，網站部署成功 |
-| `claude/saleable-and-consent` | Core 0.7.0：銷售坪數口徑（E1）、同意門檻單一來源（E5）、首頁劃定方式、欄位說明在手機上消失的修正 | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| `main` `335adfd` | Core 0.7.0：銷售坪數口徑（E1）、同意門檻單一來源（E5）、首頁劃定方式、欄位說明在手機上消失的修正 | 2026-12-26 經使用者同意合併，網站部署成功 |
+| `claude/field-test` | Core 0.7.1 與實地試玩修正（審查文件 E8–E15）：區名行情查錯、整句地址、路段行情、分區上限、獎勵上限提醒、樓層用滿 | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；
@@ -25,7 +26,7 @@
 
 | 順序 | 工作 | 為什麼排這裡 |
 |---|---|---|
-| 1 | **P0-1 法規待確認狀態** | 首頁已列出哪些還是預設值；還缺狀態、來源與日期 |
+| 1 | **P0-1 法規待確認狀態** | 首頁已列出哪些還是預設值；`land-zoning.js` 已有桃園區 6 份細部計畫的上限、來源與日期（沒有計畫範圍線，不能替使用者判斷屬於哪一份）；還缺「待確認／已確認」狀態與其他行政區 |
 | 2 | **P0-2 圖層資料可信度** | 只動 `land-sources.js` 與圖例，風險低；四層缺日期 |
 | 3 | **P0-3 基地計算精度** | 把面積計算從地圖頁移到 Core；描繪不得蓋掉謄本面積 |
 | 4 | P1-1 Core 參數守衛 | P1-2 的前置：Core 現在會默默忽略放錯位置的利率 |
@@ -41,11 +42,11 @@
    但舊提交與標籤 `os-v0.5.0`、`os-v0.6.0` 仍含這份檔案。清除要改寫歷史、強制推送、重建標籤，所有 clone 重新取得。目前沒有 fork。
 2. 銷售速度的定義（基線文件 §6 第 1 項）。
 3. 是否把四層分工寫進 `ARCHITECTURE.md` 成為 D7。
-4. 第 37 條由誰對照全國法規資料庫逐字核對。目前依使用者提供的整理，比率在 `core/redcf/consent_rules.json`；要不要打 `os-v0.7.0` 標籤；`governance/VERSION_POLICY.md` 的「現值」仍寫 0.6.0（該資料夾要先問）。
+4. 第 37 條已於 2026-12-26 對照全國法規資料庫，內容與 `core/redcf/consent_rules.json` 一致。還要決定：要不要打 `os-v0.7.0` 標籤；`governance/VERSION_POLICY.md` 的「現值」仍寫 0.6.0（該資料夾要先問）。
 5. 示範案要不要用 0.7.0 重算（`tools/build_demo_rosters.py`）。`demo-cases.js` 仍是 0.4.0 的快照，畫面會標示舊版。重算後案例 B 投報率 97.0%→77.2%，
    判定由 CAUTION 變 GO；判定改變來自 0.4.0 之後的決策引擎更新，用 0.6.0 重算也是 GO，不是這次公式造成的。
 6. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
-7. `law_db` 危老時程獎勵、總量上限、申請期限由誰核對官方條文（`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`）。
+7. `law_db.BONUS_危老` 的時程獎勵寫 30%，和危老條例第 6 條不符（時程加規模合計最多 10%，且逐年遞減）；它只影響 Streamlit 版的單項檢查，改不改等使用者決定。總量上限已對照條文並寫進 `BONUS_TOTAL_CAP`（`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`）。
 8. 要不要向國土測繪中心申請逐筆地籍與都市計畫分區圖磚。公開服務沒有這兩項。
 
 ## 5. 定期工作
@@ -58,9 +59,9 @@
 export PYTHON=python3 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
 python tools/prepare_spatial_prototype.py   # 含 MapLibre
 python tools/prepare_pyodide.py
-python -m pytest -q                         # 372 passed
+python -m pytest -q                         # 401 passed
 for f in tests/web/*.mjs; do node "$f" || break; done   # 28 支
-node tools/browser/verify_land.mjs          # 59 passed
+node tools/browser/verify_land.mjs          # 81 passed
 node tools/browser/verify_home.mjs          # 100 passed
 node tools/browser/verify_pages.mjs         # 67 passed
 bash check_no_real_names.sh

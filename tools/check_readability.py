@@ -16,7 +16,7 @@ MAX_LINE = 200
 SOURCES = re.compile(r"^(apps/web|core|tools|tests)/.*\.(js|mjs|css|html|py)$")
 GENERATED = {f"apps/web/{name}.js" for name in (
     "core-bundle", "demo-case", "demo-cases", "demo-block", "land-gazetteer", "land-prices",
-    "market-snapshot", "calibration-data", "chart-contracts")}
+    "land-road-prices", "market-snapshot", "calibration-data", "chart-contracts")}
 SWALLOWED = re.compile(r"catch\s*(?:\([^)]*\))?\s*\{\s*\}|except[^\n:]*:\s*\n?\s*pass\b")
 
 

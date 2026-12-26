@@ -24,7 +24,7 @@ v1.1（2026-07，回應 Urban-Renewal 介面對齊回覆）新增：
 
 from datetime import datetime, timezone
 
-from core.redcf.law_db import COMMON_BURDEN_RANGES
+from core.redcf.law_db import BONUS_TOTAL_CAP, COMMON_BURDEN_RANGES
 from core.redcf._version import CORE_VERSION
 
 SCHEMA_VERSION = "1.1"
@@ -47,8 +47,17 @@ def _共負區間(案件類型: str, 投報模式: str) -> dict:
 # 健檢 warnings[]（Core 統一判斷，消費端只讀不重判 —— Urban-Renewal 對齊回覆建議#2）
 # ===========================================================================
 def _build_warnings(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
-                    案件類型: str = "都更", 投報模式: str = "全案管理") -> list:
+                    案件類型: str = "都更", 投報模式: str = "全案管理",
+                    獎勵率: float = None) -> list:
     warnings = []
+
+    上限 = BONUS_TOTAL_CAP.get(案件類型)
+    if 上限 and 獎勵率 is not None and round(獎勵率 - 上限["cap"], 6) > 0:
+        warnings.append({
+            "code": "BONUS_OVER_CAP", "level": "warn",
+            "message": f"獎勵率 {獎勵率 * 100:.4g}% 超過一般上限 {上限['cap']:.0%}（{上限['article']}；{上限['note']}）",
+            "field": "allow_floor_area",
+        })
 
     銷坪比 = 坪.get("銷坪比", 0.0)
     if not (EFFICIENCY_LOW <= 銷坪比 <= EFFICIENCY_HIGH):
@@ -60,7 +69,7 @@ def _build_warnings(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
             "field": "efficiency_ratio",
         })
 
-    if 容.get("容積餘量", 0) < 0:
+    if round(容.get("容積餘量", 0), 2) < 0:   # 剛好用滿時，浮點誤差不算超出
         warnings.append({
             "code": "VOLUME_EXCEEDED", "level": "error",
             "message": f"容積超出允建 {abs(容['容積餘量']):.2f} m²，需調整設計",
@@ -133,7 +142,8 @@ def _validate_owners(owners: list, pre_renewal_value: float) -> list:
 
 def build_result_json(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
                       案件類型: str = "都更", 投報模式: str = "全案管理",
-                      owners: list = None, computed_at: str = None) -> dict:
+                      owners: list = None, computed_at: str = None,
+                      獎勵率: float = None) -> dict:
     """把各 calc 層的中文輸出，映射成英文 key 的 result 區塊（對外合約）。
 
     參數：
@@ -144,6 +154,7 @@ def build_result_json(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
       案件類型/投報模式：供 warnings[] 的共負區間判斷選對照表
       owners：地主清冊（可選），供一致性自檢附加 warnings
       computed_at：ISO 8601 時間字串；None 時取當下 UTC 時間（供測試傳入固定值）
+      獎勵率：供 warnings[] 檢查法定上限；None 時不檢查
     """
     result = {
         # ── 容積（L2–L4）──
@@ -173,7 +184,7 @@ def build_result_json(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
         if 投 is not None and 前["更新前總值"] > 0:
             result["value_multiple"] = round(投["地主分回價值"] / 前["更新前總值"], 2)
 
-    warnings = _build_warnings(容, 坪, 投, 前, 案件類型, 投報模式)
+    warnings = _build_warnings(容, 坪, 投, 前, 案件類型, 投報模式, 獎勵率)
     warnings += _validate_owners(owners or [], result.get("pre_renewal_value", 0.0))
     result["warnings"] = warnings
 
@@ -223,5 +234,5 @@ def build_project_json(P: dict, 容: dict, 坪: dict, 投: dict = None,
             "parking_price":      P.get("車位單價", 0.0),
             "construction_price": P.get("營造單價", 0.0),
         },
-        "result": build_result_json(容, 坪, 投, 前, 案件類型, 投報模式, owners, computed_at),
+        "result": build_result_json(容, 坪, 投, 前, 案件類型, 投報模式, owners, computed_at, P.get("獎勵率")),
     }

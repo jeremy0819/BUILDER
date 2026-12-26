@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""把內政部實價登錄季度開放資料，彙整成各鄉鎮市區的成交單價統計。
+"""把內政部實價登錄季度開放資料，彙整成各鄉鎮市區與各路段的成交單價統計。
 
 輸入：https://plvr.land.moi.gov.tw/DownloadSeason?season=<115S3>&type=zip&fileName=lvr_landcsv.zip（政府資料開放授權條款第 1 版）。
-輸出：apps/web/land-prices.js —— 只有行政區層級的筆數與四分位數。門牌、建案名稱、編號、總價逐筆資料一律不寫出，原始檔也不進版控。
+輸出：apps/web/land-prices.js（行政區）與 apps/web/land-road-prices.js（路段）—— 只有筆數與四分位數。門牌、建案名稱、編號、總價逐筆資料一律不寫出，原始檔也不進版控。
 
     python3 -I tools/build_price_index.py 114S4.zip 115S1.zip 115S2.zip 115S3.zip --from 114-10 --to 115-09
 """
@@ -14,16 +14,37 @@ import io
 import json
 import re
 import statistics
+import unicodedata
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "apps/web/land-prices.js"
+ROADS = ROOT / "apps/web/land-road-prices.js"
+GUARD = ROOT / "check_no_real_names.sh"
+ROAD = re.compile(r"([\u4e00-\u9fff]{1,8}?(?:路|街|大道))(?:([一二三四五六七八九十]{1,3}|[1-9])段)?")
 PING = 400 / 121          # ㎡／坪，法定換算
 MIN_ROWS = 20             # 少於 20 筆不列，避免少數成交代表一區，也避免認出單一交易
 HOMES = ("住宅大樓", "華廈", "公寓")
 # 價格不代表市場的交易：關係人、標售、協議價購、債務、地上權、分件登記（交屋時才登記的舊預售合約）、毛胚與瑕疵。
 ODD = re.compile("親友|特殊關係|債務|標售|標讓售|協議價購|地上權|分件登記|毛胚|瑕疵|急買急賣|急售|凶宅|受地震|海砂|輻射|僅車位")
+
+
+def guarded_names() -> re.Pattern:
+    """與真實案件段名同字的路名不收錄。清單只存在守衛腳本裡，這裡讀它，不另抄一份。"""
+    return re.compile(re.search(r'^NAMES="([^"]+)"', GUARD.read_text(encoding="utf-8"), re.M)[1])
+
+
+def road_of(row: dict) -> str | None:
+    """門牌只取到路段（去掉里鄰、巷弄、號）；沒有路名的地址回傳 None。"""
+    text = unicodedata.normalize("NFKC", row["土地位置建物門牌"]).replace("臺", "台")
+    town = row["鄉鎮市區"].replace("臺", "台")
+    text = text[text.index(town) + len(town):] if town in text else text
+    found = ROAD.match(re.sub(r"^[\u4e00-\u9fff]{1,4}[里村](?:\d+鄰)?(?=[\u4e00-\u9fff])", "", text))
+    if not found:
+        return None
+    part = found[2] and ("一二三四五六七八九"[int(found[2]) - 1] if found[2].isdigit() else found[2])
+    return found[1] + (part + "段" if part else "")
 
 
 def number(text: str) -> float:
@@ -69,7 +90,8 @@ def summary(values: list[float]) -> list[float] | None:
 
 
 def collect(archives: list[Path], start: int, end: int):
-    codes, towns, counties, seen, unknown = gazetteer(), {}, {}, set(), {}
+    codes, towns, counties, roads, seen, unknown = gazetteer(), {}, {}, {}, set(), {}
+    guarded = guarded_names()
     for archive in archives:
         with zipfile.ZipFile(archive) as z:
             names = {r["name"]: r["description"][:3].replace("臺", "台") for r in csv.DictReader(io.TextIOWrapper(z.open("manifest.csv"), "utf-8-sig"))}
@@ -88,10 +110,16 @@ def collect(archives: list[Path], start: int, end: int):
                     code = codes.get((county, row["鄉鎮市區"].replace("臺", "台")))
                     if code:
                         towns.setdefault(code, {"new": [], "old": []})[kind].append(price)
+                        road = road_of(row)
+                        if road and not guarded.search(road):
+                            roads.setdefault((code, road), {"new": [], "old": []})[kind].append(price)
                     else:
                         unknown[county + row["鄉鎮市區"]] = unknown.get(county + row["鄉鎮市區"], 0) + 1
     squeeze = lambda groups: {k: [summary(v["new"]), summary(v["old"])] for k, v in sorted(groups.items()) if summary(v["new"]) or summary(v["old"])}
-    return squeeze(towns), squeeze(counties), unknown
+    by_town: dict[str, dict] = {}
+    for (code, road), pair in squeeze(roads).items():
+        by_town.setdefault(code, {})[road] = pair
+    return squeeze(towns), squeeze(counties), by_town, unknown
 
 
 def roc(value: str) -> int:
@@ -105,13 +133,22 @@ def main() -> None:
     parser.add_argument("--from", dest="start", required=True, help="起始年月，民國，例如 114-10")
     parser.add_argument("--to", dest="end", required=True)
     args = parser.parse_args()
-    towns, counties, unknown = collect(args.archives, roc(args.start), roc(args.end))
+    towns, counties, roads, unknown = collect(args.archives, roc(args.start), roc(args.end))
     data = {"from": args.start, "to": args.end, "min": MIN_ROWS, "towns": towns, "counties": counties}
     OUT.write_text(
         "/* 各行政區住宅成交單價（萬元／坪）：[中位數, 第一四分位, 第三四分位, 筆數]，依序為 [預售, 成屋]；少於 20 筆記為 null。\n"
         "   由 tools/build_price_index.py 從內政部實價登錄開放資料彙整（政府資料開放授權條款第 1 版），不含任何逐筆交易。 */\n"
         "(function(r){r.LAND_PRICES=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";if(typeof module!==\"undefined\"&&module.exports)module.exports=r.LAND_PRICES;})(typeof self!==\"undefined\"?self:this);\n",
         encoding="utf-8")
+    by_road = {"from": args.start, "to": args.end, "min": MIN_ROWS, "towns": roads}
+    ROADS.write_text(
+        "/* 各路段住宅成交單價，格式與來源同 land-prices.js：行政區代碼 → 路段 → [預售, 成屋]。少於 20 筆的路段不列；\n"
+        "   路名與段名守衛（check_no_real_names.sh）清單同字的也不列。用路名查行情時才下載。 */\n"
+        "(function(r){r.LAND_ROAD_PRICES=" + json.dumps(by_road, ensure_ascii=False, separators=(",", ":"))
+        + ";if(typeof module!==\"undefined\"&&module.exports)module.exports=r.LAND_ROAD_PRICES;})"
+        "(typeof self!==\"undefined\"?self:this);\n",
+        encoding="utf-8")
+    print(f"{ROADS.relative_to(ROOT)}: {sum(map(len, roads.values()))} 個路段，{ROADS.stat().st_size:,} bytes")
     print(f"{OUT.relative_to(ROOT)}: {len(towns)} 個行政區、{len(counties)} 個縣市，{OUT.stat().st_size:,} bytes；沒有對到行政區：{unknown}")
 
 

@@ -86,7 +86,7 @@ def recompute(engine: dict, computed_at: str = None) -> dict:
           if P.get("地價", 0) > 0 else None)
 
     result = build_result_json(容, 坪, 投, 前, 案件類型, 模式,
-                               engine.get("owners"), computed_at)
+                               engine.get("owners"), computed_at, P.get("獎勵率"))
 
     # ── M3（schema v2.1）：逐戶權利變換分配 ──
     # owners 帶更新前權利價值（pre_value）時，附上 §56 比例分配的逐戶分回表；

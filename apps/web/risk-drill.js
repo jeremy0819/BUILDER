@@ -124,11 +124,12 @@
           '<p class="drill-now">目前全案投報率 <b>' +
           pct(before.return_rate) +
           "</b></p>" +
+          (before.remaining_floor_area < 0 ? overBase(before) : "") +
           limits(event, current) +
           '<div class="drill-choices">' +
           event.responses
             .map(function (response, i) {
-              return choice(response, last(results[i].steps), current.modelled && current.moved);
+              return choice(response, last(results[i].steps), current.modelled && current.moved, before);
             })
             .join("") +
           "</div>";
@@ -178,8 +179,19 @@
     }
     return "";
   }
-  function choice(response, step, hasNumber) {
-    var over = step.after.remaining_floor_area < 0;
+  // 一開始就超出容積的設計，每個對策都會寫超出，看不出差別；改成在上面提醒一次。
+  function overBase(before) {
+    return (
+      '<p class="sbx-warn">你的設計已經超出允建容積 ' +
+      num(-before.remaining_floor_area) +
+      " ㎡，先改樓層，演練的數字才有意義。</p>" +
+      '<div class="sbx-btns">' +
+      button("drill-fit", "找容積用滿的樓層數") +
+      "</div>"
+    );
+  }
+  function choice(response, step, hasNumber, before) {
+    var over = step.after.remaining_floor_area < Math.min(0, before.remaining_floor_area);
     return (
       '<button type="button" class="drill-choice" data-response="' +
       esc(response.id) +
@@ -206,6 +218,12 @@
         choose(b.getAttribute("data-response"));
       });
     });
+    var fit = document.getElementById("drill-fit");
+    if (fit)
+      fit.addEventListener("click", function () {
+        fit.disabled = true;
+        window.LandDesk.fitFloors(); // 樓層改好會觸發 home-result，同一局自動重算
+      });
     var size = document.getElementById("drill-size");
     if (!size) return;
     size.addEventListener("change", function () {

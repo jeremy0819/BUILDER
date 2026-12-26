@@ -25,7 +25,7 @@
 | `tiles.openfreemap.org` | 道路、水域、3D 建物（OpenStreetMap） | 圖磚編號 |
 | `s3.amazonaws.com` | 地形高程 | 圖磚編號 |
 | `earthquake.usgs.gov` | 近 30 天規模 4 以上地震 | 日期與臺灣範圍 |
-| `nominatim.openstreetmap.org` | 路名、門牌找位置 | 使用者輸入的地名；第一次要先按「查位置」同意 |
+| `nominatim.openstreetmap.org` | 路名、門牌找位置 | 使用者輸入的地址（里名不送出）；第一次要先按「查位置」同意 |
 
 案件名稱、面積、價格、清冊、描出的範圍都不送出。`verify_land.mjs` 以攔截所有對外請求的方式檢查這件事。
 案件與地點的對應存在瀏覽器的 `uros.land.v1`，隨備份匯出。
@@ -48,7 +48,7 @@
 
 ## 行情統計
 
-`tools/build_price_index.py` 讀內政部季度開放資料（政府資料開放授權條款第 1 版），輸出 `apps/web/land-prices.js`。
+`tools/build_price_index.py` 讀內政部季度開放資料（政府資料開放授權條款第 1 版），輸出 `apps/web/land-prices.js`（行政區）與 `apps/web/land-road-prices.js`（路段，用路名查時才載入）。
 目前是 114 年 10 月到 115 年 9 月的交易，181 個行政區、21 個縣市。
 
 - 納入：住宅大樓、華廈、公寓。預售排除已解約；成屋只收住家用。

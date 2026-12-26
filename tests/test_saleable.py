@@ -78,3 +78,30 @@ def test_整合人的六組方案是現行_Core_算的():
                                "shared_cost_ratio", "owner_return_ratio", "return_rate")]
         assert [float(n) for n in numbers] == pytest.approx(core, abs=1e-3), (mode, bonus)
         assert json.loads(warn) == [w["code"] for w in r["warnings"]]
+
+
+@pytest.mark.parametrize("case_type, cap, law", [("都更", .5, "第 65 條"), ("危老", .4, "第 6 條")])
+def test_獎勵率超過法定一般上限時提醒(case_type, cap, law):
+    def 提醒(rate):
+        engine = _engine(3)
+        engine["case_type"], engine["params"]["獎勵率"] = case_type, rate
+        return [w["message"] for w in recompute(engine)["warnings"] if w["code"] == "BONUS_OVER_CAP"]
+    assert 提醒(cap) == []
+    assert len(提醒(cap + .01)) == 1 and law in 提醒(cap + .01)[0]
+
+
+def test_提醒不改變任何數字():
+    """上限只提醒：有些案子適用例外，Core 不能替使用者砍獎勵。"""
+    engine = _engine(9)
+    engine["params"]["獎勵率"] = .8
+    assert recompute(engine)["allow_floor_area"] == pytest.approx(1000 * 3 * 1.8)
+
+
+def test_剛好用滿容積不算超出():
+    """461.2 ×2.0 ×1.5 剛好是 5 層，但浮點相加會多出約 2e-13。"""
+    engine = _engine(5, 每層=276.72)
+    engine["params"].update(基地面積=461.2, 容積率=2.0, 獎勵率=.5)
+    assert sum(f["計容積"] for f in engine["floors"]) > 461.2 * 2.0 * 1.5
+    result = recompute(engine)
+    assert result["remaining_floor_area"] == 0
+    assert "VOLUME_EXCEEDED" not in [w["code"] for w in result["warnings"]]

@@ -625,6 +625,7 @@ details.adv .q input{font-size:14px}
     form: function(){ return Object.assign({}, 表單); },
     pid: function(){ return 目前pid; },
     latest: function(){ return 最新; },
+    unset: function(){ return 沒填的欄位().map(function(f){ return f.k; }); },
     set: function(fields){ Object.assign(表單, fields); 記動過(fields); 輸入失效(); 畫表單(); $("entry").hidden=false; 試算(); },
     run: function(fields){ return RT.recompute(組輸入(fields)); },
     engine: function(){ return 組輸入(); }
@@ -657,6 +658,7 @@ details.adv .q input{font-size:14px}
 <script src="market-snapshot.js"></script>
 <script src="land-gazetteer.js"></script>
 <script src="land-prices.js"></script>
+<script src="land-zoning.js"></script>
 <script src="land-sources.js"></script>
 <script src="land-assistant.js"></script>
 <script src="home-sandbox.js"></script>

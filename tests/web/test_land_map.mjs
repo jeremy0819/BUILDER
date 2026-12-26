@@ -41,6 +41,27 @@ check("addresses stay whole and are not split into places", () => {
   assert.equal(ask("基地在和平東路二段").address, "和平東路二段");
   assert.equal(ask(house).places.length, 0);
 });
+check("an address is split into district, village and road; a one-letter slip is corrected inside the named county only", () => {
+  const p = ask("台北市信議區示範里合成路2段" + 7 + "號 附近行情 基地 500 平方公尺");
+  assert.equal(p.where.typed, "信議區"); assert.equal(p.where.place.town, "信義區");
+  assert.deepEqual([p.where.village, p.where.road], ["示範里", "合成路二段"]);
+  assert.equal(p.where.search, "台北市信義區合成路2段" + 7 + "號", "the village is not sent: the place service cannot match it");
+  assert.deepEqual([p.layersOn, p.params], [["priceNew"], {基地面積: 500}], "the rest of the sentence is still understood");
+  assert.equal(ask("台北市大安區 房價").places[0].typed, undefined);
+  assert.deepEqual(ask("台北市信議區 房價").places.map(x => [x.town, x.typed]), [["信義區", "信議區"]]);
+  // 「大按區」同時像大安區和大同區；「合成區」誰都不像：兩種都不猜，只回到縣市。
+  for (const typed of ["大按區", "合成區"]) {
+    const q = ask("台北市" + typed + " 房價");
+    assert.deepEqual([q.places.map(x => x.name), q.leftover], [["台北市"], typed]);
+  }
+});
+check("questions about ratios, rules, floors and risks are understood", () => {
+  assert.deepEqual([ask("容積率 建蔽率 是多少").actions, ask("容積率 建蔽率 是多少").params], [["zoning"], {}]);
+  assert.deepEqual(ask("容積率建蔽率 60%").params, {建蔽率: 60}, "60 belongs to the nearer word");
+  assert.deepEqual(ask("容積率 200% 建蔽率 60%").params, {容積率: 200, 建蔽率: 60});
+  for (const q of ["可以蓋幾層", "找容積用滿的樓層數"]) assert.deepEqual([ask(q).actions, ask(q).params], [["fit"], {}], q);
+  assert.deepEqual([ask("最大風險是什麼").actions, ask("都市更新").topics], [["drill"], ["paths"]]);
+});
 check("coordinates are accepted in either order and only inside Taiwan", () => {
   assert.deepEqual(ask("25.0339, 121.5645").coord, {lng: 121.5645, lat: 25.0339});
   assert.deepEqual(ask("121.5645 25.0339").coord, {lng: 121.5645, lat: 25.0339});
@@ -108,6 +129,34 @@ check("district prices are aggregates of at least 20 sales, with no single trans
   }
   assert.ok(!/[路街巷號]|建案名稱/.test(strip(source)), "no address or project name");
   assert.match(desk, /中位數不是個案估價/);
+});
+check("road prices are aggregates of at least 20 sales with no house number", () => {
+  const R = require(resolve(root, "apps/web/land-road-prices.js")), codes = new Set(G.map(t => t[0]));
+  assert.deepEqual([R.from, R.to, R.min], [P.from, P.to, P.min], "same source period as the district figures");
+  assert.ok(Object.values(R.towns).flatMap(t => Object.keys(t)).length > 500);
+  for (const [code, roads] of Object.entries(R.towns)) {
+    assert.ok(codes.has(code), code);
+    for (const [road, pair] of Object.entries(roads)) {
+      assert.match(road, /^[\u4e00-\u9fff]+(?:路|街|大道)(?:[一二三四五六七八九十]+段)?$/);
+      assert.ok(pair[0] || pair[1]);
+      for (const p of pair) if (p) assert.ok(p.length === 4 && p[1] <= p[0] && p[0] <= p[2] && p[3] >= R.min, road);
+    }
+  }
+});
+check("zoning limits come from dated official documents; other districts say there is no record", () => {
+  const Z = require(resolve(root, "apps/web/land-zoning.js")), codes = new Set(G.map(t => t[0]));
+  for (const [code, town] of Object.entries(Z.TOWNS)) {
+    assert.ok(codes.has(code)); assert.match(town.checked, /^\d{4}-\d\d-\d\d$/);
+    for (const plan of town.plans) {
+      assert.match(plan.url, /^https:\/\/[a-z.]+\.gov\.tw\//); assert.match(plan.date, /^\d{4}-\d\d-\d\d$/);
+      for (const [name, cover, far] of plan.zones) assert.ok(name && cover > 0 && cover <= 100 && far >= cover && far < 1000, plan.name + name);
+    }
+  }
+  const view = {esc: String, link: "官方圖台", now: "建蔽率 55%、容積率 300%", isDefault: true};
+  const known = Z.html({...view, code: "68000010", label: "桃園市桃園區"}), none = Z.html({...view, code: "63000030", label: "台北市大安區"});
+  assert.match(known, /哪一份、哪個分區/); assert.match(known, /這是預設值，不是這塊地的資料/);
+  assert.match(none, /本站沒有收錄「台北市大安區」/); assert.ok(!/<button/.test(none), "no number is offered without a source");
+  for (const [, q] of known.matchAll(/data-ask="([^"]+)"/g)) assert.deepEqual(Object.keys(ask(q).params).sort(), ["容積率", "建蔽率"].sort(), q);
 });
 check("price questions, rankings and the strategy summary are understood", () => {
   assert.deepEqual(ask("板橋區 房價").layersOn, ["priceNew"]);

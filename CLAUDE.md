@@ -4,11 +4,11 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2026-12-26｜main `d5e540e`＋分支 `claude/saleable-and-consent`）
+> ### 現況（2026-12-26｜main `335adfd`＋分支 `claude/field-test`）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|
-> | CORE_VERSION | **0.7.0** | `grep CORE_VERSION core/redcf/_version.py` |
+> | CORE_VERSION | **0.7.1** | `grep CORE_VERSION core/redcf/_version.py` |
 > | 最新 release tag | **os-v0.6.0** | `git tag -l \| tail -1` |
 > | 凍結 schema | **24 檔** | `python tools/check_schema_freeze.py` |
 > | CI Gate steps | **29 steps**（28 個 Gate 編號） | `grep -c 'name: "Gate' .github/workflows/ci.yml` |
@@ -26,6 +26,7 @@
 > **已知陷阱**：同意門檻只改 `core/redcf/consent_rules.json`，再跑 `tools/build_core_bundle.py`，頁面不得另寫比率；它只算戶數，沒算面積；
 > 容積沒畫滿時銷坪比會低於正常帶，是正確的提醒；《整合人》存的是 Core 結果，改公式要重算；
 > `params.建融利率` 會被 Core 默默忽略，要放在 `params.財務覆寫`；容積率沒填時用預設 300% 計算；
+> 地點物件的 `town` 是名稱、選取物件的 `town` 是代碼，查表前先確認是哪一個；容積率上限只收讀過公告原文的（`apps/web/land-zoning.js`）；
 > 對話框是固定規則，不得稱為 AI；3D 建物高度不得拿來推導可建容積。
 >
 > **已出貨**：M4 決策引擎 → M5 WORKFLOW → M5.5 瀏覽器內 Core（Pyodide）→ M6 STRATEGIST → M7 CASE OS →

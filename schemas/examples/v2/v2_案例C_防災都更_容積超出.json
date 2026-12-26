@@ -352,6 +352,12 @@
     "return_rate": 2.3646,
     "warnings": [
       {
+        "code": "BONUS_OVER_CAP",
+        "level": "warn",
+        "message": "獎勵率 86% 超過一般上限 50%（都市更新條例第 65 條；原建築容積較高、高氯離子或耐震不足、策略性更新地區另有規定）",
+        "field": "allow_floor_area"
+      },
+      {
         "code": "EFFICIENCY_OUT_OF_BAND",
         "level": "warn",
         "message": "銷坪比 1.691 不在正常帶 1.58–1.68",
@@ -371,10 +377,10 @@
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",
-    "core_version": "0.2.0"
+    "core_version": "0.7.1"
   },
   "provenance": {
-    "core_version": "0.2.0",
+    "core_version": "0.7.1",
     "computed_at": "2026-07-01T00:00:00+00:00",
     "input_hash": "sha256:3e38ceb1c0dd09eba3c872f46a0a7aea71d17221c1fe5f75f9ff314e20602111",
     "law_db_version": "builtin-2026-07"

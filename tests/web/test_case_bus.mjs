@@ -62,6 +62,13 @@ ok(eng.case_type === "都更" && eng.mode === "全案管理", "預設案件類�
 // 覆寫優先於推得的預設（推得的預設必須是可覆寫欄位）
 const eng2 = B.buildEngine(Object.assign(B.defaults(), { 標準樓板: 400 }));
 ok(eng2.floors[1].樓板 === 400, "填了標準樓板就以填的為準，不再用建蔽率推");
+// 面積取兩位小數一律捨去：每層都不得超過真正的樓板，梯廳與陽台不得超過免計基準（否則剛好用滿也會被判超出）。
+for (const site of [333.33, 461.2, 987.65, 1000]) {
+  const plate = site * 0.57;
+  const floors = B.buildEngine(Object.assign(B.defaults(), { 基地面積: site, 建蔽率: 57, 地上樓層: 9 })).floors.slice(1);
+  ok(floors.every(x => x.計容積 <= plate + 1e-9 && plate - x.計容積 < 0.01), site + "：樓板只能少，不能多");
+  ok(floors.every(x => x.梯廳 <= x.樓板 * 0.05 + 1e-9 && x.陽台 <= x.樓板 * 0.1 + 1e-9), site + "：預設量體不得自己產生免計超出");
+}
 const eng3 = B.buildEngine(Object.assign(B.defaults(), { 基地面積: 2000 }));
 ok(eng3.floors[1].樓板 > eng.floors[1].樓板, "沒填就由建蔽率×可建面積推預設");
 

@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, crc32 } from "node:zlib";
@@ -8,7 +9,8 @@ import assert from "node:assert/strict";
 
 // Taiwan land map + ask box in a real browser. Government and OpenStreetMap answers are synthetic fixtures: CI must not depend on (or load) public services.
 const root = fileURLToPath(new URL("../../", import.meta.url)),
-  artifacts = resolve(root, "tools/browser/artifacts");
+  artifacts = resolve(root, "tools/browser/artifacts"),
+  ROADS = createRequire(import.meta.url)(resolve(root, "apps/web/land-road-prices.js"));
 mkdirSync(artifacts, { recursive: true });
 const port = 8790 + Math.floor(Math.random() * 150),
   origin = "http://127.0.0.1:" + port;
@@ -110,7 +112,7 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed 
         body: decodeURIComponent(r.request().url()).endsWith("號")
           ? "[]"
           : JSON.stringify([
-              { display_name: "合成路, 大安區", lon: "121.5434", lat: "25.0330" },
+              { display_name: "合成路, 和合里, 大安區", lon: "121.5434", lat: "25.0330" },
               { display_name: "<i>另一條</i>", lon: "121.55", lat: "25.04" },
             ]),
       }),
@@ -163,7 +165,7 @@ try {
     ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
   });
   // The visits share nothing, so they run side by side.
-  await Promise.all([desktop(), offlinePhone(), riskDrill(), savedCase(), consentRoute()]);
+  await Promise.all([desktop(), offlinePhone(), riskDrill(), savedCase(), consentRoute(), siteQuestions()]);
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
   await browser?.close();
@@ -447,6 +449,91 @@ async function desktop() {
     "a returning user starts at the case, on its site",
   );
   check(v.errors.length === 0, "no unhandled errors");
+  await v.context.close();
+}
+// 2026-12-26 實地試玩找到的問題：一句話裡同時有門牌、行情、面積、容積率，以前只回答門牌。
+async function siteQuestions() {
+  const v = await visit(),
+    { page } = v;
+  const median = await page.evaluate(() => LAND_PRICES.towns["63000030"][0][0].toFixed(1));
+  await v.ask("台北市大安區 房價");
+  check(
+    (await v.said()).includes(median + " 萬／坪") && !(await v.said()).includes("全市的統計"),
+    "a named district is answered with its own prices, not the city's",
+  );
+
+  await v.ask("台北市信議區示範里合成路二段" + 7 + "號 行情 基地 500 平方公尺 容積率 建蔽率");
+  await v.answered();
+  const first = await v.said();
+  check(
+    ["沒有「信議區」，改用「信義區」", "會送到 OpenStreetMap", "預售中位數", "本站沒有收錄", "基地 500 ㎡"].every((w) =>
+      first.includes(w),
+    ),
+    "one sentence keeps every answer: the correction, prices, ratios and conditions",
+  );
+  await page.locator("#allow-search").click();
+  await page.waitForFunction(() => /你寫的是示範里/.test(document.getElementById("ask-out").textContent), null, {
+    timeout: 20000,
+  });
+  const second = await v.said();
+  check(
+    second.includes("和合里") && second.includes("預售中位數") && second.includes("允建容積"),
+    "a village that does not match the road is pointed out, and the other answers stay",
+  );
+  const sent = v.out.filter((r) => r.url.includes("nominatim")).map((r) => decodeURIComponent(r.url));
+  check(sent.length === 2 && sent.every((u) => !/示範里|500/.test(u)), "only the address is sent, without the village");
+  check(
+    (await page.locator("#sec-place h1").innerText()) === "台北市信義區合成路二段",
+    "when only the road is found, the place is named after the road, not the house number",
+  );
+
+  const [road, rows] = Object.entries(ROADS.towns["63000030"])[0];
+  await v.ask("台北市大安區" + road + " 行情");
+  await page.waitForFunction((name) => document.getElementById("area-say").innerText.includes(name), road);
+  check(
+    (await page.locator("#area-say").innerText()).includes((rows[0] || rows[1])[0].toFixed(1)),
+    "a road has its own prices",
+  );
+
+  await v.ask("桃園市桃園區 容積率 建蔽率");
+  check((await v.said()).includes("這是預設值，不是這塊地的資料"), "assumed ratios are never shown as the site's own");
+  await page.locator("#area-say details summary").first().click();
+  await page.locator('#area-say [data-ask*="容積率 200%"]').first().click();
+  await v.answered();
+  check(
+    (await page.locator("#f-容積率").inputValue()) === "200" && (await page.locator("#f-建蔽率").inputValue()) === "60",
+    "an official limit can be put into the simulation",
+  );
+  const over = await v.said();
+  check(
+    over.indexOf("超出允建容積") >= 0 && over.indexOf("超出允建容積") < over.indexOf("全案投報率"),
+    "too many floors is said first",
+  );
+  await page.locator("#ask-out [data-fit]").click();
+  await page.waitForFunction(() => /已改成/.test(document.getElementById("ask-out").textContent), null, {
+    timeout: 120000,
+  });
+  await v.answered();
+  check(
+    !/超出允建容積 /.test(await page.locator("#dev-say").innerText()),
+    "fitting the floors clears the warning in place",
+  );
+
+  await v.ask("獎勵 80%");
+  await v.answered();
+  check((await v.said()).includes("第 65 條"), "a bonus above the statutory cap is flagged by Core");
+  await v.ask("獎勵 50% 蓋 30 層");
+  await v.answered();
+  await v.ask("最大風險是什麼");
+  await page.locator("#drill-fit").waitFor({ timeout: 120000 });
+  check(
+    (await page.locator("#drill .drill-choice .neg").count()) === 0,
+    "a design already over the limit is flagged once",
+  );
+  await page.locator("#drill-fit").click();
+  await page.waitForFunction(() => !document.getElementById("drill-fit"), null, { timeout: 120000 });
+  check((await page.locator("#drill .drill-choice").count()) > 0, "fixing the floors keeps the same round going");
+  check(v.errors.length === 0, "no unhandled errors in the site questions");
   await v.context.close();
 }
 async function offlinePhone() {

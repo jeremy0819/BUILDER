@@ -11,7 +11,7 @@
     ["renew", /老屋|老宅|屋齡|延壽|補助|電梯/],
     ["household", /家戶|人口|一人戶|單身|戶量/],
     ["trend", /趨勢|產品走向|小宅|區域與產品/],
-    ["paths", /更新路徑|同意門檻|哪條路|危老|都更/],
+    ["paths", /更新路徑|同意門檻|哪條路|危老|都更|都市更新/],
     ["news", /動態|新聞|消息/],
   ];
   var METRICS = [
@@ -25,6 +25,8 @@
     ["verdict", /判定|可不可行|可行嗎|可以做嗎|能不能做|值不值得|決策/],
   ];
   var ACTIONS = [
+    ["fit", /容積(?:用滿|用足|蓋滿)(?:的?樓層數?)?|(?:可以|能|最多|要)蓋幾[層樓]|幾層樓?/],
+    ["zoning", /容積率|建蔽率|土管要點|分區管制|(?:相關)?法規/],
     ["summary", /策略(?:摘要|分析|儀表板|整理)?|摘要|總整理|分析|評估/],
     ["rank", /排行榜?|排名|最貴|最便宜|最高|最低|各區比較|比較/],
     ["save", /存成案件|儲存案件|存起來|建立案件/],
@@ -33,9 +35,9 @@
     ["demo", /示範街廓|練習/],
     ["home", /全台灣?|全國|整個台灣/],
     ["help", /怎麼用|可以問什麼|使用說明|^\?$/],
-    ["drill", /風險(?:演練|模擬|遊戲)|抽風險|演練|有(?:什麼|哪些)風險/],
+    ["drill", /風險(?:演練|模擬|遊戲)|抽風險|演練|有(?:什麼|哪些)風險|(?:最大|主要)的?風險|風險(?:是什麼|在哪裡?)/],
     ["sources", /官方系統|官方網站|去哪(裡)?查|謄本|實價登錄|實價查詢|使用分區|都市計畫/],
-    ["calc", /試算|算算看|算一下|開發/],
+    ["calc", /試算|算算看|算一下|開發|模擬/],
   ];
   var FILLER = new RegExp(
     "我想要?|想要?|請問?|幫我|給我|看一下|看看|顯示|打開|開啟|切換到?|告訴我|" +
@@ -115,6 +117,7 @@
       }
       counties[t[1]].push(t);
     });
+    var whole = state.text;
     var hitCounties = order.filter(function (c) {
       return state.text.indexOf(c) >= 0;
     });
@@ -165,9 +168,75 @@
       });
     }
     if (full.length) return full.map(townPlace);
+    if (hitCounties.length === 1) {
+      var near = nearTown(whole.slice(whole.indexOf(hitCounties[0]) + hitCounties[0].length), pool);
+      if (near) {
+        state.text = state.text.replace(near.typed, " ");
+        return [Object.assign(townPlace(near.town), { typed: near.typed })];
+      }
+    }
     return hitCounties.map(function (c) {
       return countyPlace(c, counties[c]);
     });
+  }
+
+  /* 門牌拆成 縣市、行政區、里、路。行政區在這個縣市裡只差一個字時改成正確的名稱，並記下改了什麼。
+     里名不拿去查（地名服務查不到「區＋里＋路」），留著和找到的位置比對。 */
+  function locate(text, gazetteer) {
+    var found = null;
+    gazetteer.forEach(function (t) {
+      var at = text.indexOf(t[1]);
+      if (at < 0) return;
+      if (!found || found.at > at) found = { at: at, county: t[1] };
+    });
+    var rest = found ? text.slice(found.at + found.county.length) : text;
+    var pool = gazetteer.filter(function (t) {
+      return !found || t[1] === found.county;
+    });
+    var hits = pool.filter(function (t) {
+        return found ? rest.indexOf(t[2]) === 0 : rest.indexOf(t[2]) >= 0;
+      }),
+      typed = null;
+    if (!hits.length && found) {
+      var near = nearTown(rest, pool);
+      if (near) {
+        typed = near.typed;
+        hits = [near.town];
+      }
+    }
+    if (hits.length !== 1) return null;
+    var town = hits[0],
+      name = typed || town[2];
+    rest = rest.slice(rest.indexOf(name) + name.length);
+    var village = /^([\u4e00-\u9fff]{2,3}[里村])(?:\d+鄰)?(?=[\u4e00-\u9fff\d]+(?:路|街|大道))/.exec(rest);
+    if (village) rest = rest.slice(village[0].length);
+    var road = /^([\u4e00-\u9fff\d]+?(?:路|街|大道))(?:([一二三四五六七八九十\d]+)段)?/.exec(rest);
+    return {
+      place: townPlace(town),
+      typed: typed,
+      village: village ? village[1] : null,
+      road: road ? road[1] + (road[2] ? section(road[2]) + "段" : "") : null,
+      search: town[1] + town[2] + rest,
+      address: town[1] + town[2] + (village ? village[1] : "") + rest,
+    };
+  }
+  /* 縣市後面接的行政區名稱找不到時，同縣市裡只有一個「差一個字」的才更正；有兩個就不猜。 */
+  function nearTown(rest, pool) {
+    var typed = (/^\s*([\u4e00-\u9fff]{1,3}?[鄉鎮市區])/.exec(rest) || [])[1];
+    if (!typed) return null;
+    var near = pool.filter(function (t) {
+      return short(t[2]).length > 1 && oneApart(t[2], typed);
+    });
+    return near.length === 1 ? { typed: typed, town: near[0] } : null;
+  }
+  function oneApart(a, b) {
+    if (a.length !== b.length) return false;
+    var differ = 0;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) differ++;
+    return differ === 1;
+  }
+  function section(n) {
+    return /^[1-9]$/.test(n) ? "一二三四五六七八九"[n - 1] : n;
   }
 
   function parse(input, gazetteer, sources) {
@@ -177,6 +246,7 @@
         places: [],
         coord: null,
         address: null,
+        where: null,
         layersOn: [],
         layersOff: [],
         clearLayers: false,
@@ -235,7 +305,8 @@
       take(/([\d.]+)\s*萬\s*(?:\/|每|一)\s*坪/, set("住宅單價"));
     take(/(?:容積)?獎勵率?[^\d]{0,4}([\d.]+)\s*%?/, set("獎勵率"));
     take(/(?:容積移轉|容移)[^\d]{0,4}([\d.]+)\s*(?:㎡|平方公尺|平方米|m2|m²)?/, set("容積移轉"));
-    take(/(?:法定)?容積率?[^\d]{0,4}([\d.]+)\s*%?/, set("容積率"));
+    // 「容積率建蔽率 60%」的 60 是建蔽率：中間隔著別的欄位名稱就不收。
+    take(/(?:法定)?容積率?[^\d建獎]{0,4}([\d.]+)\s*%?/, set("容積率"));
     take(/建蔽率?[^\d]{0,4}([\d.]+)\s*%?/, set("建蔽率"));
     take(/公設比?[^\d]{0,4}([\d.]+)\s*%?/, set("公設比"));
     take(/([\d.]+)\s*(坪|㎡|平方公尺|平方米|m2|m²)/i, function (m) {
@@ -273,9 +344,11 @@
       road = null;
     if (road && !/哪條路|街道圖|道路/.test(road[0])) {
       out.address = road[0].replace(
-        /^(?:我想|想|請|幫我|看一下|看看|看|查詢|查|移到|前往|去|到|基地|土地|位於|在)+/,
+        /^(?:我想|想|請|幫我|現在|看一下|看看|看|查詢|查|找到|找|移到|前往|去|到|基地|土地|位於|在)+/,
         "",
       );
+      out.where = locate(out.address, gazetteer || []);
+      if (out.where) out.address = out.where.address;
       state.text = state.text.slice(0, road.index) + " " + state.text.slice(road.index + road[0].length);
     }
     (sources ? sources.LAYERS : []).forEach(function (l) {

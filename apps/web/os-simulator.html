@@ -486,14 +486,14 @@ const SIMCORE = (() => {
   const COLS = 8, ROWS = 6, N = 48, BOSS = 47;      // 經典局常數（N=48·seed=1412 時完全重現）
   const FAMILY = [[36,39,44],[38,42],[40,43,46]];   // 經典局家族（其餘參數→程序生成）
 
-  // Core 預算方案＝快照（tools：recompute(engine)；core 0.7.0）；tests/test_saleable.py 會重算比對
+  // Core 預算方案＝快照（tools：recompute(engine)；core 0.7.1）；tests/test_saleable.py 會重算比對
   const SCEN = {
     weilao_S:{label:"保守規劃",bonus:0.20,allow:5400.0,remaining:-757.5,saleable:2820.54,total:204425,scr:0.7202,ratio:0.2798,rr:0.3884,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
     weilao_M:{label:"基準規劃",bonus:0.40,allow:6120.0,remaining:-37.5,saleable:3153.84,total:226089,scr:0.6600,ratio:0.3400,rr:0.5150,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
-    weilao_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.6572,ratio:0.3428,rr:0.5215,warn:["SHARED_COST_HIGH"]},
+    weilao_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.6572,ratio:0.3428,rr:0.5215,warn:["BONUS_OVER_CAP","SHARED_COST_HIGH"]},
     duegeng_S:{label:"保守規劃",bonus:0.20,allow:5400.0,remaining:-757.5,saleable:2820.54,total:204425,scr:0.7202,ratio:0.2798,rr:0.3884,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
     duegeng_M:{label:"基準規劃",bonus:0.40,allow:6120.0,remaining:-37.5,saleable:3153.84,total:226089,scr:0.6600,ratio:0.3400,rr:0.5150,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
-    duegeng_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.6572,ratio:0.3428,rr:0.5215,warn:["SHARED_COST_HIGH"]},
+    duegeng_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.6572,ratio:0.3428,rr:0.5215,warn:["BONUS_OVER_CAP","SHARED_COST_HIGH"]},
   };
   // 沙盤規則表（遊戲層）：規模→信任修正；積極方案審議期長→整合窗口縮短；都更程序→再縮短
   const TRUST_OFF = {S:-5, M:0, L:4};
@@ -881,7 +881,7 @@ function renderCore(){
     <div class="row"><span>共同負擔比</span><b class="tnum">${pct(sc.scr)}</b></div>
     <div class="row"><span>地主分回比</span><b class="tnum">${pct(sc.ratio)}</b></div>
     <div class="row"><span>投報率</span><b class="tnum">${pct(sc.rr)}</b></div>
-    ${sc.warn.map(w=>`<div class="warn ${w==="SHARED_COST_HIGH"||w==="VOLUME_EXCEEDED"?"err":"warn"}">${UROSSecurity.esc(w)}${w==="SHARED_COST_HIGH"?` — 共負比 ${pct(sc.scr)} 偏高，地主接受度下降（＝難度來源）`:w==="VOLUME_EXCEEDED"?` — 超容 ${Math.abs(sc.remaining)} m²，需調整設計`:""}</div>`).join("")}
+    ${sc.warn.map(w=>`<div class="warn ${w==="SHARED_COST_HIGH"||w==="VOLUME_EXCEEDED"?"err":"warn"}">${UROSSecurity.esc(w)}${w==="SHARED_COST_HIGH"?` — 共負比 ${pct(sc.scr)} 偏高，地主接受度下降（＝難度來源）`:w==="VOLUME_EXCEEDED"?` — 超容 ${Math.abs(sc.remaining)} m²，需調整設計`:w==="BONUS_OVER_CAP"?" — 獎勵率超過法定一般上限，實務上要先確認適用哪一條例外":""}</div>`).join("")}
     <div class="src">recompute(engine) 預算結果 · schema v2.1 · 遊戲層零財務公式</div>`;
 }
 /* v3 呈現層記帳：每週支出快照（UI 紀錄，非 SIMCORE 狀態、非財務公式） */
