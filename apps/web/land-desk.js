@@ -66,7 +66,7 @@
     if (live && live.office) rows.push(row("地政事務所", esc(live.office)));
     if (live && live.village) rows.push(row("村里", esc(live.village)));
     if (spot.area) rows.push(row("描出的範圍", num(spot.area) + " ㎡"));
-    if (facts && facts.elevation != null) rows.push(row("地面高程", "約 " + num(facts.elevation) + " 公尺"));
+    if (facts && facts.elevation != null) rows.push(row("地面高程", "約 " + num(facts.elevation) + " 公尺<small>衛星地形資料，市區可能偏高</small>"));
     rows.push(row("座標", spot.point[1].toFixed(5) + ", " + spot.point[0].toFixed(5)));
     return '<div class="sbx-rows">' + rows.join("") + "</div>" + '<ul class="gov-list"><li><a href="' + esc(S.officialMap(spot.point)) + '" target="_blank" rel="noopener noreferrer">在官方圖台打開這一點 ↗<small>國土測繪圖資服務雲，可勾選逐筆地籍圖與都市計畫分區</small></a></li></ul>' + (facts && facts.failed ? '<p class="sbx-note">國土測繪中心沒有回應。地段可到下方的官方系統查。</p>' : "") + (spot.area ? '<p class="sbx-note">範圍是你自己描的，不是地籍測量成果；面積以謄本為準。</p>' : "");
   }

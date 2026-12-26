@@ -275,12 +275,22 @@ async function pointFacts(point) {
   if (!pick("ctyName") && !pick("townName")) throw new Error("no answer");
   return {county: pick("ctyName"), town: pick("townName"), office: pick("officeName"), section: pick("sectName"), sectionCode: pick("sectCode"), village: pick("villageName"), use};
 }
+// 直接讀那一點的高程像素。不問畫面上的地形：鏡頭還沒飛到時會讀到 0。
+async function elevationAt([lng, lat]) {
+  const z = 13, n = 2 ** z, rad = lat * Math.PI / 180, x = (lng + 180) / 360 * n, y = (1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2 * n;
+  const response = await fetch(DEM.replace("{z}", z).replace("{x}", Math.floor(x)).replace("{y}", Math.floor(y)), {signal: AbortSignal.timeout(12000), referrerPolicy: "no-referrer"});
+  if (!response.ok) throw new Error("dem " + response.status);
+  const bitmap = await createImageBitmap(await response.blob(), {colorSpaceConversion: "none", premultiplyAlpha: "none"});
+  const ctx = new OffscreenCanvas(1, 1).getContext("2d");
+  ctx.drawImage(bitmap, -Math.floor(x % 1 * bitmap.width), -Math.floor(y % 1 * bitmap.height));
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return Math.round(r * 256 + g + b / 256 - 32768);
+}
 async function lookup({id, point}) {
   const at = lngLat(point); if (!at) return;
-  const height = map?.getTerrain() ? map.queryTerrainElevation(at) : null;
-  toParent({type: "land-map-facts", id, town: townAt(at), elevation: height == null ? null : Math.round(height / RELIEF), live: null, pending: true});
-  const answer = await pointFacts(at).then(live => ({live}), () => ({live: null, failed: true}));
-  toParent({type: "land-map-facts", id, town: townAt(at), elevation: height == null ? null : Math.round(height / RELIEF), ...answer});
+  toParent({type: "land-map-facts", id, town: townAt(at), elevation: null, live: null, pending: true});
+  const [answer, elevation] = await Promise.all([pointFacts(at).then(live => ({live}), () => ({live: null, failed: true})), elevationAt(at).catch(() => null)]);
+  toParent({type: "land-map-facts", id, town: townAt(at), elevation, ...answer});
 }
 let lastSearch = 0;
 async function search({id, q}) {

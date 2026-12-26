@@ -98,6 +98,7 @@ async function desktop(){
   await v.ask('25.0330, 121.5434');await v.until(d=>!d.moving&&d.zoom>16&&d.plan);
   await page.waitForFunction(()=>/合成段/.test(document.getElementById('sec-place').textContent),null,{timeout:20000});
   check((await page.locator('#sec-place').innerText()).includes('合成用途')&&(await page.locator('#sec-place').innerText()).includes('2023 年 10 月調查'),'surveyed land use is shown with its date');
+  check(/約 40 公尺/.test(await page.locator('#sec-place').innerText()),'ground height is read from the point itself, not from where the camera happens to be');
   check(await page.locator('#sec-place a[href^="https://maps.nlsc.gov.tw/go/121.543400/25.033000/18"]').count()===1&&await page.locator('#area-price').innerText().then(t=>t.includes('預售中位數')&&t.includes('你的試算房價')),'the place links to the official map and shows district prices beside the assumption');
   check(await page.locator('#sec-place b b,#sec-place b i').count()===0,'land office answers are shown as text, never as markup');
   check((await v.map(d=>d.plan)).over===false,'the massing on the map follows the Core allowance');
