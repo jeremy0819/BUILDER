@@ -3,13 +3,13 @@ import {createRequire} from "node:module";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
+import {flat, strip} from "./source-text.mjs";
 
 // Taiwan land map and ask box: rule-based parsing, honest source labels, one place that talks to the network, no development formulas.
 const root = fileURLToPath(new URL("../../", import.meta.url)), require = createRequire(import.meta.url);
 const read = p => readFileSync(resolve(root, p), "utf8");
-const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const A = require(resolve(root, "apps/web/land-assistant.js")), S = require(resolve(root, "apps/web/land-sources.js")), G = require(resolve(root, "apps/web/land-gazetteer.js")), P = require(resolve(root, "apps/web/land-prices.js"));
-const html = read("apps/web/index.html"), page = read("apps/web/land-map.html"), desk = strip(read("apps/web/land-desk.js")), map = strip(read("apps/web/land-map.mjs")), assistant = strip(read("apps/web/land-assistant.js"));
+const html = read("apps/web/index.html"), page = read("apps/web/land-map.html"), desk = flat(strip(read("apps/web/land-desk.js"))), map = flat(strip(read("apps/web/land-map.mjs"))), assistant = flat(strip(read("apps/web/land-assistant.js")));
 let count = 0;
 const check = (name, fn) => {fn(); count++; console.log("PASS", name);};
 const ask = q => A.parse(q, G, S);

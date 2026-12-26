@@ -6,78 +6,180 @@
   var PING_SQM = 400 / 121; // 1 坪的法定換算，只用來把使用者輸入的面積改成表單的單位
 
   var TOPICS = [
-    ["credit", /房貸|貸款|利率|成數|央行|升息|信用管制|限貸/], ["supply", /供給|建照|開工|使照|餘屋|交屋/],
-    ["renew", /老屋|老宅|屋齡|延壽|補助|電梯/], ["household", /家戶|人口|一人戶|單身|戶量/],
-    ["trend", /趨勢|產品走向|小宅|區域與產品/], ["paths", /更新路徑|同意門檻|哪條路|危老|都更/],
-    ["news", /動態|新聞|消息/]
+    ["credit", /房貸|貸款|利率|成數|央行|升息|信用管制|限貸/],
+    ["supply", /供給|建照|開工|使照|餘屋|交屋/],
+    ["renew", /老屋|老宅|屋齡|延壽|補助|電梯/],
+    ["household", /家戶|人口|一人戶|單身|戶量/],
+    ["trend", /趨勢|產品走向|小宅|區域與產品/],
+    ["paths", /更新路徑|同意門檻|哪條路|危老|都更/],
+    ["news", /動態|新聞|消息/],
   ];
   var METRICS = [
-    ["remaining_floor_area", /容積餘量|超出容積|超過容積|餘量/], ["allow_floor_area", /允建容積|允建|能蓋多少|可以蓋多少|蓋多大/],
-    ["saleable_area", /銷售坪數|可售面積|可售/], ["total_sales", /總銷/],
-    ["shared_cost_ratio", /共同負擔比?|共負比?/], ["return_rate", /投報率?|報酬率?|划算|賺不賺/],
-    ["owner_return_value", /地主分回|分回/], ["verdict", /判定|可不可行|可行嗎|可以做嗎|能不能做|值不值得|決策/]
+    ["remaining_floor_area", /容積餘量|超出容積|超過容積|餘量/],
+    ["allow_floor_area", /允建容積|允建|能蓋多少|可以蓋多少|蓋多大/],
+    ["saleable_area", /銷售坪數|可售面積|可售/],
+    ["total_sales", /總銷/],
+    ["shared_cost_ratio", /共同負擔比?|共負比?/],
+    ["return_rate", /投報率?|報酬率?|划算|賺不賺/],
+    ["owner_return_value", /地主分回|分回/],
+    ["verdict", /判定|可不可行|可行嗎|可以做嗎|能不能做|值不值得|決策/],
   ];
   var ACTIONS = [
-    ["summary", /策略(?:摘要|分析|儀表板|整理)?|摘要|總整理|分析|評估/], ["rank", /排行榜?|排名|最貴|最便宜|最高|最低|各區比較|比較/],
-    ["save", /存成案件|儲存案件|存起來|建立案件/], ["cases", /我的案件|繼續案件|上次的案件/], ["new", /新案件|新增案件|重新開始/],
-    ["demo", /示範街廓|練習/], ["home", /全台灣?|全國|整個台灣/], ["help", /怎麼用|可以問什麼|使用說明|^\?$/],
-    ["sources", /官方系統|官方網站|去哪(裡)?查|謄本|實價登錄|實價查詢|使用分區|都市計畫/], ["calc", /試算|算算看|算一下|開發/]
+    ["summary", /策略(?:摘要|分析|儀表板|整理)?|摘要|總整理|分析|評估/],
+    ["rank", /排行榜?|排名|最貴|最便宜|最高|最低|各區比較|比較/],
+    ["save", /存成案件|儲存案件|存起來|建立案件/],
+    ["cases", /我的案件|繼續案件|上次的案件/],
+    ["new", /新案件|新增案件|重新開始/],
+    ["demo", /示範街廓|練習/],
+    ["home", /全台灣?|全國|整個台灣/],
+    ["help", /怎麼用|可以問什麼|使用說明|^\?$/],
+    ["sources", /官方系統|官方網站|去哪(裡)?查|謄本|實價登錄|實價查詢|使用分區|都市計畫/],
+    ["calc", /試算|算算看|算一下|開發/],
   ];
-  var FILLER = /我想要?|想要?|請問?|幫我|給我|看一下|看看|顯示|打開|開啟|切換到?|告訴我|帶我|查詢|查|移到|前往|去|到|在|附近|那邊|這裡|裡面|有沒有|怎麼樣|如何|多少|什麼|情況|資訊|資料|圖層|地圖|的|了|嗎|呢|吧|跟|和|與|及|並|再|也|看|有|是/g;
+  var FILLER =
+    /我想要?|想要?|請問?|幫我|給我|看一下|看看|顯示|打開|開啟|切換到?|告訴我|帶我|查詢|查|移到|前往|去|到|在|附近|那邊|這裡|裡面|有沒有|怎麼樣|如何|多少|什麼|情況|資訊|資料|圖層|地圖|的|了|嗎|呢|吧|跟|和|與|及|並|再|也|看|有|是/g;
 
   function clean(text) {
-    return String(text == null ? "" : text).slice(0, 200).replace(/[\uff01-\uff5e]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
-      .replace(/臺/g, "台").replace(/(\d),(?=\d{3})/g, "$1")
-      .replace(/([一二兩三四五六七八九])成/g, function (_, d) { return "一二三四五六七八九".indexOf(d === "兩" ? "二" : d) + 1 + "成"; }).replace(/\s+/g, " ").trim();
+    return String(text == null ? "" : text)
+      .slice(0, 200)
+      .replace(/[\uff01-\uff5e]/g, function (c) {
+        return String.fromCharCode(c.charCodeAt(0) - 0xfee0);
+      })
+      .replace(/臺/g, "台")
+      .replace(/(\d),(?=\d{3})/g, "$1")
+      .replace(/([一二兩三四五六七八九])成/g, function (_, d) {
+        return "一二三四五六七八九".indexOf(d === "兩" ? "二" : d) + 1 + "成";
+      })
+      .replace(/\s+/g, " ")
+      .trim();
   }
-  function short(name) { return name.replace(/[鄉鎮市區縣]$/, ""); }
+  function short(name) {
+    return name.replace(/[鄉鎮市區縣]$/, "");
+  }
 
-  function townPlace(t) { return { kind: "town", code: t[0], county: t[1], town: t[2], name: t[1] + " " + t[2], lng: t[3], lat: t[4], bbox: t[5] }; }
+  function townPlace(t) {
+    return {
+      kind: "town",
+      code: t[0],
+      county: t[1],
+      town: t[2],
+      name: t[1] + " " + t[2],
+      lng: t[3],
+      lat: t[4],
+      bbox: t[5],
+    };
+  }
   function countyPlace(name, towns) {
-    var box = towns.reduce(function (b, t) { return [Math.min(b[0], t[5][0]), Math.min(b[1], t[5][1]), Math.max(b[2], t[5][2]), Math.max(b[3], t[5][3])]; }, [180, 90, -180, -90]);
-    return { kind: "county", county: name, town: null, name: name, lng: (box[0] + box[2]) / 2, lat: (box[1] + box[3]) / 2, bbox: box };
+    var box = towns.reduce(
+      function (b, t) {
+        return [Math.min(b[0], t[5][0]), Math.min(b[1], t[5][1]), Math.max(b[2], t[5][2]), Math.max(b[3], t[5][3])];
+      },
+      [180, 90, -180, -90],
+    );
+    return {
+      kind: "county",
+      county: name,
+      town: null,
+      name: name,
+      lng: (box[0] + box[2]) / 2,
+      lat: (box[1] + box[3]) / 2,
+      bbox: box,
+    };
   }
 
   /* 地名：縣市與鄉鎮市區全名先比，再比省略「區」的簡稱；同名的全部列出來讓使用者選。
      簡稱前後必須是語句邊界，免得「成功機率」被當成成功鎮。 */
   var EDGE = "$|[^\\u4e00-\\u9fff]|" + FILLER.source;
   function cut(state, word, tail) {
-    var m = new RegExp("(^|[^\\u4e00-\\u9fff]|" + FILLER.source + ")" + word + "(?=" + (tail ? tail + "|" : "") + EDGE + ")").exec(state.text);
+    var m = new RegExp(
+      "(^|[^\\u4e00-\\u9fff]|" + FILLER.source + ")" + word + "(?=" + (tail ? tail + "|" : "") + EDGE + ")",
+    ).exec(state.text);
     if (!m) return false;
     state.text = state.text.slice(0, m.index) + m[1] + " " + state.text.slice(m.index + m[0].length);
     return true;
   }
   function places(state, gazetteer) {
-    var counties = {}, order = [];
-    gazetteer.forEach(function (t) { if (!counties[t[1]]) { counties[t[1]] = []; order.push(t[1]); } counties[t[1]].push(t); });
-    var hitCounties = order.filter(function (c) { return state.text.indexOf(c) >= 0; });
-    hitCounties.forEach(function (c) { state.text = state.text.split(c).join(" "); });
+    var counties = {},
+      order = [];
+    gazetteer.forEach(function (t) {
+      if (!counties[t[1]]) {
+        counties[t[1]] = [];
+        order.push(t[1]);
+      }
+      counties[t[1]].push(t);
+    });
+    var hitCounties = order.filter(function (c) {
+      return state.text.indexOf(c) >= 0;
+    });
+    hitCounties.forEach(function (c) {
+      state.text = state.text.split(c).join(" ");
+    });
     if (!hitCounties.length) {
       var before = state.text;
       hitCounties = order.filter(function (c) {
-        var probe = { text: before }, hit = cut(probe, short(c), counties[c].map(function (t) { return short(t[2]).length > 1 ? short(t[2]) : t[2]; }).join("|"));
+        var probe = { text: before },
+          hit = cut(
+            probe,
+            short(c),
+            counties[c]
+              .map(function (t) {
+                return short(t[2]).length > 1 ? short(t[2]) : t[2];
+              })
+              .join("|"),
+          );
         if (hit) state.text = probe.text;
         return hit;
       });
     }
-    var pool = hitCounties.length ? gazetteer.filter(function (t) { return hitCounties.indexOf(t[1]) >= 0; }) : gazetteer;
-    var full = pool.filter(function (t) { return state.text.indexOf(t[2]) >= 0; });
+    var pool = hitCounties.length
+      ? gazetteer.filter(function (t) {
+          return hitCounties.indexOf(t[1]) >= 0;
+        })
+      : gazetteer;
+    var full = pool.filter(function (t) {
+      return state.text.indexOf(t[2]) >= 0;
+    });
     // 「東區」也藏在「中東區域」這類字裡：較長的全名優先，被包住的不算。
-    full = full.filter(function (t) { return !full.some(function (u) { return u[2] !== t[2] && u[2].indexOf(t[2]) >= 0; }); });
-    full.forEach(function (t) { state.text = state.text.split(t[2]).join(" "); });
+    full = full.filter(function (t) {
+      return !full.some(function (u) {
+        return u[2] !== t[2] && u[2].indexOf(t[2]) >= 0;
+      });
+    });
+    full.forEach(function (t) {
+      state.text = state.text.split(t[2]).join(" ");
+    });
     if (!full.length) {
       var rest = state.text;
       full = pool.filter(function (t) {
         return short(t[2]).length >= 2 && cut({ text: rest }, short(t[2]));
       });
-      full.forEach(function (t) { cut(state, short(t[2])); });
+      full.forEach(function (t) {
+        cut(state, short(t[2]));
+      });
     }
     if (full.length) return full.map(townPlace);
-    return hitCounties.map(function (c) { return countyPlace(c, counties[c]); });
+    return hitCounties.map(function (c) {
+      return countyPlace(c, counties[c]);
+    });
   }
 
   function parse(input, gazetteer, sources) {
-    var state = { text: clean(input) }, out = { text: state.text, places: [], coord: null, address: null, layersOn: [], layersOff: [], clearLayers: false, params: {}, changes: [], topics: [], metrics: [], actions: [], unknown: null };
+    var state = { text: clean(input) },
+      out = {
+        text: state.text,
+        places: [],
+        coord: null,
+        address: null,
+        layersOn: [],
+        layersOff: [],
+        clearLayers: false,
+        params: {},
+        changes: [],
+        topics: [],
+        metrics: [],
+        actions: [],
+        unknown: null,
+      };
     if (!state.text) return out;
     function take(re, use) {
       var m = re.exec(state.text);
@@ -85,57 +187,130 @@
       state.text = state.text.slice(0, m.index) + " " + state.text.slice(m.index + m[0].length);
       return true;
     }
-    var n = function (v) { return Number(v); };
+    var n = function (v) {
+      return Number(v);
+    };
 
     // 座標：先緯後經或先經後緯都收，但必須落在臺灣範圍。
     take(/(-?\d{2,3}\.\d+)\s*[, ]\s*(-?\d{2,3}\.\d+)/, function (m) {
-      var a = n(m[1]), b = n(m[2]), lat = a < b ? a : b, lng = a < b ? b : a;
+      var a = n(m[1]),
+        b = n(m[2]),
+        lat = a < b ? a : b,
+        lng = a < b ? b : a;
       if (lat < 21 || lat > 27 || lng < 117 || lng > 124) return false;
       out.coord = { lng: lng, lat: lat };
     });
 
     // 條件：只搬成表單欄位（單位與首頁表單相同）。
-    var change = function (key) { return function (m) { var down = /跌|降|減|下修/.test(m[2]); out.changes.push({ key: key, percent: (down ? -1 : 1) * n(m[3]) * (/成/.test(m[4]) ? 10 : 1) }); }; };
-    var set = function (key, i) { return function (m) { var v = n(m[i || 1]); if (!isFinite(v) || v < 0) return false; out.params[key] = v; }; };
-    take(/(房價|單價|售價)[^\d跌降減漲升增]{0,4}(跌|降|減|下修|漲|升|增)[^\d]{0,3}([\d.]+)\s*(%|成)/, change("住宅單價"));
-    take(/(營造(?:單價|成本|費)?|造價)[^\d跌降減漲升增]{0,4}(跌|降|減|下修|漲|升|增)[^\d]{0,3}([\d.]+)\s*(%|成)/, change("營造單價"));
+    var change = function (key) {
+      return function (m) {
+        var down = /跌|降|減|下修/.test(m[2]);
+        out.changes.push({ key: key, percent: (down ? -1 : 1) * n(m[3]) * (/成/.test(m[4]) ? 10 : 1) });
+      };
+    };
+    var set = function (key, i) {
+      return function (m) {
+        var v = n(m[i || 1]);
+        if (!isFinite(v) || v < 0) return false;
+        out.params[key] = v;
+      };
+    };
+    take(
+      /(房價|單價|售價)[^\d跌降減漲升增]{0,4}(跌|降|減|下修|漲|升|增)[^\d]{0,3}([\d.]+)\s*(%|成)/,
+      change("住宅單價"),
+    );
+    take(
+      /(營造(?:單價|成本|費)?|造價)[^\d跌降減漲升增]{0,4}(跌|降|減|下修|漲|升|增)[^\d]{0,3}([\d.]+)\s*(%|成)/,
+      change("營造單價"),
+    );
     take(/(?:營造(?:單價|成本|費)?|造價)[^\d]{0,4}([\d.]+)\s*(?:萬)?(?:\s*(?:\/|每|一)\s*坪)?/, set("營造單價"));
-    take(/(?:房價|單價|售價|賣|開價)[^\d]{0,4}([\d.]+)\s*(?:萬)?(?:\s*(?:\/|每|一)\s*坪)?/, set("住宅單價")) || take(/([\d.]+)\s*萬\s*(?:\/|每|一)\s*坪/, set("住宅單價"));
+    take(/(?:房價|單價|售價|賣|開價)[^\d]{0,4}([\d.]+)\s*(?:萬)?(?:\s*(?:\/|每|一)\s*坪)?/, set("住宅單價")) ||
+      take(/([\d.]+)\s*萬\s*(?:\/|每|一)\s*坪/, set("住宅單價"));
     take(/(?:容積)?獎勵率?[^\d]{0,4}([\d.]+)\s*%?/, set("獎勵率"));
     take(/(?:容積移轉|容移)[^\d]{0,4}([\d.]+)\s*(?:㎡|平方公尺|平方米|m2|m²)?/, set("容積移轉"));
     take(/(?:法定)?容積率?[^\d]{0,4}([\d.]+)\s*%?/, set("容積率"));
     take(/建蔽率?[^\d]{0,4}([\d.]+)\s*%?/, set("建蔽率"));
     take(/公設比?[^\d]{0,4}([\d.]+)\s*%?/, set("公設比"));
     take(/([\d.]+)\s*(坪|㎡|平方公尺|平方米|m2|m²)/i, function (m) {
-      var v = n(m[1]); if (!(v > 0)) return false;
+      var v = n(m[1]);
+      if (!(v > 0)) return false;
       out.params.基地面積 = m[2] === "坪" ? Math.round(v * PING_SQM * 100) / 100 : v;
       if (m[2] === "坪") out.ping = v;
     }) || take(/(?:基地|土地面積|面積)[^\d]{0,4}([\d.]+)/, set("基地面積"));
     take(/([\d]+)\s*戶/, set("戶數"));
-    take(/(?:蓋|地上|樓層)\s*(\d+)\s*(?:層|樓)?|(\d+)\s*層/, function (m) { out.params.地上樓層 = n(m[1] || m[2]); });
+    take(/(?:蓋|地上|樓層)\s*(\d+)\s*(?:層|樓)?|(\d+)\s*層/, function (m) {
+      out.params.地上樓層 = n(m[1] || m[2]);
+    });
 
     // 圖層
     var off = /關掉|關閉|隱藏|取消|移除|不要/.test(state.text);
-    if (/清除圖層|清空圖層|全部關掉|關掉全部|關掉圖層/.test(state.text)) { out.clearLayers = true; state.text = state.text.replace(/清除圖層|清空圖層|全部關掉|關掉全部|關掉圖層/, " "); }
+    if (/清除圖層|清空圖層|全部關掉|關掉全部|關掉圖層/.test(state.text)) {
+      out.clearLayers = true;
+      state.text = state.text.replace(/清除圖層|清空圖層|全部關掉|關掉全部|關掉圖層/, " ");
+    }
     // 門牌與路名要整句送去查，不能先被圖層或地名規則拆掉。
-    var ROAD = /[\u4e00-\u9fff\d]+(?:路|街|大道)(?:[一二三四五六七八九十\d]+段)?(?:\d+巷)?(?:\d+弄)?(?:\d+(?:之\d+)?號)?|[\u4e00-\u9fff]{2,}(?:車站|捷運站|國小|國中|高中|大學|醫院|機場|夜市|公園)/, road = ROAD.exec(state.text);
+    var ROAD =
+        /[\u4e00-\u9fff\d]+(?:路|街|大道)(?:[一二三四五六七八九十\d]+段)?(?:\d+巷)?(?:\d+弄)?(?:\d+(?:之\d+)?號)?|[\u4e00-\u9fff]{2,}(?:車站|捷運站|國小|國中|高中|大學|醫院|機場|夜市|公園)/,
+      road = ROAD.exec(state.text);
     // 「番路鄉」的路不是路名：拿掉鄉鎮市區全名後還找得到路，才算地址。
-    if (road && !ROAD.test((gazetteer || []).reduce(function (t, g) { return t.replace(g[2], " "); }, state.text))) road = null;
+    if (
+      road &&
+      !ROAD.test(
+        (gazetteer || []).reduce(function (t, g) {
+          return t.replace(g[2], " ");
+        }, state.text),
+      )
+    )
+      road = null;
     if (road && !/哪條路|街道圖|道路/.test(road[0])) {
-      out.address = road[0].replace(/^(?:我想|想|請|幫我|看一下|看看|看|查詢|查|移到|前往|去|到|基地|土地|位於|在)+/, "");
+      out.address = road[0].replace(
+        /^(?:我想|想|請|幫我|看一下|看看|看|查詢|查|移到|前往|去|到|基地|土地|位於|在)+/,
+        "",
+      );
       state.text = state.text.slice(0, road.index) + " " + state.text.slice(road.index + road[0].length);
     }
     (sources ? sources.LAYERS : []).forEach(function (l) {
-      if (take(l.words, function () { return true; })) (off ? out.layersOff : out.layersOn).push(l.id);
+      if (
+        take(l.words, function () {
+          return true;
+        })
+      )
+        (off ? out.layersOff : out.layersOn).push(l.id);
     });
     state.text = state.text.replace(/關掉|關閉|隱藏|取消|移除|不要/g, " ");
     if (!out.address) out.places = places(state, gazetteer || []);
 
-    var all = function (list, hits) { list.forEach(function (t) { while (take(t[1], function () { return true; })) if (hits.indexOf(t[0]) < 0) hits.push(t[0]); }); };
-    all(TOPICS, out.topics); all(METRICS, out.metrics); all(ACTIONS, out.actions);
+    var all = function (list, hits) {
+      list.forEach(function (t) {
+        while (
+          take(t[1], function () {
+            return true;
+          })
+        )
+          if (hits.indexOf(t[0]) < 0) hits.push(t[0]);
+      });
+    };
+    all(TOPICS, out.topics);
+    all(METRICS, out.metrics);
+    all(ACTIONS, out.actions);
 
-    var rest = state.text.replace(/基地|土地|面積/g, " ").replace(FILLER, " ").replace(/[^\u4e00-\u9fffA-Za-z0-9]+/g, " ").trim();
-    var understood = out.places.length || out.coord || out.address || out.layersOn.length || out.layersOff.length || out.clearLayers || Object.keys(out.params).length || out.changes.length || out.topics.length || out.metrics.length || out.actions.length;
+    var rest = state.text
+      .replace(/基地|土地|面積/g, " ")
+      .replace(FILLER, " ")
+      .replace(/[^\u4e00-\u9fffA-Za-z0-9]+/g, " ")
+      .trim();
+    var understood =
+      out.places.length ||
+      out.coord ||
+      out.address ||
+      out.layersOn.length ||
+      out.layersOff.length ||
+      out.clearLayers ||
+      Object.keys(out.params).length ||
+      out.changes.length ||
+      out.topics.length ||
+      out.metrics.length ||
+      out.actions.length;
     if (!understood) out.unknown = rest || state.text || out.text;
     else if (rest.length >= 2) out.leftover = rest;
     return out;

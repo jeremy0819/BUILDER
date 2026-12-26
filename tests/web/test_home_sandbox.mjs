@@ -3,6 +3,7 @@ import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 import {runInNewContext} from "node:vm";
+import {flat, strip} from "./source-text.mjs";
 
 // Homepage sub-views (market topics, synthetic demo block): zero formulas, one shared Core worker, data snapshots shown as-is.
 // The main screen (map, ask box, development card) is covered by test_land_map.mjs.
@@ -11,7 +12,7 @@ const read = p => readFileSync(resolve(root, p), "utf8");
 let count = 0;
 const check = (name, fn) => {fn(); count++; console.log("PASS", name);};
 const src = read("apps/web/home-sandbox.js"), html = read("apps/web/index.html");
-const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const code = flat(strip(src));
 const load = file => {const sandbox = {window: {}}; runInNewContext(read(file), sandbox); return sandbox.window;};
 const D = load("apps/web/demo-block.js").DEMO_BLOCK, M = load("apps/web/market-snapshot.js").MARKET_SNAPSHOT;
 
@@ -21,8 +22,8 @@ check("no domain formulas in the homepage sub-views", () => {
   assert.ok(!/\b(?:r|d|ev|mine|a|e)\.[a-z_]+\s*[*/-]\s*[\w(]/.test(code), "Core result fields are never used in arithmetic");
 });
 check("the only unit rescaling is for market snapshot rows", () => {
-  const uses = code.split("\n").filter(l => /snapshotFigure\(/.test(l) && !/function snapshotFigure/.test(l));
-  assert.ok(uses.length >= 3 && uses.every(l => /mkRows\(|p\.map\(/.test(l)), uses.join("\n"));
+  const uses = [...code.matchAll(/(?<!function )snapshotFigure\(([^)]*)\)/g)].map(m => m[1]);
+  assert.ok(uses.length >= 3 && uses.every(args => args === "r.value, r.unit"), uses.join("\n"));
   assert.match(code, /function renewBody\(\) \{[\s\S]*?p = mkRows\("renewal_subsidy"\)/);
 });
 check("the demo block reuses the page's Core worker instead of starting another", () => {
