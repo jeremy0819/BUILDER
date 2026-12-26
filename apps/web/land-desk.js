@@ -62,7 +62,14 @@
   function saveSpot(pid) {
     if (!pid || !spot.point) return;
     var d = readSaved();
-    d.cases[pid] = { point: spot.point, outline: spot.outline, area: spot.area, town: spot.town, label: spot.label };
+    d.cases[pid] = {
+      point: spot.point,
+      outline: spot.outline,
+      area: spot.area,
+      town: spot.town,
+      label: spot.label,
+      rough: !!spot.rough,
+    };
     try {
       localStorage.setItem(KEY, JSON.stringify(d));
     } catch (e) {
@@ -170,6 +177,8 @@
             : "取不到",
       ),
     ];
+    var zone = window.LandZoning.brief(zoneView());
+    if (zone) rows.push(row(zone[0], zone[1]));
     if (live && live.use)
       rows.push(
         row(
@@ -303,6 +312,37 @@
     roadJob.addEventListener("load", done);
     roadJob.addEventListener("error", done);
     document.head.appendChild(roadJob);
+  }
+  // 分區範圍檔一個城市一份，選到那個城市的地點才下載。沒有這個 key＝還沒要，null＝下載中，false＝讀取失敗。
+  var zoneFiles = {};
+  function needZones() {
+    var file = spot.point && !spot.rough && window.LandZoning.fileOf(spot.town),
+      key = window.LandZoning.city(spot.town);
+    if (!file || zoneFiles[key] || zoneFiles[key] === null) return;
+    zoneFiles[key] = null;
+    var job = document.createElement("script"),
+      done = function () {
+        zoneFiles[key] = (window.LAND_ZONES && window.LAND_ZONES[key]) || false; // 失敗的話，下次選地點再試一次
+        renderPlace();
+        fillArea();
+      };
+    job.src = file;
+    job.addEventListener("load", done);
+    job.addEventListener("error", done);
+    document.head.appendChild(job);
+  }
+  // 比對結果跟著地點走：同一個地點只算一次。
+  var zoneHit = {};
+  function zoneView() {
+    var Z = window.LandZoning,
+      data = zoneFiles[Z.city(spot.town)],
+      view = { esc: esc, code: spot.town, rough: !!(spot.point && spot.rough), state: "none" };
+    if (!spot.point || spot.rough || !Z.fileOf(spot.town)) return view;
+    view.state = data ? "ready" : data === false ? "failed" : "loading";
+    if (!data) return view;
+    if (zoneHit.spot !== spot || zoneHit.data !== data)
+      zoneHit = { spot: spot, data: data, found: Z.locate(data, spot.point, spot.outline) };
+    return Object.assign(view, { found: zoneHit.found, date: data.date, near: data.near });
   }
   function roadRows(s) {
     var town = s.road && roadPrices && roadPrices[s.roadTown];
@@ -438,14 +478,14 @@
         return /分區/.test(l.name);
       })[0],
       url = own ? own.url : S.officialMap(spot.point || [121, 23.7]);
-    return window.LandZoning.html({
-      esc: esc,
-      code: spot.town,
-      label: spot.town ? townLabel(spot.town) : spot.county || "",
-      link: '到<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">官方圖台 ↗</a>',
-      now: "建蔽率 " + num(f.建蔽率) + "%、容積率 " + num(f.容積率) + "%",
-      isDefault: unset.indexOf("容積率") >= 0 || unset.indexOf("建蔽率") >= 0,
-    });
+    return window.LandZoning.html(
+      Object.assign(zoneView(), {
+        label: spot.town ? townLabel(spot.town) : spot.county || "",
+        link: '到<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">官方圖台 ↗</a>',
+        now: "建蔽率 " + num(f.建蔽率) + "%、容積率 " + num(f.容積率) + "%",
+        isDefault: unset.indexOf("容積率") >= 0 || unset.indexOf("建蔽率") >= 0,
+      }),
+    );
   }
   function lawHtml() {
     var rule = window.ConsentRules.data;
@@ -600,12 +640,14 @@
     spot = next;
     facts = null;
     factsId++;
+    needZones();
     renderPlace();
     sync();
     if (spot.point) send({ type: "land-map-lookup", id: factsId, point: spot.point });
     if (move) fly(move);
   }
-  function pickPoint(point, town, move, name) {
+  // rough：只找到路、沒找到門牌，位置還不能拿來判斷分區。
+  function pickPoint(point, town, move, name, rough) {
     var t = byCode[town];
     setSpot(
       {
@@ -615,6 +657,7 @@
         town: town || null,
         county: t ? t[1] : null,
         label: name || townLabel(town) || "臺灣外海",
+        rough: !!rough,
       },
       move,
     );
@@ -967,6 +1010,7 @@
         s.where ? s.where.place.code : null,
         { centre: d.items[i].point, zoom: 17, pitch: 55 },
         label,
+        d.roadOnly || /(?:路|街|大道|段|巷|弄)$/.test(label),
       );
       onRoad(s.where);
       if (area) area.spot = spot;
@@ -1509,7 +1553,9 @@
         if (!spot.label || spot.label === "臺灣外海") spot.label = townLabel(d.town);
         sync();
       }
+      needZones();
       renderPlace();
+      fillArea();
     }
     if (d.type === "land-map-search") searchDone(d);
     if (d.type === "land-map-quakes") {

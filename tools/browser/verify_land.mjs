@@ -164,8 +164,9 @@ try {
     args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
     ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
   });
-  // The visits share nothing, so they run side by side.
-  await Promise.all([desktop(), offlinePhone(), riskDrill(), savedCase(), consentRoute(), siteQuestions()]);
+  // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
+  await Promise.all([desktop(), offlinePhone(), riskDrill()]);
+  await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
   await browser?.close();
@@ -466,8 +467,8 @@ async function siteQuestions() {
   await v.answered();
   const first = await v.said();
   check(
-    ["沒有「信議區」，改用「信義區」", "會送到 OpenStreetMap", "預售中位數", "本站沒有收錄", "基地 500 ㎡"].every((w) =>
-      first.includes(w),
+    ["沒有「信議區」，改用「信義區」", "會送到 OpenStreetMap", "預售中位數", "在地圖上點出這塊地", "基地 500 ㎡"].every(
+      (w) => first.includes(w),
     ),
     "one sentence keeps every answer: the correction, prices, ratios and conditions",
   );
@@ -485,6 +486,22 @@ async function siteQuestions() {
   check(
     (await page.locator("#sec-place h1").innerText()) === "台北市信義區合成路二段",
     "when only the road is found, the place is named after the road, not the house number",
+  );
+  check(
+    (await page.locator("#sec-place").innerText()).includes("點出位置後判斷") &&
+      (await page.evaluate(() => typeof LAND_ZONES)) === "undefined",
+    "a road is not enough to name a zone, and the zoning file is not downloaded for it",
+  );
+
+  await v.ask("25.02934, 121.53996");
+  await page.waitForFunction(() => /第三種住宅區/.test(document.getElementById("sec-place").textContent), null, {
+    timeout: 20000,
+  });
+  await v.ask("容積率 建蔽率");
+  const zone = await page.locator("#area-say").innerText();
+  check(
+    zone.includes("「第三種住宅區」的上限") && zone.includes("建蔽率 45% 容積率 225%") && zone.includes("分區證明為準"),
+    "an exact point in Taipei is given its own zone and limits",
   );
 
   const [road, rows] = Object.entries(ROADS.towns["63000030"])[0];

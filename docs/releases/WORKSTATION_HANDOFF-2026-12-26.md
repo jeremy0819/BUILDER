@@ -15,8 +15,9 @@
 | `main` `f874f8b` | 土地策略儀表板首頁 | 2026-12-26 已部署到 https://jeremy0819.github.io/BUILDER/ 。GitHub 回報部署成功；**雲端環境連不到 `github.io`，正式網址的畫面還沒有人確認** |
 | `main` `d5e540e` | 工程審查、首頁風險演練、修正「從首頁改舊案件會清掉清冊」、可讀性檢查 | 2026-12-26 經使用者同意合併，網站部署成功 |
 | `main` `335adfd` | Core 0.7.0：銷售坪數口徑（E1）、同意門檻單一來源（E5）、首頁劃定方式、欄位說明在手機上消失的修正 | 2026-12-26 經使用者同意合併，網站部署成功 |
-| `claude/field-test` | Core 0.7.1 與實地試玩修正（審查文件 E8–E15）：區名行情查錯、整句地址、路段行情、分區上限、獎勵上限提醒、樓層用滿 | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| `main` `e7ef46d` | Core 0.7.1 與實地試玩修正（審查文件 E8–E15）：區名行情查錯、整句地址、路段行情、獎勵上限提醒、樓層用滿 | 2026-12-26 經使用者同意合併，網站部署成功。main 的 CI 有一項瀏覽器測試逾時（主機太忙，同一提交在分支上通過），修正在下一列 |
+| `claude/plan-boundaries` | Core 0.7.2 危老獎勵表、分區與計畫範圍自動判斷（E16、E17）、被守衛擋掉的路段行情、CI 逾時修正 | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；
@@ -26,7 +27,7 @@
 
 | 順序 | 工作 | 為什麼排這裡 |
 |---|---|---|
-| 1 | **P0-1 法規待確認狀態** | 首頁已列出哪些還是預設值；`land-zoning.js` 已有桃園區 6 份細部計畫的上限、來源與日期（沒有計畫範圍線，不能替使用者判斷屬於哪一份）；還缺「待確認／已確認」狀態與其他行政區 |
+| 1 | **P0-1 法規待確認狀態** | 首頁已列出哪些還是預設值；分區已能自動判斷台北市與桃園區一帶（做法與誤差見 ADR「分區與計畫範圍」）；還缺「待確認／已確認」狀態與其他縣市 |
 | 2 | **P0-2 圖層資料可信度** | 只動 `land-sources.js` 與圖例，風險低；四層缺日期 |
 | 3 | **P0-3 基地計算精度** | 把面積計算從地圖頁移到 Core；描繪不得蓋掉謄本面積 |
 | 4 | P1-1 Core 參數守衛 | P1-2 的前置：Core 現在會默默忽略放錯位置的利率 |
@@ -46,8 +47,9 @@
 5. 示範案要不要用 0.7.0 重算（`tools/build_demo_rosters.py`）。`demo-cases.js` 仍是 0.4.0 的快照，畫面會標示舊版。重算後案例 B 投報率 97.0%→77.2%，
    判定由 CAUTION 變 GO；判定改變來自 0.4.0 之後的決策引擎更新，用 0.6.0 重算也是 GO，不是這次公式造成的。
 6. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
-7. `law_db.BONUS_危老` 的時程獎勵寫 30%，和危老條例第 6 條不符（時程加規模合計最多 10%，且逐年遞減）；它只影響 Streamlit 版的單項檢查，改不改等使用者決定。總量上限已對照條文並寫進 `BONUS_TOTAL_CAP`（`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`）。
-8. 要不要向國土測繪中心申請逐筆地籍與都市計畫分區圖磚。公開服務沒有這兩項。
+7. `law_db.BONUS_危老` 已在 Core 0.7.2 改成現行條文。同檔的 `BONUS_都更` 條號看起來也過期，要不要核對等使用者決定。
+8. 要不要付費申請全國圖資：逐筆地籍向國土測繪中心，都市計畫分區向國土管理署（簽約服務，受理到 116-11-30）。這是其他縣市能自動判斷分區的最快做法。
+9. 高雄市開放資料主機拒絕本環境連線。使用者若能自行下載分區圖檔，照台北市的腳本就能轉。
 
 ## 5. 定期工作
 
@@ -59,9 +61,9 @@
 export PYTHON=python3 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
 python tools/prepare_spatial_prototype.py   # 含 MapLibre
 python tools/prepare_pyodide.py
-python -m pytest -q                         # 401 passed
+python -m pytest -q                         # 406 passed
 for f in tests/web/*.mjs; do node "$f" || break; done   # 28 支
-node tools/browser/verify_land.mjs          # 81 passed
+node tools/browser/verify_land.mjs          # 83 passed
 node tools/browser/verify_home.mjs          # 100 passed
 node tools/browser/verify_pages.mjs         # 67 passed
 bash check_no_real_names.sh

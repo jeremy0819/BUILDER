@@ -147,20 +147,89 @@ check("road prices are aggregates of at least 20 sales with no house number", ()
     }
   }
 });
-check("zoning limits come from dated official documents; other districts say there is no record", () => {
-  const Z = require(resolve(root, "apps/web/land-zoning.js")), codes = new Set(G.map(t => t[0]));
+const Z = require(resolve(root, "apps/web/land-zoning.js"));
+const ZONES = {63000: require(resolve(root, "apps/web/land-zones-taipei.js")), 68000: require(resolve(root, "apps/web/land-zones-taoyuan.js"))};
+const zoneView = (code, more) => ({esc: String, link: "到官方圖台", label: "某區", now: "建蔽率 55%、容積率 300%", isDefault: true, code, state: "none", ...more});
+const zoneAt = (code, point, outline) => {
+  const data = ZONES[Z.city(code)];
+  return zoneView(code, {state: "ready", date: data.date, near: data.near, found: Z.locate(data, point, outline)});
+};
+const inside = view => view.found.inside.map(i => i.name);
+check("zoning limits come from dated official documents, and every offered number can be read back", () => {
+  const codes = new Set(G.map(t => t[0])), cities = new Set(G.map(t => Z.city(t[0])));
+  const limits = (zones, where) => {
+    for (const [name, cover, far] of zones) assert.ok(name && cover > 0 && cover <= 100 && far >= cover && far < 1000, where + name);
+  };
+  const dated = x => { assert.match(x.url, /^https:\/\/[a-z.-]+\.gov\.t(?:w|aipei)\//); assert.match(x.date, /^\d{4}-\d\d-\d\d$/); };
   for (const [code, town] of Object.entries(Z.TOWNS)) {
     assert.ok(codes.has(code)); assert.match(town.checked, /^\d{4}-\d\d-\d\d$/);
-    for (const plan of town.plans) {
-      assert.match(plan.url, /^https:\/\/[a-z.]+\.gov\.tw\//); assert.match(plan.date, /^\d{4}-\d\d-\d\d$/);
-      for (const [name, cover, far] of plan.zones) assert.ok(name && cover > 0 && cover <= 100 && far >= cover && far < 1000, plan.name + name);
-    }
+    for (const plan of town.plans) { dated(plan); limits(plan.zones, plan.name); }
   }
-  const view = {esc: String, link: "官方圖台", now: "建蔽率 55%、容積率 300%", isDefault: true};
-  const known = Z.html({...view, code: "68000010", label: "桃園市桃園區"}), none = Z.html({...view, code: "63000030", label: "台北市大安區"});
-  assert.match(known, /哪一份、哪個分區/); assert.match(known, /這是預設值，不是這塊地的資料/);
-  assert.match(none, /本站沒有收錄「台北市大安區」/); assert.ok(!/<button/.test(none), "no number is offered without a source");
-  for (const [, q] of known.matchAll(/data-ask="([^"]+)"/g)) assert.deepEqual(Object.keys(ask(q).params).sort(), ["容積率", "建蔽率"].sort(), q);
+  for (const [code, city] of Object.entries(Z.CITIES)) { assert.ok(cities.has(code), code); dated(city); limits(city.zones, city.name); }
+  const pages = [Z.html(zoneView("68000010")), Z.html(zoneView("63000030")), Z.html(zoneView("64000010"))];
+  for (const page of pages) {
+    const offers = [...page.matchAll(/data-ask="([^"]+)"/g)];
+    assert.ok(offers.length >= 10); assert.match(page, /這是預設值，不是這塊地的資料/);
+    for (const [, q] of offers) assert.deepEqual(Object.keys(ask(q).params).sort(), ["容積率", "建蔽率"].sort(), q);
+  }
+  assert.match(pages[2], /沒有高雄市的分區範圍/); assert.match(pages[2], /以計畫書為準/);
+  const none = Z.html(zoneView("66000010", {label: "台中市中區"}));
+  assert.match(none, /本站沒有收錄「台中市中區」/); assert.ok(!/<button/.test(none), "no number is offered without a source");
+});
+check("a point is matched to its zone, holes and nearby lines included", () => {
+  // 100 公尺見方，中間挖掉 40 公尺見方；右邊緊鄰另一區。
+  const number = v => {
+    let out = "", rest = v < 0 ? ~(v << 1) : v << 1;
+    for (; rest >= 32; rest >>= 5) out += String.fromCharCode((32 | rest & 31) + 63);
+    return out + String.fromCharCode(rest + 63);
+  };
+  const enc = ring => ring.map(p => p.map(v => Math.round(v * 1e5)))
+    .map((p, i, all) => p.map((v, k) => number(v - (i ? all[i - 1][k] : 0))).join("")).join("");
+  const at = (x, y) => [121 + x / (111320 * Math.cos(24 * Math.PI / 180)), 24 + y / 110574];
+  const box = (x0, y0, x1, y1) => [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)];
+  const data = {near: 20, zones: [["甲", "", [enc(box(0, 0, 100, 100)) + "," + enc(box(30, 30, 70, 70))]], ["乙", "", [enc(box(100, 0, 200, 100))]]]};
+  const look = (p, o) => { const f = Z.locate(data, p, o); return [f.inside.map(i => i.name), f.near.map(i => i.name)]; };
+  assert.deepEqual(look(at(15, 50)), [["甲"], []]);
+  assert.deepEqual(look(at(50, 50)), [[], ["甲"]], "a hole is not part of the zone");
+  assert.deepEqual(look(at(90, 50)), [["甲"], ["乙"]], "the zone across the line is reported too");
+  assert.deepEqual(look(at(400, 50)), [[], []]);
+  assert.deepEqual(look(at(100, 80), box(80, 75, 120, 95))[0].sort(), ["乙", "甲"], "an outline across the line touches both");
+  assert.deepEqual(look(at(85, 85), box(72, 72, 101, 98))[0], ["甲"], "two metres of drawing error is not a second zone");
+});
+check("Taipei: the zone and its limits follow the point; special zones get no number", () => {
+  const park = zoneAt("63000030", [121.5355, 25.03]);
+  assert.deepEqual(inside(park), ["公園用地"]);
+  assert.match(Z.html(park), /不是住宅區或商業區/); assert.equal(Z.brief(park)[0], "使用分區");
+  const only = name => zoneView("63000030", {state: "ready", date: "2025-01", near: 20, found: {inside: [{name, was: "", metres: 40, count: 1}], near: []}});
+  const three = Z.html(only("第三種住宅區")).split("<details")[0], four = Z.html(only("第四之一種住宅區")), shop = Z.html(only("第三種商業區"));
+  assert.match(three, /建蔽率 45% 容積率 225%/); assert.equal(three.match(/<button/g).length, 1);
+  assert.match(four, /16 公尺以下時，容積率上限降為 300%/); assert.match(shop, /最寬道路的公尺數 × 50%/);
+  const special = Z.html(only("第三種商業區(特)")).split("<details")[0];
+  assert.ok(!/<button/.test(special)); assert.match(special, /不拿一般分區的數字代替/);
+  assert.match(Z.html(zoneView("63000030", {state: "ready", date: "2025-01", near: 20, found: {inside: [], near: []}})), /不在分區範圍裡/);
+  const known = new Set(ZONES[63000].zones.map(z => z[0]));
+  for (const [name] of Z.CITIES[63000].zones) assert.ok(known.has(name), name + " is spelled as in the zoning file");
+});
+check("Taoyuan: the plan follows the point, and a point near a line lists both plans", () => {
+  const ids = new Set(Z.TOWNS[68000010].plans.map(p => p.id));
+  assert.deepEqual(new Set(ZONES[68000].zones.map(z => z[0])), ids, "every recorded plan has a boundary");
+  // 公開地標的座標取自 OpenStreetMap。
+  const landmarks = [["桃園車站", [121.3135, 24.9893], "taoyuan"], ["桃園市政府", [121.30168, 24.9928], "taoyuan"], ["會稽國中", [121.31343, 25.01714], "nankan"],
+    ["桃園地方法院", [121.28993, 25.00645], "zhonglu"], ["桃園展演中心", [121.29872, 25.01755], "arts"]];
+  for (const [name, point, id] of landmarks)
+    assert.deepEqual(inside(zoneAt("68000010", point)), [id], name);
+  const edge = zoneAt("68000010", [121.3015, 25.0165]);
+  assert.deepEqual([inside(edge), edge.found.near.map(n => n.name)], [["nankan"], ["arts"]]);
+  assert.match(Z.html(edge), /可能屬於下面 2 份計畫其中一份/); assert.match(Z.brief(edge)[1], /靠近範圍線/);
+  const out = zoneAt("68000020", [121.22, 24.95]);
+  assert.match(Z.html(out), /不在本站收錄的 12 份細部計畫範圍內/); assert.ok(!/<button/.test(Z.html(out)));
+  for (const id of ids) assert.ok(Z.html({...edge, found: {inside: [{name: id, was: "", metres: 99, count: 1}], near: []}}).includes("在下面這份細部計畫裡"), id);
+});
+check("without an exact position, or without the file, no zone is claimed", () => {
+  const rough = zoneView("63000030", {rough: true});
+  assert.match(Z.html(rough), /目前只找到路/); assert.equal(Z.brief(rough)[1], "點出位置後判斷");
+  assert.match(Z.html(zoneView("63000030", {state: "loading"})), /正在讀取/); assert.match(Z.html(zoneView("63000030", {state: "failed"})), /讀不到/);
+  assert.equal(Z.brief(zoneView("66000010")), null); assert.equal(Z.fileOf("64000010"), null);
 });
 check("price questions, rankings and the strategy summary are understood", () => {
   assert.deepEqual(ask("板橋區 房價").layersOn, ["priceNew"]);
