@@ -370,6 +370,12 @@
         "field": "remaining_floor_area"
       },
       {
+        "code": "GROSS_FLOOR_LOW",
+        "level": "warn",
+        "message": "總樓地板只有計入容積的 1.24 倍，實案約 1.9 倍。地下室、梯廳、機電可能沒畫進去，營造費會少算",
+        "field": "shared_cost"
+      },
+      {
         "code": "SHARED_COST_LOW",
         "level": "info",
         "message": "共負比 29.7% 低於合理區間下限 30%，建議覆核參數",
@@ -377,10 +383,10 @@
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",
-    "core_version": "0.7.1"
+    "core_version": "0.8.0"
   },
   "provenance": {
-    "core_version": "0.7.1",
+    "core_version": "0.8.0",
     "computed_at": "2026-07-01T00:00:00+00:00",
     "input_hash": "sha256:3e38ceb1c0dd09eba3c872f46a0a7aea71d17221c1fe5f75f9ff314e20602111",
     "law_db_version": "builtin-2026-07"

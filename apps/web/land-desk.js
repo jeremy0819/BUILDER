@@ -296,7 +296,7 @@
   // ── 區域行情 ─────────────────────────────────────────────
   // 統計值來自 land-prices.js（建置時彙整好的實價登錄），這裡只查表與排序。
   var PERIOD = P.from.replace("-", "/") + "–" + P.to.replace("-", "/");
-  // 路段統計較大，第一次有人用路名查才下載。null＝還沒讀到，false＝讀取失敗。
+  // 路段統計另外放一個檔，第一次顯示某一區的行情才下載。null＝還沒讀到，false＝讀取失敗。
   var roadPrices = null,
     roadJob = null;
   function needRoads() {
@@ -308,6 +308,7 @@
       if (!roadPrices) roadJob = null; // 下次問到再試一次
       renderPrice();
       fillArea();
+      fillSummary();
     };
     roadJob.addEventListener("load", done);
     roadJob.addEventListener("error", done);
@@ -402,16 +403,55 @@
       "</p>"
     );
   }
+  // 一區的中位數常常只代表一個重劃區：路段差很多時講清楚，免得拿去當這塊地的售價。
+  function spreadHtml(s) {
+    var town = s.town && !roadRows(s) && roadPrices && roadPrices[s.town],
+      whole = s.town && P.towns[s.town] && P.towns[s.town][0],
+      roads = Object.keys(town || {})
+        .filter(function (name) {
+          return town[name][0];
+        })
+        .map(function (name) {
+          return { name: name, price: town[name][0][0], count: town[name][0][3] };
+        })
+        .sort(function (a, b) {
+          return a.price - b.price;
+        });
+    if (!whole || roads.length < 2) return "";
+    var low = roads[0],
+      high = roads[roads.length - 1],
+      most = roads.reduce(function (a, b) {
+        return b.count > a.count ? b : a;
+      });
+    if (high.price < low.price * 1.25) return "";
+    return (
+      '<p class="sbx-warn">同一區各路段差很多：預售中位數從' +
+      esc(low.name) +
+      " " +
+      num(low.price, 1) +
+      " 萬到" +
+      esc(high.name) +
+      " " +
+      num(high.price, 1) +
+      " 萬" +
+      (most.count >= whole[3] * 0.4
+        ? "，而且全區 " + num(whole[3]) + " 筆裡有 " + num(most.count) + " 筆來自" + esc(most.name)
+        : "") +
+      "。全區中位數不能直接當這塊地的售價，請輸入路名再查。</p>"
+    );
+  }
   function priceHtml(s) {
     var p = pricesOf(s);
     if (!p) return "";
+    if (s.town) needRoads();
     return (
       roadHtml(s) +
       (p.wide ? '<p class="sbx-note">這一區成交太少或沒有分區資料，以下是' + esc(p.of) + "全市的統計。</p>" : "") +
       '<div class="sbx-rows">' +
       priceRow("預售中位數", p.rows[0]) +
       priceRow("成屋中位數", p.rows[1]) +
-      "</div>"
+      "</div>" +
+      spreadHtml(s)
     );
   }
   // 新建案的售價看預售。這段路沒有預售統計時，才另外給成屋，並寫明是成屋。
@@ -424,7 +464,8 @@
       return (
         '<button type="button" class="sbx-btn" data-ask="房價 ' +
         v[0] +
-        '">用' +
+        '">' +
+        (spreadHtml(s) ? "還是用全區" : "用") +
         name +
         "中位數 " +
         num(v[0], 1) +
@@ -485,6 +526,42 @@
         now: "建蔽率 " + num(f.建蔽率) + "%、容積率 " + num(f.容積率) + "%",
         isDefault: unset.indexOf("容積率") >= 0 || unset.indexOf("建蔽率") >= 0,
       }),
+    );
+  }
+  // 同意戶數由 Core 算（分母是試算裡的地主戶數），規則來自 consent-rules.js。
+  function consentHtml() {
+    return whenCore(function () {
+      return W.run({});
+    }).then(function (m) {
+      var need = m.consent;
+      return (
+        "<p>" +
+        esc(need.label) +
+        "：" +
+        num(need.total) +
+        " 戶要" +
+        esc(need.text) +
+        "，最少 <b>" +
+        num(need.required) +
+        " 戶</b>同意。" +
+        need.notes.map(esc).join("") +
+        "</p>" +
+        '<p class="sbx-note">依據：' +
+        esc(need.source) +
+        "劃定方式可以在「其他條件與預設值」改。</p>"
+      );
+    });
+  }
+  var DISASTER = { case_type: "urban_renewal", 獎勵率: 50, consent_route: "ntpc_disaster" };
+  function disasterHtml() {
+    return (
+      "<p>新北市的防災都更專案可以用原規定容積率、新建時容積率或原總樓地板面積的 1.5 倍重建，但不能再申請其他容積獎勵。" +
+      "同意的人數和面積都要超過八成，或只剩一戶不同意。建築物要先鑑定為危險建築物，" +
+      "新建案還要取得規定等級的綠建築和結構安全標章。</p>" +
+      '<ul class="todo"><li>原容積怎麼認定，可以在送件前先請市府審查；三種算法差很多，要都比過。</li>' +
+      "<li>容積移轉是另一套制度，能不能一起用要向市府確認。移入的容積要付費，記得填容積移轉費用。</li></ul>" +
+      '<div class="sbx-btns"><button type="button" class="sbx-go" data-disaster>用這個專案試算</button></div>' +
+      '<p class="sbx-note">新北市都市更新處，114 年 11 月 10 日修正的專案計畫。其他縣市的規定不同。</p>'
     );
   }
   function lawHtml() {
@@ -750,6 +827,13 @@
     out.querySelectorAll("[data-demo]").forEach(function (b) {
       b.addEventListener("click", H.openDemo);
     });
+    out.querySelectorAll("[data-disaster]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        W.set(DISASTER);
+        b.disabled = true;
+        b.textContent = "已改成法定容積的 1.5 倍，同意門檻也換成專案的";
+      });
+    });
     out.querySelectorAll("[data-to]").forEach(function (b) {
       b.addEventListener("click", function () {
         $(b.getAttribute("data-to")).scrollIntoView({ block: "start", behavior: "smooth" });
@@ -904,35 +988,18 @@
     );
   }
 
-  // 樓層數不用公式推：逐層請 Core 算，找到容積餘量還沒變負的最高一層。
+  // 樓層數不用公式推：Core 用標準層逐層試，停在再加一層就超出允建容積的地方。
   function fitFloors() {
     var button = $("fit-floors"),
       host = $("scn-out"),
-      token = ++scnToken,
-      from = Math.max(1, Math.round(Number(W.form().地上樓層) || 7));
+      token = ++scnToken;
     button.disabled = true;
     host.innerHTML = '<p class="sbx-status">Core 逐層試算中…</p>';
-    var fits = function (n) {
-      return W.run({ 地上樓層: n }).then(function (m) {
-        return m.result.remaining_floor_area >= 0;
-      });
-    };
-    var walk = function (n, up) {
-      if (n < 1) return Promise.resolve(0);
-      if (n > 60) return Promise.resolve(60);
-      return fits(n).then(function (ok) {
-        return up ? (ok ? walk(n + 1, true) : n - 1) : ok ? n : walk(n - 1, false);
-      });
-    };
     var show = function (html) {
       if (token === scnToken) host.innerHTML = html;
       return html;
     };
-    return whenCore(function () {
-      return fits(from).then(function (ok) {
-        return walk(ok ? from + 1 : from - 1, ok);
-      });
-    }).then(
+    return whenCore(W.fit).then(
       function (n) {
         button.disabled = false;
         if (token !== scnToken) return "";
@@ -1219,6 +1286,7 @@
         pricesOf(spot) ? "" : PRICE_NOTE,
       );
     if (/法規/.test(q.text)) say.push(lawHtml());
+    if (q.actions.indexOf("disaster") >= 0) say.push(disasterHtml());
     q.layersOn
       .filter(function (id) {
         return prices.indexOf(id) < 0;
@@ -1317,10 +1385,20 @@
           "。",
       );
     }
+    var consenting = q.actions.indexOf("consent") >= 0;
+    if (consenting) say.push('<div id="consent-say"><p class="sbx-status">Core 計算中…</p></div>');
     if (wantsDev) say.push('<div id="dev-say"><p class="sbx-status">Core 計算中…</p></div>');
     answer(text, say.filter(Boolean));
     fillArea();
     if (q.address && !q.coord) searchPlace(q.where ? q.where.search : q.address, q.where);
+    if (consenting)
+      consentHtml()
+        .catch(function () {
+          return '<p class="sbx-warn">計算核心目前無法使用，算不出最少戶數。</p>';
+        })
+        .then(function (html) {
+          if (token === asked) $("consent-say").innerHTML = html;
+        });
     if (q.actions.indexOf("fit") >= 0) fitThenDevelop(q, token);
     else if (wantsDev) develop(q, token);
     // 摘要已經列出位置與行情，下面那張卡就先收起重複的部分。

@@ -6,12 +6,15 @@
     {"id": "undesignated", "label": "未劃定地區，自行申請", "basis": "第 23 條", "num": 4, "den": 5, "text": "超過五分之四"},
     {"id": "renewal_area", "label": "更新地區內", "basis": "第 22 條", "num": 3, "den": 4, "text": "超過四分之三"},
     {"id": "article7", "label": "第 7 條劃定或變更的地區", "basis": "第 22 條", "num": 1, "den": 2, "text": "超過二分之一"},
-    {"id": "public", "label": "公辦都更，公開評選實施者", "basis": "第 12 條", "num": 1, "den": 2, "text": "超過二分之一"}
+    {"id": "public", "label": "公辦都更，公開評選實施者", "basis": "第 12 條", "num": 1, "den": 2, "text": "超過二分之一"},
+    {"id": "ntpc_disaster", "label": "新北市防災都更專案", "basis": "市府專案計畫", "num": 4, "den": 5, "text": "超過十分之八",
+     "source": "新北市都市更新處公布的專案計畫（114 年 11 月 10 日修正）第肆點第二項。", "note": "disaster"}
   ],
   "danger_building": {"id": "all", "label": "危老重建", "basis": "危老條例", "num": 1, "den": 1, "text": "全體同意"},
   "notes": {
     "area": "土地面積和建物面積也要各自達到同一比率。這裡只算戶數。",
     "exemption": "同意的土地和建物面積都超過十分之九時，不計人數。",
-    "public": "公有土地超過單元一半時，免取得私有所有權人同意。"
+    "public": "公有土地超過單元一半時，免取得私有所有權人同意。",
+    "disaster": "只剩一戶不同意時也符合。這是新北市的專案，地區劃定後第 37 條的法定門檻可能更低，兩個都要符合。"
   }
 }

@@ -41,13 +41,17 @@
   ];
   var ADVANCED = [
     { k: "獎勵率", label: "容積獎勵", unit: "%", def: 30, step: 5, pct: true, ask: "都更／危老獎勵，未定案先給概估" },
-    { k: "建蔽率", label: "建蔽率", unit: "%", def: 55, step: 5, pct: true, ask: "決定每層樓板多大（預設樓板＝可建面積×建蔽率）" },
-    { k: "地上樓層", label: "打算蓋幾層", unit: "層", def: 7, step: 1, ask: "樓層越多量體越大，Core 會告訴你容積夠不夠" },
+    { k: "建蔽率", label: "建蔽率", unit: "%", def: 50, step: 5, pct: true, ask: "決定每層樓板多大（預設樓板＝可建面積×建蔽率）" },
+    { k: "地上樓層", label: "打算蓋幾層", unit: "層", def: 9, step: 1, ask: "沒改過就由 Core 依容積推；改了就以你填的為準" },
+    { k: "計容比", label: "每層算進容積的比例", unit: "%", def: 82, step: 1, pct: true, ask: "梯廳、安全梯和機電空間不計容積，所以小於 100%" },
+    { k: "地下樓層", label: "地下幾層", unit: "層", def: 3, step: 1, ask: "停車與防空避難。不計容積，但要花營造費" },
+    { k: "車位數", label: "車位數", unit: "個", def: null, step: 1, ask: "留空＝地下室每 50 ㎡ 算一個" },
     { k: "標準樓板", label: "標準層樓板", unit: "㎡", def: null, step: 1, ask: "留空＝由建蔽率推預設；填了就以你填的為準" },
     { k: "營造單價", label: "營造單價", unit: "萬/坪", def: 20, step: 0.5, ask: "含稅發包單價" },
     { k: "公設比", label: "公設比", unit: "%", def: 33, step: 1, pct: true, ask: "影響銷售坪數" },
     { k: "人行廣場", label: "退縮／人行廣場", unit: "㎡", def: 0, step: 1, ask: "會從基地面積扣掉再算容積" },
     { k: "容積移轉", label: "容積移轉", unit: "㎡", def: 0, step: 10, ask: "有買容積才填" },
+    { k: "容積移轉費用", label: "容積移轉費用", unit: "萬", def: 0, step: 100, ask: "代金，或買地捐地的成本。有移入容積就要填" },
     { k: "地價", label: "土地單價", unit: "萬/坪", def: 0, step: 5, ask: "填了才會算更新前價值；不知道就留 0" },
     { k: "土地成本", label: "土地取得成本", unit: "萬", def: 0, step: 1000, ask: "買地才填；權變由地主出地，填 0" }
   ];
@@ -78,27 +82,32 @@
     /* 面積取到小數第二位時一律捨去：四捨五入會讓每層多出 0.005 ㎡，
        層數一多，剛好用滿容積的設計就會被 Core 判成超出。 */
     var 取 = function (v) { return Math.floor(v * 100 + 1e-6) / 100; };
-    var 層 = Math.max(1, 整(f.地上樓層 != null && f.地上樓層 !== "" ? f.地上樓層 : 8));
+    var 層 = Math.max(1, Math.round(g("地上樓層"))), 地下 = Math.max(0, Math.round(g("地下樓層"))), 計容比 = g("計容比");
     var 戶 = Math.max(1, 整(f.戶數 != null && f.戶數 !== "" ? f.戶數 : 30));
 
     var floors = [];
-    /* B1F：地下室外緣通常大於建築線範圍；防空避難／停車空間不計容積（§117），故計容積 0。 */
-    floors.push({ 啟用: true, 樓層: "B1F", 樓板: 取(樓板 * 1.4),
-                  計容積: 0, 梯廳: 0, 安全梯: 0, 陽台: 0 });
+    /* 地下室外緣通常大於建築線範圍，但不會超過基地；防空避難／停車空間不計容積（§117），故計容積 0。 */
+    var 地下樓板 = 取(Math.min(樓板 * 1.4, 可建));
+    for (var b = 1; b <= 地下; b++)
+      floors.push({ 啟用: true, 樓層: "B" + b + "F", 樓板: 地下樓板, 計容積: 0, 梯廳: 0, 安全梯: 0, 陽台: 0 });
     for (var i = 1; i <= 層; i++) {
       floors.push({
         啟用: true, 樓層: i + "F",
         樓板: 取(樓板),
-        計容積: 取(樓板),      // 地上層全部計容積；由 Core 加總
-        /* 梯廳／陽台預設剛好落在免計基準上（5%／10%）＝預設量體不產生 §162 超出。
+        計容積: 取(樓板 * 計容比),      // 樓板比計入容積大，差的是梯廳、安全梯與機電；兩者都由 Core 加總
+        /* 梯廳與陽台不超過免計基準（5%／10%）＝預設量體不產生 §162 超出。
            真實圖說一定會有超出，那要由使用者填真實數字，不是這裡先假設一個。 */
         梯廳: 取(取(樓板) * 0.05),
-        安全梯: 取(取(樓板) * 0.08),
-        陽台: 取(取(樓板) * 0.10)
+        安全梯: 取(取(樓板) * 0.12),
+        陽台: 取(取(樓板) * 0.09)
       });
     }
 
-    return {
+    /* 有圖說的實案，地下室都在每車位 49–50 ㎡。車位由地下室大小決定，不是由現有戶數決定。 */
+    var 車位 = f.車位數 != null && f.車位數 !== "" ? Math.max(0, 整(f.車位數)) : Math.round(地下樓板 * 地下 / 50);
+    var 移轉費 = g("容積移轉費用");
+
+    var engine = {
       params: {
         案件名稱: f.案件名稱 || "我的案件",
         基地面積: 基地, 人行廣場: 廣, 容積率: g("容積率"), 獎勵率: g("獎勵率"),
@@ -106,7 +115,7 @@
         梯廳免計基準: 5, 陽台免計基準: 10,
         /* 刻意不設 `面積表計入容積`：有圖說面積表才填，沒有就讓 Core 由逐層計容積加總。 */
         住宅單價: g("住宅單價"), 店舖坪數: 0, 店舖單價: 0,
-        車位數: Math.round(戶 * 0.8), 車位單價: 230,
+        車位數: 車位, 車位單價: 230,
         營造單價: g("營造單價"), 戶數: 戶, 權變戶數: 戶,
         土融土地成本: g("土地成本"), 地價: g("地價"),
         既有建物面積: 0, 建物單價: 0, 屋齡: 40
@@ -116,21 +125,24 @@
       mode: f.mode || "全案管理",
       owners: []
     };
+    if (移轉費 > 0) engine.params.容積移轉費用 = 移轉費;   // 沒填就不放，舊案件的 input_hash 不變
+    return engine;
   }
 
   /* 案件的計算輸入 → 首頁表單。表單只有這幾欄，案件的輸入比表單多。 */
   function formOf(rec) {
     var P = rec.engine.params || {}, floors = rec.engine.floors || [];
     var name = function (f) { return String(f.樓層 || ""); };
-    var above = floors.filter(function (f) { return !/^B/.test(name(f)); }).length;
+    var below = floors.filter(function (f) { return /^B/.test(name(f)); }).length, above = floors.length - below;
     var typical = floors.filter(function (f) { return /^\d+F$/.test(name(f)); })[0];
     var percent = function (v) { return Math.round((v || 0) * 1e6) / 1e4; };
     return {
       案件名稱: P.案件名稱, 基地面積: P.基地面積, 人行廣場: P.人行廣場,
       容積率: percent(P.容積率), 獎勵率: percent(P.獎勵率), 公設比: percent(P.公設比),
-      容積移轉: P.容積移轉, 戶數: P.戶數, 住宅單價: P.住宅單價, 營造單價: P.營造單價,
+      容積移轉: P.容積移轉, 容積移轉費用: P.容積移轉費用 || 0, 戶數: P.戶數, 車位數: P.車位數, 住宅單價: P.住宅單價, 營造單價: P.營造單價,
       地價: P.地價, 土地成本: P.土融土地成本,
-      地上樓層: above || 7, 標準樓板: typical ? typical.樓板 : null, 建蔽率: defaults().建蔽率,
+      地上樓層: above || defaults().地上樓層, 地下樓層: below, 標準樓板: typical ? typical.樓板 : null, 建蔽率: defaults().建蔽率,
+      計容比: typical && typical.計容積 > 0 ? percent(typical.計容積 / typical.樓板) : defaults().計容比,
       case_type: (rec.snap && rec.snap.case_type) || "urban_renewal",
       mode: rec.engine.mode || "全案管理",
       consent_route: (rec.snap && rec.snap.consent_route) || defaults().consent_route
@@ -158,10 +170,11 @@
       var param = k === "土地成本" ? "土融土地成本" : k;
       if (k === "mode" || k === "case_type") next[k] = built[k];
       else if (param in built.params) next.params[param] = built.params[param];
+      else if (param === "容積移轉費用") delete next.params[param];
     });
     if (touched("戶數") && sameHouseholds) next.params.權變戶數 = built.params.戶數;
     /* 只有改到樓層數或標準層，才以標準樓層表取代原本的逐層樓板；舊的面積表計入容積也就不再對應。 */
-    if (touched("地上樓層") || touched("標準樓板") || (touched("建蔽率") && !form.標準樓板)) {
+    if (["地上樓層", "地下樓層", "計容比", "標準樓板"].some(touched) || (touched("建蔽率") && !form.標準樓板)) {
       next.floors = built.floors;
       delete next.params.面積表計入容積;
     }

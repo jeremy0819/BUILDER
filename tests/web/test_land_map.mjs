@@ -77,6 +77,16 @@ check("conditions become form fields in the form's own units", () => {
   assert.equal(ping.住宅單價, 95);
   assert.ok(Math.abs(ping.基地面積 - 991.74) < .01, "1 ping is 400/121 square metres");
 });
+check("basements, parking and transfer cost are conditions too", () => {
+  assert.deepEqual(ask("地上 12 層 地下 4 層 車位 60 容積移轉 500 容積移轉費用 0.6 億").params,
+    {容積移轉費用: 6000, 容積移轉: 500, 地上樓層: 12, 地下樓層: 4, 車位數: 60});
+  assert.deepEqual(ask("容移代金 900 萬").params, {容積移轉費用: 900}, "the fee is not read as floor area");
+});
+check("the consent question is answered by Core, not by a topic card", () => {
+  for (const q of ["同意要幾戶", "要幾戶才能同意", "同意門檻", "30 戶要多少戶同意"]) assert.deepEqual([ask(q).actions, ask(q).topics, ask(q).unknown], [["consent"], [], null], q);
+  assert.deepEqual(ask("防災都更").actions, ["disaster"]);
+  assert.match(desk, /need\.required/);
+});
 check("market changes are percentages with a sign", () => {
   assert.deepEqual(ask("房價跌10%").changes, [{key: "住宅單價", percent: -10}]);
   assert.deepEqual(ask("房價漲一成").changes, [{key: "住宅單價", percent: 10}]);
@@ -279,7 +289,7 @@ check("no development formula in the desk, the parser or the map", () => {
     for (const re of [/允建容積\s*=/, /容積餘量\s*=/, /總銷\s*[*/]\s*[\w(]/, /容積率\s*[*/]\s*[\w(]/, /獎勵率\s*[*/]\s*[\w(]/, /\bIRR\b/]) assert.ok(!re.test(code), re);
     assert.ok(!/\b(?:r|a|b|result)\.[a-z]+_[a-z_]+\s*[*/+-]\s*[\w(]/.test(code), "Core result fields are never used in arithmetic");
   }
-  assert.match(desk, /W\.run\(\{ 地上樓層: n \}\)/, "the full-allowance height is searched with Core, not derived");
+  assert.match(desk, /whenCore\(W\.fit\)/, "the full-allowance height is searched with Core, not derived");
 });
 check("a verdict is only quoted from the decision engine's bound snapshot", () => {
   assert.match(desk, /if \(v && v\.bound && v\.items\[0\]\.value\)/);

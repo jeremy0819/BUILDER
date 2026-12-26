@@ -9,6 +9,8 @@ Dashboard / Simulator / AI Copilot 一律消費此 package，不得自行重算�
   capacity   容積查核 + 獎勵驗核（L2–L4）
   efficiency 銷售坪效 + 開發評效（L4.5–L5）
   finance    都更全案投報六大共負（L6）
+  review_cost 送審口徑的共同負擔（主管機關提列基準）
+  massing    依容積條件推標準層要蓋幾層
   valuation  更新前價值估算（L7）
   contract   對外 Project JSON 合約（中文 domain → 英文 key）
   templates  範本案件種子資料（demo / 測試）
@@ -51,7 +53,9 @@ from core.redcf.contract import (
 from core.redcf._version import CORE_VERSION
 # M2 Core Interface：對外統一四動詞門面（不含公式，見 api.py）
 from core.redcf.api import calculate, validate, serialize, deserialize
-from core.redcf.recompute import recompute, recompute_cashflow, verify, input_hash
+from core.redcf.recompute import recompute, recompute_cashflow, recompute_review, verify, input_hash
+from core.redcf.massing import fit_typical_floors
+from core.redcf.review_cost import calc_送審共同負擔, load_review_basis
 from core.redcf.migrations import migrate
 
 # ── 延遲匯入：templates / io 依賴 pandas（Excel/DataFrame 範本）。──────────────
@@ -110,7 +114,9 @@ __all__ = [
     "SCHEMA_VERSION", "CORE_VERSION", "build_result_json", "build_project_json",
     # M2 Core Interface（四動詞 + 可重算/遷移）
     "calculate", "validate", "serialize", "deserialize",
-    "recompute", "recompute_cashflow", "verify", "input_hash", "migrate",
+    "recompute", "recompute_cashflow", "recompute_review", "verify", "input_hash", "migrate",
+    # 送審口徑的共同負擔、依容積推層數
+    "calc_送審共同負擔", "load_review_basis", "fit_typical_floors",
     # 範本 + I/O
     "範本參數", "範本案件類型", "範本獎勵拆解", "範本樓層表", "範本模式",
     "解析上傳", "產生報告",

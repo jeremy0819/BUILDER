@@ -156,7 +156,8 @@ try {
   await page.locator('.site-intake').evaluate(el=>el.scrollIntoView({block:'center'}));
   await page.locator('.site-intake').screenshot({path:resolve(artifacts,'site-intake-desktop.png')});
   await page.locator('.sm-generate [name="levels"]').fill("10");await page.locator('.sm-generate [name="plate"]').fill("320");
-  check(await page.locator(".sm-drawing [data-mv-row]").count()===11,"site generates ten floors plus basement");
+  const drawn=page.locator('.sm-drawing [data-mv-row]'),basement=page.locator('.sm-drawing [data-mv-row][aria-label^="B"]');
+  check(await basement.count()>0&&await drawn.count()-await basement.count()===10,"site generates ten floors and keeps the basements");
   await page.waitForFunction(()=>document.querySelector(".sm-status")?.textContent.includes("草案已重算"),{},{timeout:150000});
   await page.locator('[data-sm="run"]').click();
   await page.waitForFunction(()=>document.querySelector(".sm-status").textContent.startsWith("草案已重算"),{},{timeout:120000});
@@ -188,7 +189,7 @@ try {
   await page.locator('[data-sm="apply"]').click();await page.waitForURL('**/evaluator.html');
   await page.waitForFunction(()=>document.querySelector('.pp-status')?.textContent.startsWith('草案已重算'),{},{timeout:150000});
   const adoptedSite=await page.evaluate(()=>CaseBus.activeRecord());
-  check(adoptedSite.pid===rec.pid && adoptedSite.engine.floors.length===11,'adopt massing retains project identity and passes floors to Product');
+  check(adoptedSite.pid===rec.pid && adoptedSite.engine.floors.filter(f=>!/^B/.test(f.樓層)).length===10,'adopt massing retains project identity and passes floors to Product');
   check(adoptedSite.snap.core_version===CORE_VERSION && /^sha256:/.test(adoptedSite.snap.input_hash),'adopted Site retains verified Core provenance');
   check(adoptedSite.decision===null,'changed input detaches prior snapshot decision');
   check(adoptedSite.site_intake.parcels[0].points.length===3&&adoptedSite.site_intake.land.zoning==='synthetic zone','adopting Site preserves parcel facts across steps');

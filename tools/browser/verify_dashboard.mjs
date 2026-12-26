@@ -56,7 +56,7 @@ try{
  check((await page.locator('#executive-basis').innerText()).includes('同源'),'Dashboard exposes the actual ready runtime source');
  check(await page.locator('[data-point]').count()===4,'four real values, missing point not fabricated');
  check((await page.locator('.trend-line').getAttribute('d')).split('M').length===3,'missing snapshot breaks the line');
- check((await page.locator('#executive-costs tbody tr').count())===7,'seven Core cost components');
+ check((await page.locator('#executive-costs tbody tr').count())===8,'eight Core cost components');
  check(!(await page.locator('body').innerText()).includes('Private synthetic note'),'private candidate evidence is not presented as a Dashboard financial measurement');
  await page.locator('[data-cost]').first().click();check((await page.locator('#executive-evidence-body').innerText()).includes('A工程費用'),'cost component opens its Core source');await page.locator('#executive-close').click();await page.locator('#executive-clear-day').click();
  check(await page.locator('[data-kpi="funding_gap"] strong').innerText()==='—','cost disbursement is not mislabeled funding gap');

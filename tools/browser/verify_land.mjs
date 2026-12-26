@@ -521,6 +521,9 @@ async function siteQuestions() {
     (await page.locator("#f-容積率").inputValue()) === "200" && (await page.locator("#f-建蔽率").inputValue()) === "60",
     "an official limit can be put into the simulation",
   );
+  check(!(await v.said()).includes("超出允建容積"), "floors nobody set follow the new limit");
+  await v.ask("蓋 30 層");
+  await v.answered();
   const over = await v.said();
   check(
     over.indexOf("超出允建容積") >= 0 && over.indexOf("超出允建容積") < over.indexOf("全案投報率"),
@@ -621,17 +624,45 @@ async function consentRoute() {
   await page.locator('[data-val="urban_renewal"]').click();
   await says("最少 23 戶同意");
 
+  check(
+    await page.evaluate(async () => {
+      const n = Number(document.getElementById("f-地上樓層").value),
+        next = await HomeWork.run({ 地上樓層: n + 1 });
+      return HomeWork.latest().result.remaining_floor_area >= 0 && next.result.remaining_floor_area < 0;
+    }),
+    "an untouched floor count is the last one Core accepts",
+  );
+  const filing = await page.locator("#review-cost").innerText();
+  check(
+    /送審口徑的共同負擔比：[\d.]+%（比上面[高低] [\d.]+ 個百分點）/.test(filing),
+    "the filing basis is shown beside the trial result with the gap Core reports",
+  );
+  await v.ask("同意要幾戶");
+  await page.waitForFunction(() => /最少 23 戶同意/.test(document.getElementById("consent-say").textContent), null, {
+    timeout: 60000,
+  });
+  check(true, "the ask box answers the headcount question from Core");
+  await v.ask("防災都更");
+  await page.locator("[data-disaster]").click();
+  await says("30 戶要超過十分之八，最少 25 戶同意");
+  check(
+    (await page.locator("#f-獎勵率").inputValue()) === "50" && (await page.locator("#f-地上樓層").inputValue()) === "10",
+    "the disaster programme sets the 1.5x volume and Core refits the floors",
+  );
+  await page.selectOption("#f-consent_route", "renewal_area");
+  await says("最少 23 戶同意");
+
   const rate = () => page.evaluate(() => HomeWork.latest().result.return_rate);
-  const seven = await rate();
+  const full = await rate();
   await page.locator("#f-地上樓層").fill("3");
   await page.waitForFunction(
-    () => /2,250 ㎡ 容積沒有畫進樓層/.test(document.getElementById("premises").textContent),
+    () => /3,270 ㎡ 容積沒有畫進樓層/.test(document.getElementById("premises").textContent),
     null,
     {
       timeout: 60000,
     },
   );
-  check((await rate()) < seven, "drawing fewer floors no longer raises the return");
+  check((await rate()) < full, "drawing fewer floors no longer raises the return");
 
   await page.locator("#btn-go").click();
   await page.locator("#btn-go").click();
@@ -676,11 +707,11 @@ async function riskDrill() {
   await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
 
   check(
-    /9 項還是預設值/.test(await page.locator("#premises").innerText()),
+    /11 項還是預設值/.test(await page.locator("#premises").innerText()),
     "inputs nobody filled in are called defaults, not site data",
   );
   await page.locator("#f-容積率").fill("225");
-  await page.waitForFunction(() => /8 項還是預設值/.test(document.getElementById("premises").textContent), null, {
+  await page.waitForFunction(() => /10 項還是預設值/.test(document.getElementById("premises").textContent), null, {
     timeout: 60000,
   });
   await page.evaluate(() => HomeWork.set({ 土地成本: 90000 }));

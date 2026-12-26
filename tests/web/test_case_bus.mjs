@@ -51,26 +51,36 @@ ok(!JSON.stringify(B.FIELDS).match(/案例[A-D]/), "欄位定義不含任何 A~D
 const eng = B.buildEngine(B.defaults());
 ok(!("面積表計入容積" in eng.params),
    "不得設 面積表計入容積——那是把 Core 的允建容積公式抄進 UI，且會讓容積餘量恆為 0");
-ok(eng.floors.length === 8, "預設 1 層地下＋7 層地上");
-ok(eng.floors[0].樓層 === "B1F" && eng.floors[0].計容積 === 0, "B1F 不計容積（§117）");
-ok(eng.floors.slice(1).every(f => f.計容積 === f.樓板), "地上層計容積＝樓板，由 Core 加總");
-ok(eng.floors.slice(1).every(f => Math.abs(f.梯廳 - f.樓板 * 0.05) < 1e-6),
+const above = e => e.floors.filter(f => /^\d+F$/.test(f.樓層)), below = e => e.floors.filter(f => /^B/.test(f.樓層));
+ok(above(eng).length === 9 && below(eng).length === 3 && eng.floors.length === 12, "預設 3 層地下＋9 層地上");
+ok(below(eng).every(f => f.計容積 === 0), "地下層不計容積（§117）");
+ok(above(eng).every(f => f.計容積 === 410 && f.樓板 === 500), "計入容積小於樓板：梯廳、安全梯與機電不計容積");
+const gross = e => e.floors.reduce((s, f) => s + f.樓板, 0) / above(e).reduce((s, f) => s + f.計容積, 0);
+ok(gross(eng) > 1.7 && gross(eng) < 2, "總樓地板約為計入容積的 1.7–2 倍，營造費不能只算計入容積的部分");
+ok(eng.params.車位數 === 42, "車位由地下室大小決定（每 50 ㎡ 一個），不是由現有戶數決定");
+ok(B.buildEngine(Object.assign(B.defaults(), { 戶數: 80 })).params.車位數 === 42, "改現有戶數不會改車位");
+ok(B.buildEngine(Object.assign(B.defaults(), { 車位數: 60 })).params.車位數 === 60, "填了車位就以填的為準");
+ok(below(B.buildEngine(Object.assign(B.defaults(), { 地下樓層: 0 }))).length === 0, "可以不蓋地下室");
+ok(below(B.buildEngine(Object.assign(B.defaults(), { 建蔽率: 80 }))).every(f => f.樓板 <= 1000), "地下室不超過基地");
+ok(!("容積移轉費用" in eng.params) && B.buildEngine(Object.assign(B.defaults(), { 容積移轉費用: 900 })).params.容積移轉費用 === 900,
+   "容積移轉費用有填才放進輸入，舊案件的 input_hash 不變");
+ok(above(eng).every(f => Math.abs(f.梯廳 - f.樓板 * 0.05) < 1e-6),
    "梯廳預設落在免計基準上——預設量體不製造 §162 超出");
 ok(eng.params.權變戶數 === eng.params.戶數, "權變戶數跟隨戶數");
 ok(eng.case_type === "都更" && eng.mode === "全案管理", "預設案件類型／模式");
 
 // 覆寫優先於推得的預設（推得的預設必須是可覆寫欄位）
 const eng2 = B.buildEngine(Object.assign(B.defaults(), { 標準樓板: 400 }));
-ok(eng2.floors[1].樓板 === 400, "填了標準樓板就以填的為準，不再用建蔽率推");
+ok(above(eng2)[0].樓板 === 400, "填了標準樓板就以填的為準，不再用建蔽率推");
 // 面積取兩位小數一律捨去：每層都不得超過真正的樓板，梯廳與陽台不得超過免計基準（否則剛好用滿也會被判超出）。
 for (const site of [333.33, 461.2, 987.65, 1000]) {
   const plate = site * 0.57;
-  const floors = B.buildEngine(Object.assign(B.defaults(), { 基地面積: site, 建蔽率: 57, 地上樓層: 9 })).floors.slice(1);
-  ok(floors.every(x => x.計容積 <= plate + 1e-9 && plate - x.計容積 < 0.01), site + "：樓板只能少，不能多");
+  const floors = B.buildEngine(Object.assign(B.defaults(), { 基地面積: site, 建蔽率: 57, 地上樓層: 9 })).floors.filter(f => /^\d+F$/.test(f.樓層));
+  ok(floors.every(x => x.樓板 <= plate + 1e-9 && plate - x.樓板 < 0.01 && x.計容積 < x.樓板), site + "：樓板只能少，不能多");
   ok(floors.every(x => x.梯廳 <= x.樓板 * 0.05 + 1e-9 && x.陽台 <= x.樓板 * 0.1 + 1e-9), site + "：預設量體不得自己產生免計超出");
 }
 const eng3 = B.buildEngine(Object.assign(B.defaults(), { 基地面積: 2000 }));
-ok(eng3.floors[1].樓板 > eng.floors[1].樓板, "沒填就由建蔽率×可建面積推預設");
+ok(above(eng3)[0].樓板 > above(eng)[0].樓板, "沒填就由建蔽率×可建面積推預設");
 
 // 單位換算：百分比欄位進 Core 前一律轉成比率
 ok(eng.params.容積率 === 3 && eng.params.獎勵率 === 0.3 && eng.params.公設比 === 0.33,
@@ -319,7 +329,7 @@ for (const rec of saved) {
   engine.params.住宅單價 = 66;
   ok(same(repriced, engine), label + "：只改房價，其他欄位不變");
   const taller = B.editEngine(engine, Object.assign({}, form, { 地上樓層: 9 }), ["地上樓層"]);
-  ok(taller.floors.length === 10 && !("面積表計入容積" in taller.params), label + "：改樓層才換成標準樓層表");
+  ok(above(taller).length === 9 && below(taller).length === form.地下樓層 && !("面積表計入容積" in taller.params), label + "：改樓層才換成標準樓層表");
   ok(same(taller.owners, engine.owners) && same(taller.params.財務覆寫, engine.params.財務覆寫), label + "：改樓層仍保留清冊與財務覆寫");
 }
 

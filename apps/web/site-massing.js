@@ -5,6 +5,7 @@
     if (!Number.isInteger(values.levels) || values.levels < 1 || values.levels > 60 || !Number.isFinite(values.plate) || values.plate <= 0 || values.plate > 10000) throw new Error("樓層須為 1–60，樓板面積須大於 0 且不超過 10,000 平方公尺");
     var copy = JSON.parse(JSON.stringify(engine)), defaults = root.CaseBus.defaults();
     defaults.地上樓層 = values.levels; defaults.標準樓板 = values.plate;
+    defaults.地下樓層 = engine.floors.filter(function (f) { return /^B/.test(f.樓層); }).length;   // 草案只改地上層，地下層數照原案
     copy.floors = root.CaseBus.buildEngine(defaults).floors;
     delete copy.params.面積表計入容積;
     return copy;

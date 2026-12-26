@@ -27,6 +27,8 @@ from core.redcf.valuation import calc_更新前價值
 from core.redcf.contract import build_result_json
 from core.redcf.rights import calc_權利變換, calc_找補
 from core.redcf.cashflow import calc_現金流分期
+from core.redcf.massing import is_above_ground, is_basement
+from core.redcf.review_cost import REVIEW_ITEMS, calc_送審共同負擔, load_review_basis
 
 # verify 逐欄位容差：面積/金額用絕對值 0.5；比率用 1e-6
 _容差_絕對 = 0.5
@@ -39,7 +41,7 @@ def _組p(params: dict) -> dict:
     """從參數 dict 組出財務 p（複刻 generate_examples._算 的 p 組法）。"""
     p = {**財務率預設,
          **{k: params[k] for k in ("住宅單價", "店舖坪數", "店舖單價", "車位數", "車位單價",
-                                   "營造單價", "戶數", "權變戶數") if k in params},
+                                   "營造單價", "戶數", "權變戶數", "容積移轉費用") if k in params},
          "土地成本": params.get("土融土地成本", 0.0)}
     p.update(params.get("財務覆寫", {}))
     return p
@@ -66,6 +68,30 @@ def recompute_cashflow(engine: dict) -> dict:
     return {"schema_version": "cashflow-view-0.1", "input_hash": input_hash(engine),
             "core_version": CORE_VERSION, "basis": "cost-disbursement-only",
             **calc_現金流分期(投)}
+
+
+def recompute_review(engine: dict) -> dict:
+    """送審口徑的共同負擔，和 result 分開傳：不動凍結合約，也不取代試算數字。
+
+    試算用發包經驗值，送審照主管機關的提列基準。差多少由這裡算好，畫面不用自己減。
+    """
+    from core.redcf._version import CORE_VERSION
+    P, 容, _, 投 = _analysis(engine)
+    head = {"schema_version": "review-cost-0.1", "input_hash": input_hash(engine), "core_version": CORE_VERSION}
+    if engine.get("case_type", "都更") != "都更" or 投["模式"] != "全案管理":
+        return {**head, "applicable": False, "reason": "送審口徑只用在都更的權利變換（全案管理）。"}
+    floors = [f for f in engine["floors"] if f.get("啟用", True)]
+    審 = calc_送審共同負擔(投, P["基地面積"], 容["總樓地板面積"] / 平方米換坪, P.get("權變戶數", P.get("戶數", 0)),
+                      sum(map(is_above_ground, floors)), sum(map(is_basement, floors)))
+    basis = load_review_basis()
+    return {**head, "applicable": True,
+            "basis": {k: basis[k] for k in ("basis_id", "label", "source", "source_url", "verified")},
+            "shared_cost": round(審["共同負擔"], 0), "shared_cost_ratio": round(審["共負比"], 4),
+            "owner_return_value": round(審["地主分回價值"], 0),
+            "ratio_gap": round(審["共負比"] - 投["共負比"], 4),
+            "items": [{"key": k[0], "label": k[1:], "trial": round(投.get(k, 0.0), 0), "review": round(審[k], 0)}
+                      for k in REVIEW_ITEMS],
+            "terms": {k: round(v, 4) for k, v in 審["_明細"].items()}}
 
 
 def recompute(engine: dict, computed_at: str = None) -> dict:

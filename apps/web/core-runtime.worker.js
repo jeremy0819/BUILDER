@@ -65,7 +65,7 @@ self.onmessage = (e) => {
       const out = pyodide.runPython(
         "_e = json.loads(_engine_json)\n" +
         "json.dumps({'result': _redcf.recompute(_e), " +
-        "'cashflow': _redcf.recompute_cashflow(_e), " +
+        "'cashflow': _redcf.recompute_cashflow(_e), 'review': _redcf.recompute_review(_e), " +
         "'consent': _redcf.consent_requirement(_e['params'].get('戶數') or 0, _e.get('case_type', '都更'), _consent_route or None), " +
         "'input_hash': _redcf.input_hash(_e)})"
       );
@@ -73,6 +73,13 @@ self.onmessage = (e) => {
     } catch (err) {
       post("result", { id: m.id, error: String((err && err.message) || err) });
     }
+  } else if (m.type === "fit-floors") {
+    // 依容積推標準層要幾層：判斷在 core/redcf/massing.py。
+    if (!ready) { post("result", { id: m.id, error: "core-not-ready" }); return; }
+    try {
+      pyodide.globals.set("_fit_json", JSON.stringify(m.engine));
+      post("result", { id: m.id, floors: pyodide.runPython("_redcf.fit_typical_floors(json.loads(_fit_json))['floors']") });
+    } catch (err) { post("result", { id: m.id, error: String((err && err.message) || err) }); }
   } else if (m.type === "dashboard") {
     if (!ready) { post("result", { id: m.id, error: "core-not-ready" }); return; }
     try {

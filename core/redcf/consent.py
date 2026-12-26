@@ -48,9 +48,10 @@ def consent_requirement(total: int, case_type: str = "都更", route: str = None
     """給畫面用的一份說明：適用哪一條、比率、最少戶數，以及沒有算進去的條件。"""
     rule = consent_rule(case_type, route)
     notes = [] if rule["num"] == rule["den"] else [_RULES["notes"]["area"], _RULES["notes"]["exemption"]]
-    if rule["id"] == "public":
-        notes.append(_RULES["notes"]["public"])
+    note = "public" if rule["id"] == "public" else rule.get("note")
+    if note:
+        notes.append(_RULES["notes"][note])
     return {"route": rule["id"], "label": rule["label"], "basis": rule["basis"], "text": rule["text"],
             "threshold": rule["num"] / rule["den"], "total": int(total),
             "required": required_households(total, case_type, route),
-            "law": _RULES["law"], "source": _RULES["source"], "notes": notes}
+            "law": _RULES["law"], "source": rule.get("source", _RULES["source"]), "notes": notes}

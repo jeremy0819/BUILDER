@@ -32,6 +32,9 @@ SCHEMA_VERSION = "1.1"
 # 銷坪比合理帶（住宅正常 1.58–1.68，見 CLAUDE.md L4.5）
 EFFICIENCY_LOW, EFFICIENCY_HIGH = 1.58, 1.68
 
+# 總樓地板 ÷ 計入容積。三件有圖說的實案在 1.90–1.98；低於 1.5 幾乎都是地下室、梯廳、機電沒畫進去。
+GROSS_FLOOR_LOW = 1.5
+
 # 投報模式 → 共負合理區間表（law_db.COMMON_BURDEN_RANGES）之對應
 _模式對照 = {"全案管理": "都更全案管理", "合建": "都更合建", "買賣": "都更合建"}
 
@@ -74,6 +77,21 @@ def _build_warnings(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
             "code": "VOLUME_EXCEEDED", "level": "error",
             "message": f"容積超出允建 {abs(容['容積餘量']):.2f} m²，需調整設計",
             "field": "remaining_floor_area",
+        })
+
+    計入, 總樓板 = 容.get("計入容積_修正後", 0.0), 容.get("總樓地板面積", 0.0)
+    if 投 is not None and 計入 > 0 and 總樓板 / 計入 < GROSS_FLOOR_LOW:
+        warnings.append({
+            "code": "GROSS_FLOOR_LOW", "level": "warn",
+            "message": f"總樓地板只有計入容積的 {總樓板 / 計入:.2f} 倍，實案約 1.9 倍。地下室、梯廳、機電可能沒畫進去，營造費會少算",
+            "field": "shared_cost",
+        })
+    移轉 = 容.get("容積移轉", 0.0)
+    if 投 is not None and 移轉 > 0 and not 投.get("H容積移轉費用") and not 投.get("G土地成本"):
+        warnings.append({
+            "code": "TRANSFER_COST_MISSING", "level": "warn",
+            "message": f"移入 {移轉:.0f} m² 容積但沒有填容積移轉費用，共同負擔少算這一筆",
+            "field": "shared_cost",
         })
 
     if 投 is not None:

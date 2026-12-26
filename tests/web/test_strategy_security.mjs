@@ -23,7 +23,7 @@ check("guard rejects stale response", () => {const g=W.runGuard(), t=g.invalidat
 check("fingerprint includes full engine", () => assert.notEqual(W.sourceKey({pid:"x",engine:{a:1}}),W.sourceKey({pid:"x",engine:{a:2}})));
 const engine = root.CaseBus.buildEngine(root.CaseBus.defaults()); engine.params.面積表計入容積=999;
 const generated = root.SiteMassing.generate(engine,{levels:12,plate:300});
-check("massing input template", () => {assert.equal(generated.floors.length,13);assert.equal(generated.floors[1].樓板,300);});
+check("massing input template", () => {const up=generated.floors.filter(f=>!/^B/.test(f.樓層));assert.equal(up.length,12);assert.ok(up.every(f=>f.樓板===300));assert.equal(generated.floors.length-up.length,engine.floors.filter(f=>/^B/.test(f.樓層)).length);});
 check("area-table override absent from temporary generation", () => {assert.ok(!("面積表計入容積" in generated.params));assert.equal(engine.params.面積表計入容積,999);});
 for (const values of [{levels:61,plate:300},{levels:2.5,plate:300},{levels:12,plate:NaN},{levels:12,plate:-1}]) check("generation bounds", () => assert.throws(() => root.SiteMassing.generate(engine,values)));
 for (const name of ["strategy-workspace.js","site-massing.js"]) {

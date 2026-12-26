@@ -17,6 +17,7 @@
 | `main` `335adfd` | Core 0.7.0：銷售坪數口徑（E1）、同意門檻單一來源（E5）、首頁劃定方式、欄位說明在手機上消失的修正 | 2026-12-26 經使用者同意合併，網站部署成功 |
 | `main` `e7ef46d` | Core 0.7.1 與實地試玩修正（審查文件 E8–E15）：區名行情查錯、整句地址、路段行情、獎勵上限提醒、樓層用滿 | 2026-12-26 經使用者同意合併，網站部署成功。main 的 CI 有一項瀏覽器測試逾時（主機太忙，同一提交在分支上通過），修正在下一列 |
 | `claude/plan-boundaries` | Core 0.7.2 危老獎勵表、分區與計畫範圍自動判斷（E16、E17）、被守衛擋掉的路段行情、CI 逾時修正 | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/review-basis-cost` | Core 0.8.0：容積移轉費用、送審口徑的共同負擔、首頁預設量體、防災都更（E18–E20）。建在 `claude/plan-boundaries` 上，合併它就包含前一支 | **未合併；合併會更新公開網站，先問使用者** |
 | `claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 

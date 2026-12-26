@@ -4,11 +4,11 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2026-12-26｜main `e7ef46d`＋分支 `claude/plan-boundaries`）
+> ### 現況（2026-12-26｜main `e7ef46d`＋分支 `claude/plan-boundaries`、`claude/review-basis-cost`）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|
-> | CORE_VERSION | **0.7.2** | `grep CORE_VERSION core/redcf/_version.py` |
+> | CORE_VERSION | **0.8.0** | `grep CORE_VERSION core/redcf/_version.py` |
 > | 最新 release tag | **os-v0.6.0** | `git tag -l \| tail -1` |
 > | 凍結 schema | **24 檔** | `python tools/check_schema_freeze.py` |
 > | CI Gate steps | **29 steps**（28 個 Gate 編號） | `grep -c 'name: "Gate' .github/workflows/ci.yml` |
@@ -24,7 +24,8 @@
 > 畫面上每句話都要指得出程式或資料來源；算不出來就寫算不出來；不准用「AI 分析／精準預測／成功率」這類沒有根據的說法。
 >
 > **已知陷阱**：同意門檻只改 `core/redcf/consent_rules.json`，再跑 `tools/build_core_bundle.py`，頁面不得另寫比率；它只算戶數，沒算面積；
-> 容積沒畫滿時銷坪比會低於正常帶，是正確的提醒；《整合人》存的是 Core 結果，改公式要重算；
+> 容積沒畫滿時銷坪比會低於正常帶，是正確的提醒；有容積移轉就要填 `params.容積移轉費用`；
+> 送審口徑（`recompute_review`）的公式對照過市府範本，費率級距與施工月數沒有，改之前先找到提列基準原文；《整合人》存的是 Core 結果，改公式要重算；
 > `params.建融利率` 會被 Core 默默忽略，要放在 `params.財務覆寫`；容積率沒填時用預設 300% 計算；
 > 地點物件的 `town` 是名稱、選取物件的 `town` 是代碼，查表前先確認是哪一個；容積率上限只收讀過公告原文的（`apps/web/land-zoning.js`）；桃園的計畫範圍是描圖不是地籍線，離線 30 公尺內要列出兩份；
 > 對話框是固定規則，不得稱為 AI；3D 建物高度不得拿來推導可建容積。

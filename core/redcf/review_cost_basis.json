@@ -1,0 +1,20 @@
+{
+  "basis_id": "ntpc-2023-08-17",
+  "label": "新北市 112 年 8 月 17 日提列基準",
+  "source": "公式取自新北市都市更新處「權利變換計畫案」範本（114 年 11 月版）第 10-4 至 10-8 頁。",
+  "source_url": "https://www.uro.ntpc.gov.tw/Uploads/PageServiceFileGroup/2025-11/856b0daa-73ad-4d3c-aff2-97a01815566f.pdf",
+  "verified": {
+    "formulas": "已對照官方範本",
+    "caps": "人事行政 6%、風險 14% 的上限已對照市府公告的說明",
+    "tiers": "費率級距、施工月數與利率取自實務試算表，提列基準原文還沒有核對"
+  },
+  "loan": {
+    "own_ratio": 0.30, "own_rate": 0.0173, "bank_rate": 0.0326, "rate_as_of": "2025-05",
+    "basement_first_months": 4, "basement_next_months": 2, "above_months": 1, "extra_months": 12
+  },
+  "households": [30, 150],
+  "personnel": {"site_sqm": [1500, 2500], "rates": [[0.04, 0.045, 0.05], [0.045, 0.05, 0.055], [0.05, 0.055, 0.06]]},
+  "households_risk": [30, 100],
+  "risk": {"gross_ping": [2500, 7500], "rates": [[0.12, 0.125, 0.13], [0.125, 0.13, 0.135], [0.13, 0.135, 0.14]]},
+  "sales": [[250000, 0.06], [500000, 0.055], [null, 0.05]]
+}

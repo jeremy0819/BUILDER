@@ -569,6 +569,12 @@
         "field": "remaining_floor_area"
       },
       {
+        "code": "TRANSFER_COST_MISSING",
+        "level": "warn",
+        "message": "移入 896 m² 容積但沒有填容積移轉費用，共同負擔少算這一筆",
+        "field": "shared_cost"
+      },
+      {
         "code": "SHARED_COST_HIGH",
         "level": "warn",
         "message": "共負比 55.9% 高於合理區間上限 50%",
@@ -576,10 +582,10 @@
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",
-    "core_version": "0.2.0"
+    "core_version": "0.8.0"
   },
   "provenance": {
-    "core_version": "0.2.0",
+    "core_version": "0.8.0",
     "computed_at": "2026-07-01T00:00:00+00:00",
     "input_hash": "sha256:86143a0c1438bd4f39a8a301567b1d21a6aa07f054198272e70d5605adaea347",
     "law_db_version": "builtin-2026-07"

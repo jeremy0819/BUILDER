@@ -241,6 +241,9 @@ details.adv .q input{font-size:14px}
     <!-- 這些數字的前提：還沒填的預設值，以及 Core 沒有反映的地方 -->
     <div class="premises" id="premises"></div>
 
+    <!-- 送審口徑：利息與管理費改照主管機關的提列基準，也由 Core 計算 -->
+    <div class="premises" id="review-cost"></div>
+
     <div class="scn" id="scn" hidden></div>
 
     <div class="cta">
@@ -372,6 +375,7 @@ details.adv .q input{font-size:14px}
 
   /* ── Core 讀數 ── */
   function 畫讀數(R){
+    if(!R) 畫送審(null);
     $("ro-grid").innerHTML = READOUT.map(function(c){
       var v = R ? R[c.k] : undefined;
       var 有 = R && v != null;
@@ -402,9 +406,23 @@ details.adv .q input{font-size:14px}
       說明.push("全案管理模式不計土地取得成本，你填的 " + fmtNum(Number(表單.土地成本)) + " 萬沒有算進結果。");
     $("premises").innerHTML =
       (沒填.length ? '<details class="sbx-more"><summary>' + 沒填.length + ' 項還是預設值，不是這塊地的資料</summary><ul>'
-        + 沒填.map(function(f){ return "<li>" + esc(f.label) + "：" + fmtNum(f.def) + " " + esc(f.unit) + "</li>"; }).join("")
+        + 沒填.map(function(f){ return "<li>" + esc(f.label) + "：" + fmtNum(表單[f.k]) + " " + esc(f.unit) + (f.k === "地上樓層" ? "（Core 依容積推的）" : "") + "</li>"; }).join("")
         + "</ul></details>" : "")
       + 說明.map(function(t){ return '<p class="sbx-note">' + esc(t) + "</p>"; }).join("");
+  }
+
+  /* ── 送審口徑：和試算並列，不取代試算。差多少由 Core 算好 ── */
+  function 畫送審(v){
+    var host = $("review-cost");
+    if(!v || !v.applicable){ host.innerHTML = ""; return; }
+    var 高低 = Math.abs(v.ratio_gap) < 0.0005 ? "和上面相同" : "比上面" + (v.ratio_gap > 0 ? "高 " : "低 ") + (Math.abs(v.ratio_gap)*100).toFixed(1) + " 個百分點";
+    host.innerHTML = '<p class="sbx-note"><b>送審口徑的共同負擔比：' + fmtPct(v.shared_cost_ratio) + "</b>（" + 高低 + "），地主分回 "
+      + fmtNum(v.owner_return_value) + " 萬。地主在公聽會看到的是這種算法。</p>"
+      + '<details class="sbx-more"><summary>兩種算法差在哪</summary><table class="sbx-table"><thead><tr><th scope="col">萬元</th><th scope="col">試算</th><th scope="col">送審</th></tr></thead><tbody>'
+      + v.items.map(function(i){ return '<tr><th scope="row">' + esc(i.label) + "</th><td>" + fmtNum(i.trial) + "</td><td>" + fmtNum(i.review) + "</td></tr>"; }).join("")
+      + '</tbody></table><p class="sbx-note">依' + esc(v.basis.label) + "：貸款 " + fmtNum(v.terms.貸款月數) + " 個月、年利率 " + fmtPct(v.terms.貸款利率)
+      + "，人事行政 " + fmtPct(v.terms.人事行政費率) + "、風險管理 " + fmtPct(v.terms.風險管理費率) + "。" + esc(v.basis.verified.tiers) + "。其他縣市的基準不同，只能參考。"
+      + '<a href="' + esc(v.basis.source_url) + '" target="_blank" rel="noopener noreferrer">市府範本 ↗</a></p></details>';
   }
 
   /* 錯誤訊息人話化已抽到 core-runtime.js——原本這裡是私有拷貝，
@@ -422,6 +440,16 @@ details.adv .q input{font-size:14px}
     $("model-status").textContent = 好 ? "模型就緒" : 失敗 ? "模型暫時無法使用" : "模型啟動中";
   }
 
+  /* 樓層沒改過就請 Core 依容積推；使用者填了，或是既有案件，就照原樣。 */
+  function 備輸入(fields){
+    var own = Object.assign({}, fields);
+    if(原輸入 || 動過.地上樓層 || own.地上樓層 != null) return Promise.resolve({engine: 組輸入(own)});
+    return RT.fitFloors(組輸入(Object.assign({}, own, {地上樓層: 1}))).then(function(m){
+      var n = Math.max(1, m.floors);
+      return {engine: 組輸入(Object.assign({}, own, {地上樓層: n})), floors: n};
+    });
+  }
+
   var 排程試算 = window.coreDebounce(function(){ 試算(); }, 260);
   var 輸入序 = 0;
   function 輸入失效(){ 輸入序++; 最新=null; document.dispatchEvent(new Event("home-input")); 快速已看=false; if(就緒)$("btn-go").disabled=true; if(!目前pid)主動作(失敗?"先儲存輸入（數字稍後補算）→":"快速評估 →",失敗?"plus":"chart"); 建案步驟();畫讀數(null); 畫四步(); $("prov").textContent="輸入已變更，尚未取得本次 Core 結果。"; }
@@ -430,15 +458,19 @@ details.adv .q input{font-size:14px}
     if(!RT || !就緒){ 畫讀數(null); return; }
     if(忙){ 等待 = true; return; }
     忙 = true;
-    var eng = 組輸入();
-    var token=輸入序;
-    RT.recompute(eng, 目前規則().id).then(function(r){
+    var eng, token=輸入序;
+    備輸入().then(function(ready){
+      eng = ready.engine;
+      if(token === 輸入序 && ready.floors){ 表單.地上樓層 = ready.floors; $("f-地上樓層").value = ready.floors; }
+      return RT.recompute(eng, 目前規則().id);
+    }).then(function(r){
       if(token!==輸入序){等待=true;return;}
       最新 = {engine: eng, result: r.result || {}, input_hash: r.input_hash || "", cashflow:r.cashflow||null,
         consent: r.consent || null, consent_route: 表單.consent_route};
       建案步驟();
       畫讀數(最新.result);
       畫前提(最新.result);
+      畫送審(r.review);
       畫同意門檻(最新.consent);
       document.dispatchEvent(new Event("home-result"));
       $("btn-go").disabled = false;
@@ -627,7 +659,8 @@ details.adv .q input{font-size:14px}
     latest: function(){ return 最新; },
     unset: function(){ return 沒填的欄位().map(function(f){ return f.k; }); },
     set: function(fields){ Object.assign(表單, fields); 記動過(fields); 輸入失效(); 畫表單(); $("entry").hidden=false; 試算(); },
-    run: function(fields){ return RT.recompute(組輸入(fields)); },
+    run: function(fields){ return 備輸入(fields).then(function(ready){ return RT.recompute(ready.engine, 目前規則().id); }); },
+    fit: function(){ return RT.fitFloors(組輸入({地上樓層: 1})).then(function(m){ return m.floors; }); },
     engine: function(){ return 組輸入(); }
   };
 
