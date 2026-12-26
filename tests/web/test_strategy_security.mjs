@@ -5,7 +5,7 @@ let count = 0;
 const check = (name, fn) => { fn(); count++; };
 const source = name => readFileSync(new URL("../../apps/web/" + name, import.meta.url), "utf8");
 const root = {};
-for (const name of ["security.js","case-bus.js","strategy-workspace.js","site-massing.js"]) new Function("self",source(name))(root);
+for (const name of ["security.js","consent-rules.js","case-bus.js","strategy-workspace.js","site-massing.js"]) new Function("self",source(name))(root);
 const S = root.UROSSecurity, W = root.StrategyWorkspace;
 check("text escaping", () => assert.equal(S.esc('<img a="x">'), "&lt;img a=&quot;x&quot;&gt;"));
 for (const key of ["__proto__", "prototype", "constructor"]) check("reject object key " + key, () => assert.throws(() => S.parseJSON('{"'+key+'":{}}')));

@@ -52,7 +52,7 @@ try{
  await page.reload();await settled(page);
  check(await page.locator('#executive-kpis button').count()===6,'six compact KPIs');
  check((await page.locator('#executive-status').innerText()).includes('5 筆歷史'),'snapshot and adoption history, including missing input');
- check((await page.locator('#executive-basis').innerText()).includes('現行 Core 0.6.0'),'history is explicitly current-Core replay');
+ check((await page.locator('#executive-basis').innerText()).includes('現行 Core '+inputs[0].result.core_version),'history is explicitly current-Core replay');
  check((await page.locator('#executive-basis').innerText()).includes('同源'),'Dashboard exposes the actual ready runtime source');
  check(await page.locator('[data-point]').count()===4,'four real values, missing point not fabricated');
  check((await page.locator('.trend-line').getAttribute('d')).split('M').length===3,'missing snapshot breaks the line');

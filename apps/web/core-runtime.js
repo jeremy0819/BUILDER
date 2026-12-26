@@ -56,7 +56,7 @@
     return {
       get ready() { return ready && !dead; },
       get failed() { return dead; },
-      recompute: function (engine) { return request({ type: "recompute", engine: engine }); },
+      recompute: function (engine, route) { return request({ type: "recompute", engine: engine, route: route || "" }); },
       today: function (milestones, todayISO) { return request({ type: "today", milestones: milestones, today: todayISO || "" }); },
       timeline: function (activity, history, milestones, todayISO) {
         return request({ type: "timeline", activity: activity || [], history: history || [], milestones: milestones || [], today: todayISO || "" });

@@ -21,6 +21,8 @@ decision_config.json，標示不得移除）；真實案件在 /local_calibratio
 import json
 import pathlib
 
+from core.redcf.consent import consent_threshold
+
 _此處 = pathlib.Path(__file__).resolve().parent
 _根 = _此處.parents[1]
 STAGE_TREE_PATH = _此處 / "stage_tree.json"
@@ -173,7 +175,7 @@ def decide(result: dict, workflow: dict, inputs: dict = None,
     con = (workflow or {}).get("consent") or {}
     gap = 0.0
     if con.get("total"):
-        thr = con.get("threshold", 0.75)
+        thr = con.get("threshold", consent_threshold())
         gap = max(0.0, thr - con.get("agreed", 0) / con["total"]) / (thr or 1)
     urgency = round(min(1.0, w["w1"] * sev + w["w2"] * float(inputs.get("deadline_proximity", 0))
                         + w["w3"] * gap + w["w4"] * float(inputs.get("ev_trajectory", 0))), 4)

@@ -13,6 +13,7 @@
 <script src="case-drafts.js"></script>
 <!-- version.js＝前端版本徽章 SSOT；case-bus 的陳舊快照判斷需要它 -->
 <script src="version.js"></script>
+<script src="consent-rules.js"></script>
 <script src="case-bus.js"></script>
 <script src="stepnav.js"></script>
 <style>
@@ -485,19 +486,21 @@ const SIMCORE = (() => {
   const COLS = 8, ROWS = 6, N = 48, BOSS = 47;      // 經典局常數（N=48·seed=1412 時完全重現）
   const FAMILY = [[36,39,44],[38,42],[40,43,46]];   // 經典局家族（其餘參數→程序生成）
 
-  // Core 預算方案＝快照（tools：recompute(engine)；computed 2026-07-01 · core 0.2.0；已對照 core 0.3.0 重算一致（0.3.0 僅新增 rights/cashflow，容積/財務公式未變）
+  // Core 預算方案＝快照（tools：recompute(engine)；core 0.7.0）；tests/test_saleable.py 會重算比對
   const SCEN = {
     weilao_S:{label:"保守規劃",bonus:0.20,allow:5400.0,remaining:-757.5,saleable:2820.54,total:204425,scr:0.7202,ratio:0.2798,rr:0.3884,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
     weilao_M:{label:"基準規劃",bonus:0.40,allow:6120.0,remaining:-37.5,saleable:3153.84,total:226089,scr:0.6600,ratio:0.3400,rr:0.5150,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
-    weilao_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3353.82,total:239088,scr:0.6292,ratio:0.3708,rr:0.5894,warn:["EFFICIENCY_OUT_OF_BAND","SHARED_COST_HIGH"]},
+    weilao_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.6572,ratio:0.3428,rr:0.5215,warn:["SHARED_COST_HIGH"]},
     duegeng_S:{label:"保守規劃",bonus:0.20,allow:5400.0,remaining:-757.5,saleable:2820.54,total:204425,scr:0.7202,ratio:0.2798,rr:0.3884,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
     duegeng_M:{label:"基準規劃",bonus:0.40,allow:6120.0,remaining:-37.5,saleable:3153.84,total:226089,scr:0.6600,ratio:0.3400,rr:0.5150,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
-    duegeng_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3353.82,total:239088,scr:0.6292,ratio:0.3708,rr:0.5894,warn:["EFFICIENCY_OUT_OF_BAND","SHARED_COST_HIGH"]},
+    duegeng_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.6572,ratio:0.3428,rr:0.5215,warn:["SHARED_COST_HIGH"]},
   };
   // 沙盤規則表（遊戲層）：規模→信任修正；積極方案審議期長→整合窗口縮短；都更程序→再縮短
   const TRUST_OFF = {S:-5, M:0, L:4};
   const weeksOf = cfg => 24 - (cfg.scale==="L"?2:0) - (cfg.mode==="duegeng"?2:0);
-  const targetOf = (cfg,n) => cfg.mode==="weilao" ? n : Math.ceil(n*0.8);   // 危老全體；都更 80%
+  // 危老全體；都更依劃定方式查表。條文寫「超過」，剛好等於不算，所以是整數部分再加一戶。
+  const ruleOf = cfg => ConsentRules.rule(cfg.mode==="weilao" ? "danger_building" : "urban_renewal", cfg.route);
+  const targetOf = (cfg,n) => { const r=ruleOf(cfg); return r.num===r.den ? n : Math.floor(n*r.num/r.den)+1; };
 
   function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;
     let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
@@ -791,7 +794,7 @@ const SIMCORE = (() => {
   }
   return{create,listen,offer,briefing,ticket,settle,endWeek,agreedCount,neighbors,code,pendingMilestone,dialogue,
          buildOwnerMatrix,willingnessDelta,willingnessBase,WILLING_DEFAULT,
-         SCEN,TRUST_OFF,FAMILY,AP_MAX,BUDGET0,AGREE_AT,BRIEF_CEIL,BOSS,N,TICKETS0};
+         SCEN,TRUST_OFF,FAMILY,AP_MAX,BUDGET0,AGREE_AT,BRIEF_CEIL,BOSS,N,TICKETS0,ruleOf};
 })();
 /*SIMCORE-END*/
 
@@ -809,7 +812,7 @@ const PHASE_NOW=1;   // 目前關卡索引（整合）
 /* PLAN PHASE UI */
 const MODES=[
   {k:"weilao",n:"危老重建",d:"時程快、獎勵明確。但同意門檻＝100%——一戶都不能少，關鍵戶必須攻略。",fx:["目標 48/48 全體","▲ 必須攻略","週期 24 週基準"]},
-  {k:"duegeng",n:"都更・合建",d:"門檻 80% 即可送件，未同意戶後續走權利變換。但行政程序更長。",fx:["目標 39/48（80%）","▲ 可繞過","−2 週（程序較長）"]},
+  {k:"duegeng",n:"都更・合建",d:"未劃定地區要超過五分之四才能送件，未同意戶後續走權利變換。但行政程序更長。",fx:["目標 39/48（超過 4/5）","▲ 可繞過","−2 週（程序較長）"]},
 ];
 function scaleCard(sk){
   const sc=SIMCORE.SCEN["weilao_"+sk];
@@ -854,7 +857,7 @@ function renderJourney(){
   const a0=S.agreed0, n=SIMCORE.agreedCount(S), t=S.target, p=Math.min(1,Math.max(0,(n-a0)/(t-a0||1)));
   $("p-num").textContent=n+"/"+S.N; $("p-target").textContent=t;
   $("p-pct").textContent=Math.round(p*100)+"%";
-  const goal=S.cfg.mode==="weilao"?`全員 ${S.N} 戶同意`:`80% 門檻（${t} 戶）送件`;
+  const goal=S.cfg.mode==="weilao"?`全員 ${S.N} 戶同意`:`${SIMCORE.ruleOf(S.cfg).text}（${t} 戶）送件`;
   $("rail-cap").innerHTML=`目前關卡：<b>整合</b> — 逐戶爭取同意，跨過 ${goal} 才推進到「事業計畫」。`;
   let nodes="";
   const sts=[{n:a0,name:"啟程"},...S.milestones.map(m=>({n:m.n,name:m.name})),{n:t,name:S.cfg.mode==="weilao"?"全員點頭":"送件門檻"}];
@@ -1005,7 +1008,7 @@ function ending(){
   $("end-quote").textContent=won
     ?(S.cfg.mode==="weilao"
       ?`第 ${wk} 週，最後一扇門開了。${target} 戶第一次同時點頭——整合成立，階段推進：整合 ✓ → 事業計畫。`
-      :`八成的門開了（${n}/${S.N}）。剩下的人，制度會替你繼續對話——階段推進：整合 ✓ → 事業計畫，未同意戶進入權利變換。`)
+      :`${SIMCORE.ruleOf(S.cfg).text}的門開了（${n}/${S.N}）。剩下的人，制度會替你繼續對話——階段推進：整合 ✓ → 事業計畫，未同意戶進入權利變換。`)
     :(差一戶
       ?`${n} 戶點了頭。差一戶——在危老 100% 的規則裡，${n} 戶等於零戶。你不是輸給誰，是輸給最後一扇沒開的門。`
       :`時間走完了 ${S.weeksMax} 週，同意停在 ${n}/${target}。還有人沒被聽見——回到規劃桌，換個規模或模式，再來一次。`);
@@ -1222,6 +1225,7 @@ function startPlay(inherited){
   // 這讓「①基地面積×容積率×獎勵×公設比」的規劃決策，真正傳到③人心層。
   const _rec=activeCaseRec(), _scen=scenFromCase(_rec);
   if(_scen){ cfg.scenOverride=_scen; CASE_SCEN=_scen; }
+  if(_rec&&_rec.snap) cfg.route=_rec.snap.consent_route;
   S=SIMCORE.create(cfg);
   FLOW.hist={};                       // 新局：清空沙盤資金流紀錄
   renderProcess(); renderCore(); render();

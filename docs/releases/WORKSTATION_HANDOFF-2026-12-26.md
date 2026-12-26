@@ -13,10 +13,10 @@
 | 位置 | 內容 | 狀態 |
 |---|---|---|
 | `main` `f874f8b` | 土地策略儀表板首頁 | 2026-12-26 已部署到 https://jeremy0819.github.io/BUILDER/ 。GitHub 回報部署成功；**雲端環境連不到 `github.io`，正式網址的畫面還沒有人確認** |
-| `main` `6b4b507` | 交接文件、新基線、`local_calibration/` 取消追蹤 | 已合併 |
-| `claude/engineer-critique` | 工程審查、首頁風險演練、修正「從首頁改舊案件會清掉清冊」、可讀性檢查 | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
-| 上一個可退回的版本 | `429aeb9` | — |
+| `main` `d5e540e` | 工程審查、首頁風險演練、修正「從首頁改舊案件會清掉清冊」、可讀性檢查 | 2026-12-26 經使用者同意合併，網站部署成功 |
+| `claude/saleable-and-consent` | Core 0.7.0：銷售坪數口徑（E1）、同意門檻單一來源（E5）、首頁劃定方式、欄位說明在手機上消失的修正 | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| 上一個可退回的版本 | `6b4b507` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；
 `land-assistant.js` 是固定規則的對話解析；試算一律經 `window.HomeWork` 交給瀏覽器內的 Core。細節見 `docs/architecture/ADR_LIVE_LAND_MAP.md`。
@@ -25,7 +25,6 @@
 
 | 順序 | 工作 | 為什麼排這裡 |
 |---|---|---|
-| 0 | **審查 E1：銷售坪數口徑** | 樓層從 7 層改成 1 層，投報率從 159% 變 306%。使用者同意才動公式，要升版 0.7.0 |
 | 1 | **P0-1 法規待確認狀態** | 首頁已列出哪些還是預設值；還缺狀態、來源與日期 |
 | 2 | **P0-2 圖層資料可信度** | 只動 `land-sources.js` 與圖例，風險低；四層缺日期 |
 | 3 | **P0-3 基地計算精度** | 把面積計算從地圖頁移到 Core；描繪不得蓋掉謄本面積 |
@@ -42,10 +41,12 @@
    但舊提交與標籤 `os-v0.5.0`、`os-v0.6.0` 仍含這份檔案。清除要改寫歷史、強制推送、重建標籤，所有 clone 重新取得。目前沒有 fork。
 2. 銷售速度的定義（基線文件 §6 第 1 項）。
 3. 是否把四層分工寫進 `ARCHITECTURE.md` 成為 D7。
-4. 審查 E1 的公式怎麼改、E5 的同意門檻以哪個條文為準（`ENGINEERING_REVIEW-2026-12.md` §5）。
-5. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
-6. `law_db` 危老時程獎勵、總量上限、申請期限由誰核對官方條文（`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`）。
-7. 要不要向國土測繪中心申請逐筆地籍與都市計畫分區圖磚。公開服務沒有這兩項。
+4. 第 37 條由誰對照全國法規資料庫逐字核對。目前依使用者提供的整理，比率在 `core/redcf/consent_rules.json`；要不要打 `os-v0.7.0` 標籤；`governance/VERSION_POLICY.md` 的「現值」仍寫 0.6.0（該資料夾要先問）。
+5. 示範案要不要用 0.7.0 重算（`tools/build_demo_rosters.py`）。`demo-cases.js` 仍是 0.4.0 的快照，畫面會標示舊版。重算後案例 B 投報率 97.0%→77.2%，
+   判定由 CAUTION 變 GO；判定改變來自 0.4.0 之後的決策引擎更新，用 0.6.0 重算也是 GO，不是這次公式造成的。
+6. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
+7. `law_db` 危老時程獎勵、總量上限、申請期限由誰核對官方條文（`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`）。
+8. 要不要向國土測繪中心申請逐筆地籍與都市計畫分區圖磚。公開服務沒有這兩項。
 
 ## 5. 定期工作
 

@@ -24,6 +24,10 @@ def main() -> int:
         print("❌ Gate9 FAIL：core-bundle.js 與 core/redcf 不同步"
               "（原始碼改了但未重建 bundle）。請跑：python tools/build_core_bundle.py")
         return 1
+    if not B.CONSENT_OUT.exists() or B.CONSENT_OUT.read_text(encoding="utf-8") != B.建置同意門檻():
+        print("❌ Gate9 FAIL：consent-rules.js 與 core/redcf/consent_rules.json 不同步。"
+              "請跑：python tools/build_core_bundle.py")
+        return 1
     ver = 重建.split('CORE_BUNDLE_VERSION = "', 1)[1].split('"', 1)[0]
     print(f"✅ Gate9 PASS：core-bundle.js 與 core/redcf 同步（bundle {ver}）")
     return 0

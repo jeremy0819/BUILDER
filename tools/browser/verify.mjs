@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 const root = fileURLToPath(new URL("../../",import.meta.url)), web=resolve(root,"apps/web"), artifacts=resolve(root,"tools/browser/artifacts");
 mkdirSync(artifacts,{recursive:true});
+const CORE_VERSION=/CORE_VERSION = "([^"]+)"/.exec(readFileSync(resolve(root,"core/redcf/_version.py"),"utf8"))[1];
 const data={};new Function("self",readFileSync(resolve(web,"demo-cases.js"),"utf8"))(data);
 const rec=structuredClone(data.DEMO_CASES[0]);rec.pid=rec.wf.project.project_id;
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".wasm":"application/wasm"};
@@ -188,7 +189,7 @@ try {
   await page.waitForFunction(()=>document.querySelector('.pp-status')?.textContent.startsWith('草案已重算'),{},{timeout:150000});
   const adoptedSite=await page.evaluate(()=>CaseBus.activeRecord());
   check(adoptedSite.pid===rec.pid && adoptedSite.engine.floors.length===11,'adopt massing retains project identity and passes floors to Product');
-  check(adoptedSite.snap.core_version==='0.6.0' && /^sha256:/.test(adoptedSite.snap.input_hash),'adopted Site retains verified Core provenance');
+  check(adoptedSite.snap.core_version===CORE_VERSION && /^sha256:/.test(adoptedSite.snap.input_hash),'adopted Site retains verified Core provenance');
   check(adoptedSite.decision===null,'changed input detaches prior snapshot decision');
   check(adoptedSite.site_intake.parcels[0].points.length===3&&adoptedSite.site_intake.land.zoning==='synthetic zone','adopting Site preserves parcel facts across steps');
   check(adoptedSite.cashflow.input_hash===adoptedSite.snap.input_hash&&adoptedSite.cashflow.core_version===adoptedSite.snap.core_version,'adopted cost disbursement binds to the exact Site result');

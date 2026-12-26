@@ -4,7 +4,8 @@ let passed=0;
 const check=(name,fn)=>{fn();passed++;};
 const root={};
 const src=name=>readFileSync(new URL('../../apps/web/'+name,import.meta.url),'utf8');
-for(const file of ['security.js','case-bus.js','evidence-ledger.js','massing-view.js','planning-session.js','site-massing.js','product-planning.js'])new Function('self',src(file))(root);
+for(const file of ['security.js','consent-rules.js','case-bus.js','evidence-ledger.js',
+  'massing-view.js','planning-session.js','site-massing.js','product-planning.js'])new Function('self',src(file))(root);
 const engine=root.CaseBus.buildEngine(root.CaseBus.defaults());
 const hash='sha256:'+'a'.repeat(64);
 const base=root.CaseBus.buildRecord({engine,input_hash:hash,result:{core_version:'0.6.0',allow_floor_area:17}});

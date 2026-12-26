@@ -17,6 +17,7 @@ const throws = (fn, n) => { try { fn(); fail++; console.error("❌", n, "(應拋
 
 global.self = {};
 new Function("self", readFileSync(join(root, "apps/web/security.js"), "utf8"))(global.self);
+new Function("self", readFileSync(join(root, "apps/web/consent-rules.js"), "utf8"))(global.self);
 const src = readFileSync(join(root, "apps/web/case-bus.js"), "utf8");
 new Function("self", "module", src)(global.self, { exports: {} });
 const B = global.self.CaseBus;
@@ -28,6 +29,23 @@ ok(B.BASIC.map(f => f.k).join(",") === "基地面積,容積率,住宅單價,戶�
 ok(B.BASIC.every(f => f.ask && f.ask.length > 3), "每個問題都附白話說明");
 ok(B.FIELDS.every(f => f.def !== undefined), "所有欄位都有預設，使用者不必從空白開始");
 ok(!JSON.stringify(B.FIELDS).match(/案例[A-D]/), "欄位定義不含任何 A~D 範本殘留");
+
+// ── 1b. 同意門檻：查表、可選劃定方式、不影響計算輸入 ──────────────
+{
+  const e = B.buildEngine(B.defaults()), R = { core_version: "0.7.0", warnings: [] }, H = "sha256:" + "c".repeat(64);
+  const same = B.buildEngine(Object.assign(B.defaults(), { consent_route: "article7" }));
+  ok(JSON.stringify(e) === JSON.stringify(same), "劃定方式不進 engine，不會改變 input_hash");
+  const made = B.buildRecord({ engine: e, result: R, input_hash: H });
+  ok(made.snap.threshold === 0.8 && made.snap.consent_route === "undesignated", "沒選劃定方式用最高的五分之四");
+  const area = B.buildRecord({ engine: e, result: R, input_hash: H, consent_route: "renewal_area", consent: { required: 23 } });
+  ok(area.snap.threshold === 0.75 && B.formOf(area).consent_route === "renewal_area", "選了就存進案件，重開表單還在");
+  const shown = B.stepValues(area).people.items.find(i => i.label === "同意門檻").value;
+  ok(shown === "超過四分之三（最少 23 戶）", "四步顯示條文比率與 Core 算的最少戶數");
+  const again = B.applyResult(area, { engine: e, result: R, input_hash: H });
+  ok(again.snap.threshold === 0.75, "重算沒帶劃定方式時保留原本選的");
+  const danger = B.applyResult(area, { engine: Object.assign({}, e, { case_type: "危老" }), result: R, input_hash: H });
+  ok(danger.snap.threshold === 1, "改成危老就是全體同意");
+}
 
 // ── 2. buildEngine 只組輸入 ───────────────────────────────────
 const eng = B.buildEngine(B.defaults());

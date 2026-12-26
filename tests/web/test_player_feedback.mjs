@@ -45,6 +45,7 @@ await testAsync("malformed restore preserves existing storage before opening Ind
   assert.deepEqual([...values.entries()],before);
 });
 test("all six entry surfaces expose backup and calibration",()=>{for(const file of ["index","dashboard","evaluator","os-simulator","report","workspace"]){const s=read("apps/web/"+file+".html");assert.ok(s.includes('src="browser-backup.js"'));assert.ok(s.includes('src="calibration-data.js"'));}});
+new Function("self",read("apps/web/consent-rules.js"))(root);
 new Function("self","module",read("apps/web/case-bus.js"))(root,{exports:{}});
 test("owner cap explicitly reported and original roster retained",()=>{const rec={wf:{project:{project_id:"A"},stakeholders:Array.from({length:81},(_,i)=>({role:"owner",stakeholder_id:"O"+i}))},snap:{total:81}};const bridge=root.CaseBus.buildSandboxBridge(rec);assert.equal(bridge.owners,null);assert.equal(bridge.owners_count,81);assert.match(bridge.owners_notice,/81.*80/);assert.equal(rec.wf.stakeholders.length,81);});
 test("runtime same-origin first and only 404 falls back",()=>{const s=read("apps/web/core-runtime.worker.js");assert.match(s,/let base = LOCAL/);assert.match(s,/probe.status === 404/);assert.match(s,/indexURL: base/);});

@@ -22,7 +22,7 @@ def _算min():
     案 = json.load(open(根 / "schemas/examples/min_input.json", encoding="utf-8"))
     P, 樓層 = 案["參數"], 案["樓層"]
     容 = redcf.calc_容積查核(P, 樓層)
-    坪 = redcf.calc_坪效(容["允建容積"], 容["陽台免計面積"], P["公設比"])
+    坪 = redcf.calc_坪效(容["允建容積"], 容["陽台免計面積"], P["公設比"], 計入容積=容["計入容積_修正後"])
     proj = redcf.build_project_json(P, 容, 坪, 案件類型=P["案件類型"])
     return redcf, proj, 容
 
@@ -49,4 +49,4 @@ def test_黃金抽查_min_input():
     # min_input.json 的決定性輸出（純迴歸鎖；改壞公式會抓到）
     _, proj, 容 = _算min()
     assert 容["允建容積"] == pytest.approx(2925.0, abs=0.5)
-    assert proj["result"]["saleable_area"] == pytest.approx(1461.5, abs=0.5)
+    assert proj["result"]["saleable_area"] == pytest.approx(1336.1, abs=0.5)  # 0.7.0：只算畫出來的容積

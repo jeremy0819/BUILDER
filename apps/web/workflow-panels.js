@@ -237,7 +237,7 @@ function renderBench(pid){
     : `<div class="wip">無待辦——到「時程任務」帶入 S1–S11 範本或新增。</div>`;
   $("pane").innerHTML=`<div class="board">
     <div class="btally">
-      <span class="cstat">整合率（重放計數）<b>${已}/${db.total}</b> · 門檻 ${(snap.threshold*100)|0}%</span>
+      <span class="cstat">整合率（重放計數）<b>${已}/${db.total}</b> · 門檻 ${esc(ConsentRules.textOf(snap.threshold))}</span>
       <span class="cstat">未接觸 <b>${db.tally.untouched}</b></span><span class="cstat">協商中 <b>${db.tally.negotiating}</b></span>
       <span class="cstat">反對 <b>${db.tally.declined}</b></span>
       <span class="cstat" style="margin-left:auto"><a href="report.html">✓ 決策報告</a></span></div>

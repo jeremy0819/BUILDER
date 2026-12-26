@@ -13,6 +13,7 @@
 <script src="browser-backup.js"></script>
 <!-- version.js＝前端版本徽章 SSOT；case-bus 的陳舊快照判斷需要它 -->
 <script src="version.js"></script>
+<script src="consent-rules.js"></script>
 <script src="case-bus.js"></script>
 <script src="core-runtime.js"></script>
 <script src="planning-session.js"></script>
@@ -484,7 +485,7 @@ function renderSens(p){
 
 // 路徑預設（都更／危老）— 僅調容積獎勵示意上限，並提示同意門檻
 const PATHS={
-  urban:{bonus:50, note:'都更：獎勵上限約法定 1.5 倍；同意門檻 自行劃定 3/4、政府劃定 1/2（§37）。'},
+  urban:{bonus:50, note:'都更：獎勵上限約法定 1.5 倍；同意門檻看劃定方式：未劃定地區超過 4/5、更新地區內超過 3/4、第 7 條劃定的超過 1/2（第 37 條）。'},
   danger:{bonus:30, note:'危老：獎勵上限約法定 1.3 倍（時程獎勵已 2025 落日）；需 全體 100% 同意。'}
 };
 document.querySelectorAll('.pbtn[data-path]').forEach(b=>b.addEventListener('click',()=>{
@@ -558,7 +559,7 @@ function renderOwners(j){ const o=j.owners||[],box=$('ownersBox'); if(!o.length)
   const mism=W?W.some(w=>w.code==='OWNERS_SHARE_MISMATCH'||w.code==='OWNERS_VALUE_MISMATCH')
              :(Math.abs(sumShare-1)>0.03||(typeof r.pre_renewal_value==='number'&&Math.abs(sumPre-r.pre_renewal_value)>r.pre_renewal_value*0.03));
   const mismBanner=mism?'<div class="chk warn" style="margin-bottom:10px"><span class="dot"></span><div><b>⚠️ 清冊加總與 Core 總量不符</b><span class="s">Σ持分 '+(sumShare*100).toFixed(1)+'%／Σ更新前值 '+fmt(sumPre)+' 萬 vs Core '+(typeof r.pre_renewal_value==='number'?fmt(r.pre_renewal_value):'—')+' 萬——逐戶數字<b>僅供參考</b>，請回 Core 端修正清冊後重新匯出</span></div></div>':'';
-  const th=j.project.renewal_type==='danger_building'?100:75;
+  const 規則=ConsentRules.rule(j.project.renewal_type), 人數過=規則.num===規則.den?agreed===o.length:agreed/o.length>規則.threshold;
   const agreed=o.filter(x=>x.consent==='agreed').length, pct=agreed/o.length*100;
   const IC={agreed:['✅','var(--emer-d)','同意'],pending:['⏳','var(--amber)','觀望'],opposed:['✖','var(--red)','反對']};
   const rows=o.map(x=>{ const ic=IC[x.consent]||['—','var(--mute)',x.consent||'?'];
@@ -567,8 +568,8 @@ function renderOwners(j){ const o=j.owners||[],box=$('ownersBox'); if(!o.length)
       +'<td style="color:'+ic[1]+';font-weight:700;font-family:var(--sans)">'+ic[0]+' '+UROSSecurity.esc(ic[2])+'</td><td>'+(rv!=null?fmt(rv):'—')+'</td></tr>'; }).join('');
   box.innerHTML='<div style="font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--emer-l);margin:16px 0 6px">權利人清冊（'+o.length+' 戶）</div>'
     +mismBanner
-    +'<div class="barlbl"><span>同意率（人數比）</span><span>'+agreed+'/'+o.length+'（'+pct.toFixed(1)+'%）｜門檻 '+th+'%'+(pct>=th?' ✓ 達標':'')+'</span></div>'
-    +'<div class="barwrap"><span style="background:'+(pct>=th?'var(--emer)':'var(--amber)')+';width:'+Math.min(100,pct)+'%"></span></div>'
+    +'<div class="barlbl"><span>同意率（人數比）</span><span>'+agreed+'/'+o.length+'（'+pct.toFixed(1)+'%）｜門檻 '+規則.text+(人數過?' ✓ 人數已過':'')+'</span></div>'
+    +'<div class="barwrap"><span style="background:'+(人數過?'var(--emer)':'var(--amber)')+';width:'+Math.min(100,pct)+'%"></span></div>'
     +'<table class="out" style="margin-top:10px"><tr><td><b>代號</b></td><td><b>持分</b></td><td><b>更新前值(萬)</b></td><td><b>同意</b></td><td><b>分回估(萬)</b></td></tr>'+rows+'</table>'
     +'<p style="font-size:11.5px;color:var(--mute);margin:8px 0 0">分回估＝依更新前價值比例攤分 owner_return_value（<b>示意</b>，Core 之 return_value 到位後以其為準）；同意率為<b>人數比</b>，實務尚有土地／樓地板面積雙門檻（§37），以法定程序為準。</p>'; }
 function prefillFromCore(){ if(!CORE)return; const L=CORE.land||{},B=CORE.building||{},F=CORE.finance||{},r=CORE.result;

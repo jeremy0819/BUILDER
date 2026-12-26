@@ -163,7 +163,7 @@ try {
     ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
   });
   // The visits share nothing, so they run side by side.
-  await Promise.all([desktop(), offlinePhone(), riskDrill(), savedCase()]);
+  await Promise.all([desktop(), offlinePhone(), riskDrill(), savedCase(), consentRoute()]);
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
   await browser?.close();
@@ -484,6 +484,75 @@ async function offlinePhone() {
   );
   await phone.page.screenshot({ path: resolve(artifacts, "land-mobile.png") });
   check(phone.errors.length === 0, "no unhandled errors while offline");
+}
+
+// Consent route: Article 37 depends on how the area was designated; the choice must follow the case.
+async function consentRoute() {
+  const v = await visit({ viewport: { width: 390, height: 844 } }),
+    { page } = v;
+  const says = (text) =>
+    page.waitForFunction((t) => document.getElementById("consent-need").textContent.includes(t), text, {
+      timeout: 60000,
+    });
+  await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+  check(
+    await page
+      .locator("#q-basic .hint")
+      .first()
+      .evaluate((n) => getComputedStyle(n).position === "static"),
+    "field hints sit under their labels, not behind the ask box",
+  );
+  await page.locator("details.adv > summary").click();
+  await says("30 戶要超過五分之四，最少 25 戶同意");
+  const before = await page.evaluate(() => HomeWork.latest().input_hash);
+  await page.selectOption("#f-consent_route", "renewal_area");
+  await says("30 戶要超過四分之三，最少 23 戶同意");
+  check(
+    before === (await page.evaluate(() => HomeWork.latest().input_hash)),
+    "the consent route changes the headcount, not the financial inputs",
+  );
+  await page.locator('[data-val="danger_building"]').click();
+  await says("30 戶要全體同意");
+  check(await page.locator("#f-consent_route").isDisabled(), "a dangerous-building case has no route to choose");
+  await page.locator('[data-val="urban_renewal"]').click();
+  await says("最少 23 戶同意");
+
+  const rate = () => page.evaluate(() => HomeWork.latest().result.return_rate);
+  const seven = await rate();
+  await page.locator("#f-地上樓層").fill("3");
+  await page.waitForFunction(
+    () => /2,250 ㎡ 容積沒有畫進樓層/.test(document.getElementById("premises").textContent),
+    null,
+    {
+      timeout: 60000,
+    },
+  );
+  check((await rate()) < seven, "drawing fewer floors no longer raises the return");
+
+  await page.locator("#btn-go").click();
+  await page.locator("#btn-go").click();
+  await page.waitForURL("**/dashboard.html");
+  check(
+    (await page.locator("#site-records").textContent()).includes("門檻 超過四分之三"),
+    "the workspace shows the ratio chosen on the homepage",
+  );
+  await page.goto(origin + "/index.html");
+  await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+  check((await page.locator("#f-consent_route").inputValue()) === "renewal_area", "the route is still there on return");
+
+  await page.evaluate(() => {
+    const store = CaseBus.readStore();
+    store.projects[CaseBus.activePid()].snap.core_version = "0.6.0";
+    CaseBus.writeStore(store);
+  });
+  await page.goto(origin + "/evaluator.html");
+  await page.waitForSelector(".sn-stale", { state: "attached", timeout: 60000 });
+  check(
+    (await page.locator(".sn-stale").textContent()).includes("0.6.0"),
+    "a case last calculated by the old formula says so",
+  );
+  check(v.errors.length === 0, "no unhandled errors while choosing a consent route");
+  await v.context.close();
 }
 
 // Risk drill: every figure on screen must equal a direct Core call with the same inputs.

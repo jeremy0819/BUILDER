@@ -22,6 +22,8 @@ core/redcf/strategy.py — M6 Strategy Engine「THE STRATEGIST」（建議層）
 import json
 import pathlib
 
+from core.redcf.consent import consent_threshold
+
 _此處 = pathlib.Path(__file__).resolve().parent
 _根 = _此處.parents[1]
 STRATEGY_CONFIG_PATH = _此處 / "strategy_config.json"
@@ -139,7 +141,7 @@ def _threshold_gap(workflow: dict) -> float:
     con = (workflow or {}).get("consent") or {}
     if not con.get("total"):
         return 0.0
-    thr = con.get("threshold", 0.75) or 0.75
+    thr = con.get("threshold") or consent_threshold()
     return max(0.0, thr - con.get("agreed", 0) / con["total"]) / thr
 
 

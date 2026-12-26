@@ -8,6 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const html = readFileSync(join(root, "apps/web/os-simulator.html"), "utf8");
 const m = html.match(/\/\*SIMCORE-BEGIN\*\/([\s\S]*?)\/\*SIMCORE-END\*\//);
 if (!m) { console.error("❌ 找不到 SIMCORE 區塊"); process.exit(1); }
+new Function("self", readFileSync(join(root, "apps/web/consent-rules.js"), "utf8"))(globalThis);
 const SIMCORE = new Function(m[1] + "; return SIMCORE;")();
 
 let pass = 0, fail = 0;
@@ -22,7 +23,11 @@ ok(s.budget === 300 && s.ap === 8 && s.week === 1, "初始資源（每週 8 AP�
 
 // ── 2. 規劃設定改變沙盤參數（建築設計 ↔ 整合的宇宙關聯）──
 const sd = SIMCORE.create({mode:"duegeng",scale:"M"});
-ok(sd.target === 39 && sd.weeksMax === 22, "都更：目標39戶（80%）、−2週");
+ok(sd.target === 39 && sd.weeksMax === 22, "都更：目標39戶（超過五分之四）、−2週");
+const goal = (N, route) => SIMCORE.create({mode:"duegeng",scale:"M",N,route}).target;
+ok(goal(50) === 41, "剛好五分之四（40/50）不算超過，要 41 戶");
+ok(goal(48, "renewal_area") === 37 && goal(48, "article7") === 25, "劃定方式不同，目標戶數不同");
+ok(SIMCORE.create({mode:"weilao",scale:"M",route:"article7"}).target === 48, "危老不受劃定方式影響");
 const sl = SIMCORE.create({mode:"weilao",scale:"L"});
 ok(sl.weeksMax === 22, "積極拉滿：審議加長 −2 週");
 ok(sl.units[35].stance === s.units[35].stance + 4, "拉滿（共負62.9%）→ 開局信任 +4");

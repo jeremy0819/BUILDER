@@ -61,10 +61,13 @@ self.onmessage = (e) => {
     if (!ready) { post("result", { id: m.id, error: "core-not-ready" }); return; }
     try {
       pyodide.globals.set("_engine_json", JSON.stringify(m.engine));
+      pyodide.globals.set("_consent_route", m.route || "");
       const out = pyodide.runPython(
-        "json.dumps({'result': _redcf.recompute(json.loads(_engine_json)), " +
-        "'cashflow': _redcf.recompute_cashflow(json.loads(_engine_json)), " +
-        "'input_hash': _redcf.input_hash(json.loads(_engine_json))})"
+        "_e = json.loads(_engine_json)\n" +
+        "json.dumps({'result': _redcf.recompute(_e), " +
+        "'cashflow': _redcf.recompute_cashflow(_e), " +
+        "'consent': _redcf.consent_requirement(_e['params'].get('戶數') or 0, _e.get('case_type', '都更'), _consent_route or None), " +
+        "'input_hash': _redcf.input_hash(_e)})"
       );
       post("result", Object.assign({ id: m.id }, JSON.parse(out)));
     } catch (err) {

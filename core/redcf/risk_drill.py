@@ -140,8 +140,7 @@ def _apply(engine: dict, effects: list, size) -> tuple:
 def _fit_allowed(engine: dict) -> dict:
     """由上往下縮小樓板，直到計入容積不超出允建容積。本來就沒超出則不動。
 
-    只縮到剛好，不多縮：Core 的銷售坪數依允建容積計算，不看實際畫了幾層。
-    多縮會少算營造費、銷售卻不減，投報率反而上升，那是口徑造成的假象，不是好對策。
+    只縮到剛好，不多縮：剛好等於允建容積時能賣的最多，再縮就是少蓋少賣。
     """
     params, floors = engine["params"], engine["floors"]
     before = sum(f.get("樓板", 0) for f in _above_ground(floors))

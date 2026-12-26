@@ -41,6 +41,8 @@ from core.redcf.decision import (decide, validate_decision, calc_完工機率,
 from core.redcf.allocation import calc_選配映射, validate_household_outcome
 from core.redcf.attribution import (attribute, validate_attribution,
     AttributionUnsupported, SCHEMA_VERSION as ATTRIBUTION_SCHEMA_VERSION)
+from core.redcf.consent import (load_consent_rules, consent_rule, consent_threshold,
+    required_households, consent_requirement)
 from core.redcf.strategy import (strategize, validate_strategy,
     validate_stakeholder_profiles, load_strategy_config, suggest_willingness_type)
 from core.redcf.contract import (
@@ -102,6 +104,8 @@ __all__ = [
     # 策略引擎（M6 THE STRATEGIST 建議層）
     "strategize", "validate_strategy", "validate_stakeholder_profiles",
     "load_strategy_config", "suggest_willingness_type",
+    # 同意門檻（都更條例第 37 條）
+    "load_consent_rules", "consent_rule", "consent_threshold", "required_households", "consent_requirement",
     # 合約
     "SCHEMA_VERSION", "CORE_VERSION", "build_result_json", "build_project_json",
     # M2 Core Interface（四動詞 + 可重算/遷移）

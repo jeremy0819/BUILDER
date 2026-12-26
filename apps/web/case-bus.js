@@ -59,6 +59,7 @@
     o.案件名稱 = "我的案件";
     o.case_type = "urban_renewal";
     o.mode = "全案管理";
+    o.consent_route = self.ConsentRules.data.default_route;
     return o;
   }
 
@@ -128,7 +129,19 @@
       地價: P.地價, 土地成本: P.土融土地成本,
       地上樓層: above || 7, 標準樓板: typical ? typical.樓板 : null, 建蔽率: defaults().建蔽率,
       case_type: (rec.snap && rec.snap.case_type) || "urban_renewal",
-      mode: rec.engine.mode || "全案管理"
+      mode: rec.engine.mode || "全案管理",
+      consent_route: (rec.snap && rec.snap.consent_route) || defaults().consent_route
+    };
+  }
+
+  /* 同意門檻只查表（consent-rules.js，來源在 Core）；最少戶數由 Core 算好帶進來，沒有就留空。
+     劃定方式不影響任何財務數字，所以存在快照，不放進 engine，也不會改變 input_hash。 */
+  function consentSnap(eng, o, before) {
+    var route = o.consent_route || (before && before.consent_route) || self.ConsentRules.data.default_route;
+    return {
+      consent_route: route,
+      threshold: self.ConsentRules.rule(eng.case_type, route).threshold,
+      consent_required: o.consent ? o.consent.required : null
     };
   }
 
@@ -175,7 +188,7 @@
     var ct = o.case_type || (eng.case_type === "危老" ? "danger_building" : "urban_renewal");
     var pid = projectId(ih);
     var name = (eng.params && eng.params.案件名稱) || "我的案件";
-    var view = {};
+    var view = {}, need = consentSnap(eng, o);
     VIEW_KEYS.forEach(function (k) { view[k] = (k in R) ? R[k] : null; });
     view.warnings = (R.warnings || []).map(function (w) {
       return typeof w === "string" ? w : (w.message || w.msg || w.code || "");
@@ -194,8 +207,8 @@
               shared_cost_ratio: R.shared_cost_ratio != null ? R.shared_cost_ratio : null,
               return_rate: R.return_rate != null ? R.return_rate : null,
               warnings_n: (R.warnings || []).length,
-              agreed: 0, total: eng.params.戶數,
-              threshold: eng.case_type === "危老" ? 1 : 0.8,
+              agreed: 0, total: eng.params.戶數, threshold: need.threshold,
+              consent_route: need.consent_route, consent_required: need.consent_required,
               allocations: JSON.parse(JSON.stringify(R.owner_allocations || [])),
               site: { site_area_sqm: eng.params.基地面積, plaza_area_sqm: eng.params.人行廣場,
                       far: eng.params.容積率, bonus_ratio: eng.params.獎勵率,
@@ -234,7 +247,7 @@
     if (ih !== (rec.snap && rec.snap.input_hash) || (R.core_version || "") !== (rec.snap && rec.snap.core_version)) next.cashflow = null;
     if (Object.prototype.hasOwnProperty.call(o,"cashflow")) next.cashflow=boundCashflow(o.cashflow,ih,R.core_version);
     next.snap.total = eng.params.戶數;
-    next.snap.threshold = eng.case_type === "危老" ? 1 : 0.8;
+    Object.assign(next.snap, consentSnap(eng, o, rec.snap));
     next.snap.site = { site_area_sqm: eng.params.基地面積, plaza_area_sqm: eng.params.人行廣場,
                        far: eng.params.容積率, bonus_ratio: eng.params.獎勵率,
                        tdr_transfer_sqm: eng.params.容積移轉 };
@@ -286,6 +299,12 @@
       total:取(snap,"total")!=null?snap.total:owners.length,source:events.length?"recorded-events":"snapshot",rows:rows};
   }
 
+  function consentText(sn) {
+    if (sn.threshold == null) return null;
+    var text = self.ConsentRules.textOf(sn.threshold);
+    return sn.consent_required ? text + "（最少 " + sn.consent_required + " 戶）" : text;
+  }
+
   function stepValues(rec) {
     var v = (rec && rec.view) || {}, sn = (rec && rec.snap) || {},
         d = (rec && rec.decision) || null, P = ((rec && rec.engine) || {}).params || {};
@@ -313,7 +332,7 @@
         items: [
           { label: "權變戶數", value: 取(sn, "total"), unit: "戶", source: "input" },
           { label: "已同意", value: consentFacts(rec).agreed, unit: "戶", source: "input" },
-          { label: "同意門檻", value: 取(sn, "threshold"), unit: "ratio", source: "input" },
+          { label: "同意門檻", value: consentText(sn), unit: "text", source: sn.consent_required ? "core" : "input" },
           { label: "地主分回比", value: 取(v, "owner_return_ratio"), unit: "ratio", source: "core" }
         ]
       },
@@ -340,7 +359,7 @@
      這裡曾經有個洞：stepValues() 直接讀 rec.decision.verdict，**完全沒檢查**
      那份 decision 綁不綁得上目前的快照。於是導覽列會顯示一個
      「照 N1 規則根本不該綁定」的判定——例如示範案的 STOP 是 core 0.4.0 算的，
-     而現行 Core 是 0.6.0，二元組規則明文說跨版本一律不相符。
+     而現行 Core 已經換版，二元組規則明文說跨版本一律不相符。
      N1 把誤綁擋在 matchDecision()，卻在顯示層又開了同一個洞。此處補上。
      規則與 core/redcf/decision.py 的 snapshot_matches() 一致（三條從嚴）。 */
   var UNKNOWN_CORE = "unknown";
@@ -371,8 +390,8 @@
        · 綁定（decisionBinds）＝ decision 與**快照**是不是同一對（同輸入、同 Core）。
          0.4.0 的判定配 0.4.0 的快照，是一致的歷史配對，**綁得上**。
        · 陳舊（stale）＝ 這份快照是不是由**現行** Core 算的。
-         0.4.0 的快照在 Core 0.6.0 的今天就是舊的——數字沒錯，但公式已經換過。
-     示範案就是「綁得上但陳舊」：畫面同時出現 core 0.6.0 徽章與 0.4.0 的 STOP，
+         0.4.0 的快照在現行 Core 之下就是舊的——數字沒錯，但公式已經換過。
+     示範案就是「綁得上但陳舊」：畫面同時出現現行 core 徽章與 0.4.0 的 STOP，
      不標出來會讓人以為那是現在這版算的。 */
   function runningCore() {
     try { return (self.UROS_VERSION && self.UROS_VERSION.core) || ""; } catch (e) { return ""; }

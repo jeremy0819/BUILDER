@@ -9,6 +9,7 @@ const logic = readFileSync(join(root, "apps/web/workflow-logic.js"), "utf8");
 const m = logic.match(/\/\*WORKLOGIC-BEGIN\*\/([\s\S]*?)\/\*WORKLOGIC-END\*\//);
 if (!m) { console.error("❌ 找不到 WORKLOGIC 區塊"); process.exit(1); }
 const src = m[1];
+new Function("self", readFileSync(join(root, "apps/web/consent-rules.js"), "utf8"))(globalThis);
 const WL = new Function(src + "; return WORKLOGIC;")();
 const v21 = JSON.parse(readFileSync(join(root, "schemas/examples/v2/v2_1_案例D_權變示範.json"), "utf8"));
 
@@ -36,7 +37,7 @@ const snap = WL.displaySnapshot(v21);
 ok(snap.shared_cost_ratio === v21.result.shared_cost_ratio, "共負比＝逐欄複製 result（未運算）");
 ok(snap.return_rate === v21.result.return_rate, "投報率＝逐欄複製 result（未運算）");
 ok(snap.agreed === v21.input.owners.filter(o => o.consent === "agreed").length, "同意數＝計數（非公式）");
-ok(snap.threshold === (v21.project.case_type === "danger_building" ? 1.0 : 0.75), "門檻＝法規常數");
+ok(snap.threshold === (v21.project.case_type === "danger_building" ? 1.0 : 0.8), "門檻查 consent-rules.js");
 ok(JSON.stringify(snap.site) === JSON.stringify(v21.input.site) &&
    snap.public_ratio === v21.input.building.public_ratio, "M5-P1：Site facts 逐欄 verbatim（零運算）");
 ok(snap.allocations.length === (v21.result.owner_allocations||[]).length &&

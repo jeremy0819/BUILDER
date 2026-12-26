@@ -49,7 +49,7 @@ def _analysis(engine: dict):
     """Shared existing calculation chain for result and cost disbursement views."""
     P = dict(engine["params"])
     容 = calc_容積查核(P, engine["floors"])
-    坪 = calc_坪效(容["允建容積"], 容["陽台免計面積"], P["公設比"])
+    坪 = calc_坪效(容["允建容積"], 容["陽台免計面積"], P["公設比"], 計入容積=容["計入容積_修正後"])
     投 = calc_投報全案(坪["銷售坪數"], 容["總樓地板面積"] / 平方米換坪,
                        _組p(P), engine.get("mode", "全案管理"))
     return P, 容, 坪, 投

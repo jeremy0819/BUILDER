@@ -4,11 +4,11 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2026-12-26｜main `6b4b507`＋工程審查分支）
+> ### 現況（2026-12-26｜main `d5e540e`＋分支 `claude/saleable-and-consent`）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|
-> | CORE_VERSION | **0.6.0** | `grep CORE_VERSION core/redcf/_version.py` |
+> | CORE_VERSION | **0.7.0** | `grep CORE_VERSION core/redcf/_version.py` |
 > | 最新 release tag | **os-v0.6.0** | `git tag -l \| tail -1` |
 > | 凍結 schema | **24 檔** | `python tools/check_schema_freeze.py` |
 > | CI Gate steps | **29 steps**（28 個 Gate 編號） | `grep -c 'name: "Gate' .github/workflows/ci.yml` |
@@ -23,7 +23,8 @@
 > **每次改動先過檢查表**（使用者 2026-12-26 指定的優化方式）：`docs/architecture/ENGINEERING_REVIEW-2026-12.md` §4。
 > 畫面上每句話都要指得出程式或資料來源；算不出來就寫算不出來；不准用「AI 分析／精準預測／成功率」這類沒有根據的說法。
 >
-> **已知陷阱**：**樓層畫得少，投報率反而高**（銷售坪數用允建容積算，審查 E1，公式待使用者決定）；同意門檻 80% 與 75% 並存（E5，待核對條文）；
+> **已知陷阱**：同意門檻只改 `core/redcf/consent_rules.json`，再跑 `tools/build_core_bundle.py`，頁面不得另寫比率；它只算戶數，沒算面積；
+> 容積沒畫滿時銷坪比會低於正常帶，是正確的提醒；《整合人》存的是 Core 結果，改公式要重算；
 > `params.建融利率` 會被 Core 默默忽略，要放在 `params.財務覆寫`；容積率沒填時用預設 300% 計算；
 > 對話框是固定規則，不得稱為 AI；3D 建物高度不得拿來推導可建容積。
 >

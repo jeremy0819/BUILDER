@@ -52,9 +52,11 @@ def _build_warnings(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
 
     銷坪比 = 坪.get("銷坪比", 0.0)
     if not (EFFICIENCY_LOW <= 銷坪比 <= EFFICIENCY_HIGH):
+        沒畫 = 容.get("容積餘量", 0)
+        原因 = f"：還有 {沒畫:.0f} m² 允建容積沒有畫進樓層" if 銷坪比 < EFFICIENCY_LOW and 沒畫 > 0 else ""
         warnings.append({
             "code": "EFFICIENCY_OUT_OF_BAND", "level": "warn",
-            "message": f"銷坪比 {銷坪比:.3f} 不在正常帶 {EFFICIENCY_LOW}–{EFFICIENCY_HIGH}",
+            "message": f"銷坪比 {銷坪比:.3f} 不在正常帶 {EFFICIENCY_LOW}–{EFFICIENCY_HIGH}{原因}",
             "field": "efficiency_ratio",
         })
 

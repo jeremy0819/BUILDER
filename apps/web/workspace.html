@@ -139,6 +139,7 @@ footer{margin-top:30px;padding-top:13px;font-size:11px;color:var(--mute)}
 <script src="calibration-data.js"></script>
 <script src="calibration-notice.js"></script>
 <script src="browser-backup.js"></script>
+<script src="consent-rules.js"></script>
 <script src="case-bus.js"></script>
 <script src="spatial-stage.js"></script>
 <script src="workflow-logic.js"></script>
@@ -234,7 +235,7 @@ function caseCard(pid, rec){
     </div>
     <div class="sgrp">Workflow State · 事實</div>
     <div class="progress"><span style="width:${Math.min(100,ar*100)}%"></span><div class="thr" style="left:${thr*100}%"></div></div>
-    <div class="plab"><span>${esc(wf.project.stage)} · 同意 ${esc(snap.agreed)}/${esc(snap.total)}（計數）</span><span>門檻 ${(thr*100)|0}%</span></div>
+    <div class="plab"><span>${esc(wf.project.stage)} · 同意 ${esc(snap.agreed)}/${esc(snap.total)}（計數）</span><span>門檻 ${esc(ConsentRules.textOf(thr))}</span></div>
     <div class="meta" style="margin-top:8px">Snapshot ${esc(shortHash(snap.input_hash))}…@${esc(snap.core_version)} · ${esc(snap.stakeholders_n)} 利害關係人</div>
     <div class="acts">
       <button class="btn sm" data-case-action="open" data-case-id="${esc(pid)}">開啟</button>

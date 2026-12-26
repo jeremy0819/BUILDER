@@ -10,6 +10,8 @@ const root=join(dirname(fileURLToPath(import.meta.url)), '../..');
 const source=readFileSync(join(root,'apps/web/workflow-panels.js'),'utf8');
 const logic=readFileSync(join(root,'apps/web/workflow-logic.js'),'utf8');
 const caseBusExports={};
+new Function('self',readFileSync(join(root,'apps/web/consent-rules.js'),'utf8'))(caseBusExports);
+globalThis.ConsentRules=caseBusExports.ConsentRules;
 new Function('self',readFileSync(join(root,'apps/web/case-bus.js'),'utf8'))(caseBusExports);
 const fixture=JSON.parse(readFileSync(join(root,'schemas/examples/v2/v2_1_案例D_權變示範.json'),'utf8'));
 let pass=0,fail=0;
@@ -61,7 +63,7 @@ function harness(views=['task'],hash=''){
   const CaseStore={listScenarios:pid=>{const job={pid,...deferred()};lists.push(job);return job.promise;},append:(pid,event)=>{events.push({pid,event});return Promise.resolve(events.length);}};
   window.CaseBus=CaseBus;window.CaseStore=CaseStore;
   window.createCoreRuntime=callbacks=>{const rt={ready:true,callbacks,terminated:false,terminate(){this.terminated=true;},attribute:(...args)=>{const job={args,...deferred()};runs.push(job);return job.promise;}};runtimes.push(rt);return rt;};
-  const context=vm.createContext({window,CaseStore,console,crypto:{randomUUID},location:{hash},history:{replaceState(){}},document:{createElement:tag=>new Element(tag)}});
+  const context=vm.createContext({window,ConsentRules,CaseStore,console,crypto:{randomUUID},location:{hash},history:{replaceState(){}},document:{createElement:tag=>new Element(tag)}});
   vm.runInContext(logic,context);const WL=vm.runInContext('WORKLOGIC',context);
   const record=pid=>({wf:{...copy(WL.importV21ToWorkflow(fixture)),project:{...copy(WL.importV21ToWorkflow(fixture).project),project_id:pid,code_name:pid}},snap:copy(WL.displaySnapshot(fixture))});
   store={order:['A','B'],projects:{A:record('A'),B:record('B')}};

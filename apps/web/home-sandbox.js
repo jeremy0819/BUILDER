@@ -35,6 +35,18 @@
 
   // ── 四條更新的路。教學整理（法規數字未逐條核驗，見 docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md），
   //    只供閱讀，不作為 Core 或任何資格判定的輸入。 ─────────────────
+  // 同意門檻從 consent-rules.js 查（來源在 Core），這裡不另寫一份比率。
+  var CONSENT = window.ConsentRules.data;
+  function consentByArea() {
+    return CONSENT.routes
+      .filter(function (r) {
+        return r.id !== "public";
+      })
+      .map(function (r) {
+        return r.label + r.text;
+      })
+      .join("；");
+  }
   var PATHS = [
     { id: "now", name: "現況", say: "六棟 2–5 層老屋，都沒有電梯，三棟有頂樓加蓋。", facts: [] },
     {
@@ -50,7 +62,7 @@
       name: "危老",
       say: "四塊地各自重建，量體分棟，沒有整體廣場。",
       facts: [
-        ["同意門檻", "全體同意"],
+        ["同意門檻", CONSENT.danger_building.text],
         ["容積上限", "基準 1.3 倍或原容積 1.15 倍"],
         ["申請期限", "2027-05-31（草案擬刪除，未三讀）"],
       ],
@@ -60,7 +72,7 @@
       name: "都更",
       say: "整個街廓一次開發，換到廣場與連續人行道，審議時間較長。",
       facts: [
-        ["同意門檻", "自行劃定更新單元：五分之四"],
+        ["同意門檻", consentByArea()],
         ["容積上限", "基準 1.5 倍"],
         ["常見時程", "約 7–10 年（經驗值）"],
       ],

@@ -3,7 +3,8 @@
    把 v2.1 計算檔轉成 wf-1.0 Project 文件（import-to-create），並抽出唯讀顯示子集。
    紅線：不對 result 做任何四則運算——只搬欄位、計數、逐欄複製既有值。 */
 const WORKLOGIC = (() => {
-  const 門檻 = ct => ct === "danger_building" ? 1.0 : 0.75;   // 危老 100% / 都更 3/4（法規常數）
+  // 匯入檔沒有劃定方式，用最高的五分之四；查表，來源＝core/redcf/consent_rules.json
+  const 門檻 = ct => ConsentRules.rule(ct).threshold;
 
   function stakeholdersFromOwners(owners){
     return (owners || []).map(o => {

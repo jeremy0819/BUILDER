@@ -221,5 +221,5 @@ def test_範例檔的provenance已更新為新式雜湊():
 
 # ── 版本治理 ────────────────────────────────────────────────────
 
-def test_CORE_VERSION已bump為0_6_0():
-    assert CORE_VERSION == "0.6.0", "溯源語意變更須 bump（VERSION_POLICY）"
+def test_CORE_VERSION不早於0_6_0():
+    assert tuple(map(int, CORE_VERSION.split("."))) >= (0, 6, 0), "溯源語意變更須 bump（VERSION_POLICY）"

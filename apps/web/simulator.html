@@ -339,7 +339,7 @@ const CONCEPTS=[
   {id:'dev',em:'🏢',t:'制度信用 vs 建商信用',tag:'信任',b:'建商信用（公司本身：上市/區域/新創/爭議）＋制度信用（信託/續建/第三方）。爭議建商起步難，需用制度信用補。'},
   {id:'coop',em:'🤝🆚',t:'競合分餅',tag:'賽局',b:'整合成功才有餅；建方分配拉太高→投資派以外都不買單→接受率崩。合作把餅做大、競爭分餅。'},
   {id:'holdup',em:'🧱',t:'釘子戶 hold-up',tag:'機制',b:'議價力＝沉沒成本×樞紐性：階段越後、餘戶越關鍵，末位戶越能勒索。拖延與逼近門檻都養大它。'},
-  {id:'threshold',em:'🎯',t:'同意門檻',tag:'§37',b:'都更§37：自劃 3/4、政府劃定 1/2、面積>9/10 免計人數；危老 100%。危老劇本人人是釘子戶。'},
+  {id:'threshold',em:'🎯',t:'同意門檻',tag:'§37',b:'都更§37：未劃定地區 >4/5、更新地區內 >3/4、第 7 條劃定 >1/2；面積都 >9/10 免計人數；危老 100%。危老劇本人人是釘子戶。'},
   {id:'compete',em:'🏗️',t:'競爭建商（時間賽局）',tag:'賽局',b:'同一批地主，對手也在搶。你<b>停滯或等待</b>，對手就追上、甚至挖走動搖戶、搶先送件讓你出局。<b>速度本身就是籌碼</b>。'},
   {id:'fatigue',em:'🔁',t:'邊際效用遞減',tag:'機制',b:'同一張策略卡重複用，效果一次比一次差；<b>高抗性戶（🪨）、樞紐戶（🧱）</b>更難被說動。整合要<b>換招、對症下藥</b>，不能一招到底。'},
   {id:'irr',em:'💹',t:'IRR ↔ 同意率取捨',tag:'財務',b:'加碼分回能換到同意，但同步壓低建方報酬；每筆整合花費也計入成本、拉低 ROI。整合不是只追同意率、也不是只追報酬——是在兩者間<b>找平衡</b>。'},
@@ -437,7 +437,7 @@ function sortOrder(){const idx=G.owners.map((_,i)=>i),s=G.sort||'emo';
   return idx;}
 function init(){
   const sc=SCEN[selScen],N=selN,dev=selDev;
-  G={sc:selScen,th:sc.th,N,needed:Math.ceil(N*sc.th),budget:sc.budget,time:sc.time,baseTime:sc.time,
+  G={sc:selScen,th:sc.th,N,needed:sc.th>=1?N:Math.floor(N*sc.th)+1,budget:sc.budget,time:sc.time,baseTime:sc.time,
      inst:sc.inst,dev,share:.45,stage:5,round:0,calm:0,commits:{續建:0,增資:0,擔保:0},indep:0,over:false,
      owners:genOwners(sc,N,dev),lastEvent:false,dif:difficulty(sc,N,dev),intSpent:0,_waited:0,
      stats:{commit:0,trans:0,raise:0,fam:0}};
