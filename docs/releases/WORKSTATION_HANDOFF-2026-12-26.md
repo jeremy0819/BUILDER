@@ -35,7 +35,8 @@
 
 ## 4. 等使用者決定（不要自行處理）
 
-1. **`local_calibration/歷史乾淨度報告.md` 仍在公開版控，內含真實段名**（紅線 3，從 12-11 等到現在）。建議取消追蹤，並在 Gate 0 加「`local_calibration/` 不得有追蹤檔」；是否改寫歷史另外決定。
+1. **是否改寫 git 歷史。** 含真實段名與合作方名稱的報告已在 2026-12-26 依使用者指示取消追蹤，Gate 0 現在會擋下 `local_calibration/` 的任何追蹤檔；
+   但舊提交與標籤 `os-v0.5.0`、`os-v0.6.0` 仍含這份檔案。清除要改寫歷史、強制推送、重建標籤，所有 clone 重新取得。目前沒有 fork。
 2. 銷售速度的定義（基線文件 §6 第 1 項）。
 3. 是否把四層分工寫進 `ARCHITECTURE.md` 成為 D7。
 4. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
@@ -52,7 +53,7 @@
 export PYTHON=python3 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
 python tools/prepare_spatial_prototype.py   # 含 MapLibre
 python tools/prepare_pyodide.py
-python -m pytest -q                         # 311 passed
+python -m pytest -q                         # 317 passed
 for f in tests/web/*.mjs; do node "$f" || break; done   # 28 支
 node tools/browser/verify_land.mjs          # 42 passed
 node tools/browser/verify_home.mjs          # 100 passed

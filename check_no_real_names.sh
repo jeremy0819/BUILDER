@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # 真實案件段名檢查（資料紀律紅線）。PASS=exit 0，FAIL=exit 1。
 # 唯一允許含這些字串的檔案：本腳本本身（樣式清單）。
-# 2026-08：原有的「歷史乾淨度報告.md」白名單例外已移除——該檔含 15 處真實段名，
-# 已移出版控至 /local_calibration/（gitignored）。白名單例外等於在紅線上開洞，不保留。
-# /local_calibration/ 為 M4.5 憲章明定的本機校準專區（.gitignore 排除、永不進版控），
-# 本守衛的保護對象是「版控」，故該目錄不在掃描範圍（CI 的乾淨 checkout 本來就沒有它）。
+# 2026-08：原有的「歷史乾淨度報告.md」白名單例外已移除——白名單例外等於在紅線上開洞，不保留。
+# /local_calibration/ 為 M4.5 憲章明定的本機校準專區，內容掃描刻意略過它（本機檔案本來就含真實資料）。
+# 但 .gitignore 管不到已被追蹤或強制加入的檔案，所以下面另外確認：這個資料夾沒有任何檔案進版控。
+# （2026-12-26 前該報告其實仍被追蹤，而本腳本略過該目錄，因此沒有發現。）
 # 用法：在 repo 根目錄執行  bash check_no_real_names.sh
 set -u
 FAIL=0
@@ -24,6 +24,17 @@ fi
 if find . -path ./.git -prune -o -path ./local_calibration -prune -o -print \
      | grep -P "$NAMES" ; then
   FAIL=1
+fi
+# ── 本機校準專區不得進版控（任何層級、不分大小寫，含只加到暫存區的）──────────
+# 只印數量，不印檔名：檔名也可能是真實案名，而 CI 紀錄是公開的。讀不到 git 索引時直接 FAIL。
+if TRACKED=$(git ls-files -- ':(icase,glob)**/local_calibration' ':(icase,glob)**/local_calibration/**' 2>/dev/null); then
+  if [ -n "$TRACKED" ]; then
+    echo "FAIL：local_calibration/ 有 $(printf '%s\n' "$TRACKED" | wc -l | tr -d ' ') 個檔案被 git 追蹤（檔名請在本機用 git ls-files 查）"
+    echo "  → 先備份檔案，再執行 git rm -r --cached local_calibration"
+    FAIL=1
+  fi
+else
+  echo "FAIL：讀不到 git 索引，無法確認 local_calibration/ 沒有進版控"; FAIL=1
 fi
 # ── 結構式守衛（補列舉式的洞）──────────────────────────────────
 # 上面的清單只認「已知」段名，新案子一律放行——曾有含「○○段 809 地號」的文件

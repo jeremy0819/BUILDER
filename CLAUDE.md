@@ -29,7 +29,7 @@
 > `input_hash` 已數值正規化；Decision v0.2 綁定 `input_hash` × `core_version`。
 >
 > **部署**：合併到 main 且動到 `apps/web/` 就更新公開網站，每次先問使用者。正式站的 Pyodide 仍走 CDN。
-> **待裁決**：見交接文件 §4，最急的是 `local_calibration/` 仍有一個含真實段名的檔案被追蹤。
+> **待裁決**：見交接文件 §4。`local_calibration/` 已無檔案進版控，Gate 0 會擋；**git 歷史仍含舊報告**，是否改寫歷史待使用者決定。
 > **P3 未開工**——卡在「stage_tree 存活率僅 n=1 錨定」與「真實清冊 PII 隔離方案未定案」。
 
 ## 開工前必讀（依序，共約 10 分鐘）
