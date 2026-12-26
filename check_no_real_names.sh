@@ -18,9 +18,25 @@ if printf '%s\n' 中正區 龜山區 | grep -qP "$NAMES"; then echo "FAIL：段�
 if grep -rnP "$NAMES" \
      --exclude-dir=.git --exclude-dir=__pycache__ --exclude-dir=node_modules \
      --exclude-dir=local_calibration \
-     --exclude=check_no_real_names.sh . ; then
+     --exclude=check_no_real_names.sh --exclude=land-road-prices.js . ; then
   FAIL=1
 fi
+# 2026-12-26 使用者要求公開路名也要有路段行情。land-road-prices.js 由官方開放資料產生，裡面只放行
+# 「"完整路名":[行情數字」這一種寫法；拿掉這些之後照樣用同一份清單檢查，段名、門牌、註解都還是會擋。
+# 其他檔案一律不放行路名。同樣先自測，樣式失效時直接 FAIL。
+ROAD_KEY='s/"(?:(?!段)\p{Han}){1,8}(?:路|街|大道)(?:[一二三四五六七八九十]{1,3}段)?":\[(?=null|\[\d)//g'
+strip_roads() { perl -CSD -Mutf8 -pe "$ROAD_KEY" "$@"; }
+if printf '%s\n' '"中正路":[[50.1,' '"中正路一段":[null,' | strip_roads | grep -qP "$NAMES"; then
+  echo "FAIL：路名放行規則自測未通過（路名）"; exit 1
+fi
+for w in '"中正段":[[50.1,' '"中正段中正路":[[50.1,' '"中正路12號":[[50.1,' '"中正路":"案名"' '// 中正路'; do
+  if ! printf '%s\n' "$w" | strip_roads | grep -qP "$NAMES"; then echo "FAIL：路名放行規則自測未通過（該擋未擋）"; exit 1; fi
+done
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  if ! REST=$(strip_roads "$f"); then echo "FAIL：讀不到 $f"; FAIL=1; continue; fi
+  if printf '%s\n' "$REST" | grep -oP ".{0,12}(?:$NAMES).{0,12}"; then echo "FAIL：$f 有路名以外的命中"; FAIL=1; fi
+done < <(find . -name land-road-prices.js -not -path './.git/*')
 if find . -path ./.git -prune -o -path ./local_calibration -prune -o -print \
      | grep -P "$NAMES" ; then
   FAIL=1

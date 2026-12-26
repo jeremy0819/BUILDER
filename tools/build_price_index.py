@@ -21,18 +21,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "apps/web/land-prices.js"
 ROADS = ROOT / "apps/web/land-road-prices.js"
-GUARD = ROOT / "check_no_real_names.sh"
-ROAD = re.compile(r"([\u4e00-\u9fff]{1,8}?(?:路|街|大道))(?:([一二三四五六七八九十]{1,3}|[1-9])段)?")
+ROAD = re.compile(r"((?:(?!段)[\u4e00-\u9fff]){1,8}?(?:路|街|大道))(?:([一二三四五六七八九十]{1,3}|[1-9])段)?")
 PING = 400 / 121          # ㎡／坪，法定換算
 MIN_ROWS = 20             # 少於 20 筆不列，避免少數成交代表一區，也避免認出單一交易
 HOMES = ("住宅大樓", "華廈", "公寓")
 # 價格不代表市場的交易：關係人、標售、協議價購、債務、地上權、分件登記（交屋時才登記的舊預售合約）、毛胚與瑕疵。
 ODD = re.compile("親友|特殊關係|債務|標售|標讓售|協議價購|地上權|分件登記|毛胚|瑕疵|急買急賣|急售|凶宅|受地震|海砂|輻射|僅車位")
-
-
-def guarded_names() -> re.Pattern:
-    """與真實案件段名同字的路名不收錄。清單只存在守衛腳本裡，這裡讀它，不另抄一份。"""
-    return re.compile(re.search(r'^NAMES="([^"]+)"', GUARD.read_text(encoding="utf-8"), re.M)[1])
 
 
 def road_of(row: dict) -> str | None:
@@ -91,7 +85,6 @@ def summary(values: list[float]) -> list[float] | None:
 
 def collect(archives: list[Path], start: int, end: int):
     codes, towns, counties, roads, seen, unknown = gazetteer(), {}, {}, {}, set(), {}
-    guarded = guarded_names()
     for archive in archives:
         with zipfile.ZipFile(archive) as z:
             names = {r["name"]: r["description"][:3].replace("臺", "台") for r in csv.DictReader(io.TextIOWrapper(z.open("manifest.csv"), "utf-8-sig"))}
@@ -111,7 +104,7 @@ def collect(archives: list[Path], start: int, end: int):
                     if code:
                         towns.setdefault(code, {"new": [], "old": []})[kind].append(price)
                         road = road_of(row)
-                        if road and not guarded.search(road):
+                        if road:
                             roads.setdefault((code, road), {"new": [], "old": []})[kind].append(price)
                     else:
                         unknown[county + row["鄉鎮市區"]] = unknown.get(county + row["鄉鎮市區"], 0) + 1
@@ -142,8 +135,8 @@ def main() -> None:
         encoding="utf-8")
     by_road = {"from": args.start, "to": args.end, "min": MIN_ROWS, "towns": roads}
     ROADS.write_text(
-        "/* 各路段住宅成交單價，格式與來源同 land-prices.js：行政區代碼 → 路段 → [預售, 成屋]。少於 20 筆的路段不列；\n"
-        "   路名與段名守衛（check_no_real_names.sh）清單同字的也不列。用路名查行情時才下載。 */\n"
+        "/* 各路段住宅成交單價，格式與來源同 land-prices.js：行政區代碼 → 路段 → [預售, 成屋]。少於 20 筆的路段不列。\n"
+        "   用路名查行情時才下載。格式不要改：段名守衛（check_no_real_names.sh）只放行這裡的「路名: 行情」寫法。 */\n"
         "(function(r){r.LAND_ROAD_PRICES=" + json.dumps(by_road, ensure_ascii=False, separators=(",", ":"))
         + ";if(typeof module!==\"undefined\"&&module.exports)module.exports=r.LAND_ROAD_PRICES;})"
         "(typeof self!==\"undefined\"?self:this);\n",

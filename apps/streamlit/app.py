@@ -371,7 +371,7 @@ border-radius:11px;padding:10px 14px 8px;margin-bottom:10px">
         P = st.session_state.params
         P["案件名稱"] = st.text_input("案件名稱", P.get("案件名稱", "新案"))
 
-        # 案件類型：決定容積獎勵拆解清單（都更 8 項 / 危老 6 項）
+        # 案件類型：決定容積獎勵拆解清單（都更 8 項 / 危老 9 項）
         新案件類型 = st.selectbox(
             "案件類型", ["都更", "危老"],
             index=["都更", "危老"].index(st.session_state.案件類型),
@@ -409,7 +409,7 @@ border-radius:11px;padding:10px 14px 8px;margin-bottom:10px">
             items = BONUS_都更 if 案件類型 == "都更" else BONUS_危老
             獎勵拆解 = dict(st.session_state.get("獎勵拆解", {}))
             st.caption(
-                f"{'都更獎勵（都市更新建築容積獎勵辦法）' if 案件類型 == '都更' else '危老獎勵（危老條例 §6）'}"
+                f"{'都更獎勵（都市更新建築容積獎勵辦法）' if 案件類型 == '都更' else '危老獎勵（危老條例第 6 條與容積獎勵辦法）'}"
                 "——各項填 0 表示不申請"
             )
             for item in items:

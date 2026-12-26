@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var V = {
-    core: "0.7.1",          // ← 對齊 core/redcf/_version.py（Gate 10 守衛）
+    core: "0.7.2",          // ← 對齊 core/redcf/_version.py（Gate 10 守衛）
     schema: "v2.1",
     release: "os-v0.6.0",   // ← 對齊 os-v0.6.0 release tag
     engine: "0.2.0",        // Decision Engine（core.redcf.decision.ENGINE_VERSION，Gate 10 守衛）

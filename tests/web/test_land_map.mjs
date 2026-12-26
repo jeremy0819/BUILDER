@@ -133,7 +133,11 @@ check("district prices are aggregates of at least 20 sales, with no single trans
 check("road prices are aggregates of at least 20 sales with no house number", () => {
   const R = require(resolve(root, "apps/web/land-road-prices.js")), codes = new Set(G.map(t => t[0]));
   assert.deepEqual([R.from, R.to, R.min], [P.from, P.to, P.min], "same source period as the district figures");
-  assert.ok(Object.values(R.towns).flatMap(t => Object.keys(t)).length > 500);
+  const all = Object.values(R.towns).flatMap(t => Object.keys(t));
+  assert.ok(all.length > 500);
+  // 和段名守衛清單同字的公開路名也要有行情；樣式從守衛讀，不在這裡另寫一份。
+  const guard = new RegExp(read("check_no_real_names.sh").match(/^NAMES="([^"]+)"/m)[1]);
+  assert.ok(all.some(r => guard.test(r)), "public roads that share a word with the guard list are included");
   for (const [code, roads] of Object.entries(R.towns)) {
     assert.ok(codes.has(code), code);
     for (const [road, pair] of Object.entries(roads)) {
