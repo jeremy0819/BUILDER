@@ -37,16 +37,9 @@
   //    只供閱讀，不作為 Core 或任何資格判定的輸入。 ─────────────────
   // 同意門檻從 consent-rules.js 查（來源在 Core），這裡不另寫一份比率。
   var CONSENT = window.ConsentRules.data;
-  function consentByArea() {
-    return CONSENT.routes
-      .filter(function (r) {
-        return r.id !== "public";
-      })
-      .map(function (r) {
-        return r.label + r.text;
-      })
-      .join("；");
-  }
+  var CONSENT_ROWS = CONSENT.routes.map(function (r) {
+    return [r.label, r.text + "同意"];
+  });
   var PATHS = [
     { id: "now", name: "現況", say: "六棟 2–5 層老屋，都沒有電梯，三棟有頂樓加蓋。", facts: [] },
     {
@@ -71,11 +64,10 @@
       id: "urban",
       name: "都更",
       say: "整個街廓一次開發，換到廣場與連續人行道，審議時間較長。",
-      facts: [
-        ["同意門檻", consentByArea()],
+      facts: CONSENT_ROWS.concat([
         ["容積上限", "基準 1.5 倍"],
         ["常見時程", "約 7–10 年（經驗值）"],
-      ],
+      ]),
     },
   ];
   function pathOf(id) {

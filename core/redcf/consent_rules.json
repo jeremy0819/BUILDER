@@ -5,7 +5,7 @@
   "routes": [
     {"id": "undesignated", "label": "未劃定地區，自行申請", "basis": "第 23 條", "num": 4, "den": 5, "text": "超過五分之四"},
     {"id": "renewal_area", "label": "更新地區內", "basis": "第 22 條", "num": 3, "den": 4, "text": "超過四分之三"},
-    {"id": "article7", "label": "第 7 條劃定或變更的更新地區", "basis": "第 22 條", "num": 1, "den": 2, "text": "超過二分之一"},
+    {"id": "article7", "label": "第 7 條劃定或變更的地區", "basis": "第 22 條", "num": 1, "den": 2, "text": "超過二分之一"},
     {"id": "public", "label": "公辦都更，公開評選實施者", "basis": "第 12 條", "num": 1, "den": 2, "text": "超過二分之一"}
   ],
   "danger_building": {"id": "all", "label": "危老重建", "basis": "危老條例", "num": 1, "den": 1, "text": "全體同意"},
