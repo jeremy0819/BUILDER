@@ -1,0 +1,77 @@
+# 交接計畫（2026-12-26）
+
+給下一位代理。先讀 `CLAUDE.md`、`governance/MODEL_DISPATCH.md`，再讀 `docs/architecture/LAND_STRATEGY_BASELINE.md`（新架構基線與施工單）。
+本文件只交代現況、下一步與待決事項；取代 `WORKSTATION_HANDOFF-2026-12-11.md`。
+
+## 1. 一句話
+
+首頁已改成全台灣土地策略儀表板並上線。使用者把它定為新架構基線，下一階段**不加圖層**，先做到每筆資料能追溯、每次計算能重現、每個結論有依據。
+
+## 2. 現況
+
+| 位置 | 內容 | 狀態 |
+|---|---|---|
+| `main` `f874f8b` | 土地策略儀表板首頁 | 2026-12-26 已部署到 https://jeremy0819.github.io/BUILDER/ 。GitHub 回報部署成功；**雲端環境連不到 `github.io`，正式網址的畫面還沒有人確認** |
+| `claude/land-baseline-handoff` | 本文件、新基線文件、`CLAUDE.md` 現況更新 | 只有文件，不觸發部署 |
+| `claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| 上一個可退回的版本 | `429aeb9` | — |
+
+首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；
+`land-assistant.js` 是固定規則的對話解析；試算一律經 `window.HomeWork` 交給瀏覽器內的 Core。細節見 `docs/architecture/ADR_LIVE_LAND_MAP.md`。
+
+## 3. 下一步（依序，規格與驗收在基線文件 §4）
+
+| 順序 | 工作 | 為什麼排這裡 |
+|---|---|---|
+| 1 | **P0-1 法規待確認狀態** | 現在沒填容積率也用預設 300% 算出結果，旁邊沒有標示。這是最容易讓人做錯決定的地方 |
+| 2 | **P0-2 圖層資料可信度** | 只動 `land-sources.js` 與圖例，風險低；四層缺日期 |
+| 3 | **P0-3 基地計算精度** | 把面積計算從地圖頁移到 Core；描繪不得蓋掉謄本面積 |
+| 4 | P1-1 Core 參數守衛 | P1-2 的前置：Core 現在會默默忽略放錯位置的利率 |
+| 5 | P1-2 四變數敏感度 | 房價、營造、利率可先做；銷售速度等使用者定義 |
+| 6 | P1-3 行情口徑 | 38／135 區的預售行情有一半以上來自單一建案 |
+| 7 | P1-4 決策追溯 | 先定 schema 給使用者看，再實作 |
+
+一張單一個分支、一次交付。不要把 P0-1 和 P0-3 併在一起做：前者改畫面，後者動 Core。
+
+## 4. 等使用者決定（不要自行處理）
+
+1. **`local_calibration/歷史乾淨度報告.md` 仍在公開版控，內含真實段名**（紅線 3，從 12-11 等到現在）。建議取消追蹤，並在 Gate 0 加「`local_calibration/` 不得有追蹤檔」；是否改寫歷史另外決定。
+2. 銷售速度的定義（基線文件 §6 第 1 項）。
+3. 是否把四層分工寫進 `ARCHITECTURE.md` 成為 D7。
+4. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
+5. `law_db` 危老時程獎勵、總量上限、申請期限由誰核對官方條文（`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`）。
+6. 要不要向國土測繪中心申請逐筆地籍與都市計畫分區圖磚。公開服務沒有這兩項。
+
+## 5. 定期工作
+
+行情統計到 115 年 9 月。每季實價登錄開放資料更新後，下載季度檔重跑 `tools/build_price_index.py`，原始檔不進版控。
+
+## 6. 驗證
+
+```bash
+export PYTHON=python3 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
+python tools/prepare_spatial_prototype.py   # 含 MapLibre
+python tools/prepare_pyodide.py
+python -m pytest -q                         # 311 passed
+for f in tests/web/*.mjs; do node "$f" || break; done   # 28 支
+node tools/browser/verify_land.mjs          # 42 passed
+node tools/browser/verify_home.mjs          # 100 passed
+node tools/browser/verify_pages.mjs         # 67 passed
+bash check_no_real_names.sh
+```
+
+其餘以 `.github/workflows/ci.yml` 為準（28 個 Gate 步驟、27 個 Gate 編號）。CI 一輪約 12 分鐘。
+
+## 7. 環境注意事項（雲端代理）
+
+- 瀏覽器測試找不到 `playwright` 時，在 repo 上一層建 `node_modules/playwright` 與 `playwright-core` 的暫時連結，指向 `/opt/node-tools/node_modules/`，跑完移除。
+- CI 用 Playwright 1.58.2，雲端環境是較新版。**1.58 會把 Web Worker 的請求記在最上層頁面**；寫「請求來自哪一頁」的檢查時兩個版本都要跑。
+- 官方網域已由使用者核准加入環境（國土測繪中心三個網域、OpenFreeMap、USGS、Nominatim、台北開放資料、實價登錄）。`cdn.jsdelivr.net` 與 `github.io` 仍連不到；`verify.mjs` 的 CDN 備援一項在本機會停住，CI 會過。
+- Pyodide 檔案可從 GitHub release 取得，做法見 `WORKSTATION_HANDOFF-2026-12-11.md` §6。
+- GitHub 用 `gh api` REST；`gh pr` 這類指令不能用。
+- Gate 0 對「中正區」「龜山區」兩個區名全名放行（使用者 2026-12-26 裁決），其他含這兩個詞的字串照擋。測試不要寫真實路名門牌，連假地址也會被結構檢查擋下。
+
+## 8. 紅線提醒
+
+公式只在 `core/redcf`；凍結 schema 位元組不變；零真實案件資料（含檔名與 commit 訊息）；改公式必跑 pytest；`simulator.html` 封版。
+合併到 main 就會更新公開網站，**每次都要先問使用者**。刪檔、部署設定、`governance/`、`ARCHITECTURE.md` 動前先問。

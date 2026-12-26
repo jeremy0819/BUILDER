@@ -4,44 +4,33 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2026-12-11｜main `a4eb9df` 實測基準）
+> ### 現況（2026-12-26｜main `f874f8b` 實測基準）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|
 > | CORE_VERSION | **0.6.0** | `grep CORE_VERSION core/redcf/_version.py` |
 > | 最新 release tag | **os-v0.6.0** | `git tag -l \| tail -1` |
 > | 凍結 schema | **24 檔** | `python tools/check_schema_freeze.py` |
-> | CI Gate steps | **27 steps**（Gate 1 有兩項；26 個 Gate 編號） | `python tools/check_ci_gates.py`；數量查 `.github/workflows/ci.yml` |
+> | CI Gate steps | **28 steps**（27 個 Gate 編號） | `grep -c 'name: "Gate' .github/workflows/ci.yml` |
 >
-> **已出貨**：M4 決策引擎（三方 EV/verdict/exit）→ M5 THE WORKFLOW → M5.5 傳動軸（Pyodide
-> 在瀏覽器跑同一份 Core）→ M6 THE STRATEGIST（逐型對策）→ **M7 THE CASE OS 全五項**
-> （Memory/Watchtower/Scenario/**Attribution 加總守恆歸因**/量體視圖）→ **M8.1 圖表契約**＋
-> **M8.2 歸因瀑布圖** → 起始介面引導式開場＋**四步數值連動**（case-bus）→ 四步共用 UI。
-> **os-v0.6.0＝溯源語意升級**：`input_hash` 數值正規化（跨 Python/JS 邊界穩定）
-> ＋**Decision v0.2 二元組綁定**（`input_hash` × `core_version`，三個邊界情形一律從嚴）。
+> **新架構基線（使用者 2026-12-26 裁決）**：BUILDER＝土地策略工作平台。首頁是全台灣 3D 地圖＋一張策略卡
+> （對話框、這塊地、開發試算、房市），流程為 選地 → 基地分析 → 開發試算 → 策略判斷。
+> **地圖給空間資訊、資料層給事實、Core 計算、決策層解釋**；UI 不自己算，對話框不繞過 Core。
+> 差距、施工單與驗收：`docs/architecture/LAND_STRATEGY_BASELINE.md`。交接：`docs/releases/WORKSTATION_HANDOFF-2026-12-26.md`。
 >
-> **進行中／待裁決**：**M8.5 GIS**（方案 B 本機匯入）——M8.3 互動量體與 M8.4 敏感度地圖已完成；
-> 施工序見 `docs/architecture/NEXT_PLAN-2026-08.md`（N3 瀏覽器自動化＝Gate 19，M8.4 硬性前置）。
+> **下一步**：P0-1 法規待確認狀態 → P0-2 圖層資料可信度 → P0-3 基地計算精度 → P1。**這個階段不加圖層。**
 >
-> **os-v0.6.0 後續已合併**（2026-09）：jsonschema 在 Pyodide 缺席的缺陷已修（worker 補載驗證器
-> 並暴露 `decide`）；玩家回饋強化——資料遺失提醒、本機 Pyodide runtime（`runtime_source`
-> 回報 same-origin／cdn-fallback，僅 404 回退）、四步未校準標示、分案草稿、Gate 編號守衛。
-> **N3 瀏覽器自動化已完成**（Gate 19 真瀏覽器＋Pyodide），M8.4 的硬性前置解除。
+> **已知陷阱**：`params.建融利率` 會被 Core 默默忽略，要放在 `params.財務覆寫`；容積率沒填時用預設 300% 計算；
+> 對話框是固定規則，不得稱為 AI；3D 建物高度不得拿來推導可建容積。
 >
-> **仍待部署裁決**：same-origin Pyodide。**部署設定未變更**（使用者裁決：階段一只做程式與驗證，正式站仍走 CDN）；
-> **0.7.0 開發批次**：Workspace 單案面板已接回四步，並提供獨立合成 3D 操作展示；
-> 四步已有 runtime 來源顯示。實作與驗證見 `docs/releases/OS_0_7_LOCAL-2026-09-27.md`。
-> 手機規範已落地（觸控目標 37→0 個未達標、導覽列捲動收合 75→41px）。
+> **已出貨**：M4 決策引擎 → M5 WORKFLOW → M5.5 瀏覽器內 Core（Pyodide）→ M6 STRATEGIST → M7 CASE OS →
+> M8.1–M8.4 圖表契約／歸因瀑布／互動量體／敏感度地圖 → M9.0／M9.1 候選證據（一律未核驗，沒有正式 M9 tag）→
+> M8.5 改為連線圖資（`docs/architecture/ADR_LIVE_LAND_MAP.md` 取代方案 B）。
+> `input_hash` 已數值正規化；Decision v0.2 綁定 `input_hash` × `core_version`。
 >
-> **2026-10-06 main 已合併 PR #43**：M9.0／M9.1 候選證據基礎與模型狀態揭露；人工紀錄一律未核驗，
-> 不提升 Data Status、不修改 Core／Decision。M9.2 以後尚未交付，沒有正式 M9 tag。
-> **PR #42（主管 Dashboard、首頁圖示與數字建案引導）2026-10-07 已合併；PR #41（Site Geometry 提案）2026-10-10 已合併。**
-> 目前沒有開啟中的 PR。收尾交接見 `docs/releases/WORKSTATION_HANDOFF-2026-10-07.md`。
-> **CI 狀態**：main 自 2026-10-10 起為紅（Gate 19 瀏覽器測試的時序競態）；2026-11 起 `ubuntu-latest` 改為 26.04，
-> Playwright 1.58.2 無法安裝瀏覽器，所有分支在 Gate 19 前即失敗。修正與全庫盤點見
-> `docs/architecture/REPO_STATUS-2026-12.md`。
->
-> **P3 未開工**——開工 Gate 卡在「stage_tree 存活率僅 n=1 錨定」與「真實清冊 PII 隔離方案未定案」。
+> **部署**：合併到 main 且動到 `apps/web/` 就更新公開網站，每次先問使用者。正式站的 Pyodide 仍走 CDN。
+> **待裁決**：見交接文件 §4，最急的是 `local_calibration/` 仍有一個含真實段名的檔案被追蹤。
+> **P3 未開工**——卡在「stage_tree 存活率僅 n=1 錨定」與「真實清冊 PII 隔離方案未定案」。
 
 ## 開工前必讀（依序，共約 10 分鐘）
 
@@ -66,6 +55,8 @@
 
 | 要做的事 | 讀哪份 |
 |---|---|
+| **新架構基線／四層分工／P0–P1 施工單與驗收** | `docs/architecture/LAND_STRATEGY_BASELINE.md` |
+| 土地圖資連到哪裡、送出什麼、行情怎麼統計 | `docs/architecture/ADR_LIVE_LAND_MAP.md` |
 | 產品第一性原理／四層決策框架／新頁面關卡 | `knowledge/00_FIRST_PRINCIPLES.md`（決策脊椎；每新增頁面前必過四題關卡） |
 | 派 subagent／選模型／驗收產出 | `governance/MODEL_DISPATCH.md`、`governance/TASK_TEMPLATES.md` |
 | 判斷「該不該／算不算完成／要不要問」 | `governance/JUDGMENT_RUBRICS.md` |
@@ -76,8 +67,8 @@
 | 動 schema／查版本規則 | `docs/architecture/SCHEMA_STRATEGY.md` |
 | 查實體定義／要不要建模 | `docs/architecture/DOMAIN_MODEL.md` |
 | 排優先序／判斷某功能該不該現在做 | `docs/architecture/ROADMAP.md`（P0–P3） |
-| 下一步做什麼／各站順序與驗收 | `docs/architecture/NEXT_PLAN-2026-08.md`（N1–N7 施工序） |
-| **工程師現在要做什麼**（附驗收指令） | `docs/architecture/ENGINEER_WORKSHEET-2026-09-14.md` |
+| 2026-08 的施工序（歷史；現行見新架構基線） | `docs/architecture/NEXT_PLAN-2026-08.md`（N1–N7） |
+| 2026-09 工程師工單（歷史，附驗收指令） | `docs/architecture/ENGINEER_WORKSHEET-2026-09-14.md` |
 | 介面複雜度與技術缺口的稽核與理由 | `docs/architecture/ENGINEER_BACKLOG-2026-09.md` |
 | 遊玩介面 UI/UX 規劃／元件規格／狀態矩陣 | `docs/design/UI_UX_PLAN-2026-09.md`（文字版）＋同名畫布 |
 | 了解已知風險與文件衝突裁決 | `docs/architecture/ARCH_REVIEW.md`、`docs/architecture/FREEZE_REVIEW-2026-07.md` |

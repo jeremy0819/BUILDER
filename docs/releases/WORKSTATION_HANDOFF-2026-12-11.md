@@ -1,5 +1,7 @@
 # 交接計畫（2026-12-11）
 
+> 已由 `WORKSTATION_HANDOFF-2026-12-26.md` 取代；環境注意事項 §6 仍適用。
+
 給下一位代理。先讀 `CLAUDE.md` 與 `governance/MODEL_DISPATCH.md`；本文件只交代這一輪的狀態、待決事項與下一步。
 全庫盤點見 `docs/architecture/REPO_STATUS-2026-12.md`。
 
