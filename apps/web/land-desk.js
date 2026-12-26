@@ -550,6 +550,7 @@
     "房價跌 10%",
     "近 30 天地震",
     "第二戶房貸成數",
+    "風險演練",
   ];
   function chips(list) {
     return (
@@ -598,25 +599,7 @@
   }
 
   function whenCore(run) {
-    var c = window.HomeCore;
-    if (c.ready()) return run();
-    if (c.failed()) return Promise.reject(new Error("core"));
-    return new Promise(function (ok, no) {
-      document.addEventListener(
-        "home-core-ready",
-        function () {
-          ok(run());
-        },
-        { once: true },
-      );
-      document.addEventListener(
-        "home-core-failed",
-        function () {
-          no(new Error("core"));
-        },
-        { once: true },
-      );
-    });
+    return window.HomeCore.whenReady().then(run);
   }
   function inputs(f) {
     return (
@@ -923,7 +906,8 @@
     }
     if (q.actions.indexOf("help") >= 0) {
       answer(text, [
-        "可以問六種事：去哪裡（縣市、鄉鎮市區、路名、座標）、那一區的行情、疊什麼圖層、改試算條件、市場情境、房市與政策。要全部一起看就說「策略摘要」。一句話可以混著問。",
+        "可以問七種事：去哪裡（縣市、鄉鎮市區、路名、座標）、那一區的行情、疊什麼圖層、" +
+          "改試算條件、市場情境、風險演練、房市與政策。要全部一起看就說「策略摘要」。一句話可以混著問。",
         chips(CHIPS),
       ]);
       return;
@@ -1069,6 +1053,10 @@
           : "這台裝置還沒有案件。填好條件按「快速評估」，再存成案件。",
         rec ? '<div class="sbx-btns"><a class="sbx-btn" href="overview.html">案件總覽</a></div>' : "",
       );
+    }
+    if (q.actions.indexOf("drill") >= 0) {
+      window.HomeDrill.start();
+      say.push("風險演練開始了，在「開發試算」下面。");
     }
     if (q.actions.indexOf("new") >= 0) {
       $("new-case").click();

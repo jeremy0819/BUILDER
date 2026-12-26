@@ -195,3 +195,7 @@ jobs:
       #   與 spatial-prototype 同一套 three 0.180 供應與預算；不接四步、不進 Pages（待核准）。
       - name: "Gate 25 — City context lab (node)"
         run: node tests/web/test_city_context_lab.mjs
+
+      # ── Gate 28：可讀性防退化（太長的行、被吞掉的錯誤只准減少；docs/architecture/ENGINEERING_REVIEW-2026-12.md §4）──
+      - name: "Gate 28 — Readability ratchet"
+        run: python tools/check_readability.py

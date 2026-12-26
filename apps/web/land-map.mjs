@@ -315,7 +315,8 @@ function style() {
         type: "vector",
         url: OFM,
         attribution:
-          '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles，資料 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>',
+          '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles，資料 ' +
+          '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>',
       },
       quakes: { type: "geojson", data: EMPTY, attribution: "地震：USGS" },
       site: { type: "geojson", data: EMPTY },
@@ -805,16 +806,14 @@ async function loadQuakes() {
         point: lngLat(f.geometry.coordinates),
       }));
     if (!state.layers.some((l) => l.kind === "quake")) return;
-    map
-      .getSource("quakes")
-      .setData({
-        type: "FeatureCollection",
-        features: list.map((q) => ({
-          type: "Feature",
-          properties: { mag: q.mag },
-          geometry: { type: "Point", coordinates: q.point },
-        })),
-      });
+    map.getSource("quakes").setData({
+      type: "FeatureCollection",
+      features: list.map((q) => ({
+        type: "Feature",
+        properties: { mag: q.mag },
+        geometry: { type: "Point", coordinates: q.point },
+      })),
+    });
     toParent({ type: "land-map-quakes", list: list.slice(0, 200).map((q) => ({ ...q, town: townAt(q.point) })) });
     report("quake", "ok");
   } catch {

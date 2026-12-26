@@ -232,6 +232,9 @@ details.adv .q input{font-size:14px}
       <div class="rgrid" id="ro-grid"></div>
     </div>
 
+    <!-- 這些數字的前提：還沒填的預設值，以及 Core 沒有反映的地方 -->
+    <div class="premises" id="premises"></div>
+
     <div class="scn" id="scn" hidden></div>
 
     <div class="cta">
@@ -241,6 +244,8 @@ details.adv .q input{font-size:14px}
     </div>
     <div class="prov" id="prov" role="status" aria-live="polite"></div>
   </section>
+
+  <section class="drill" id="drill" aria-label="風險演練"></section>
 
   <!-- 四步連動帶：同一份 result，四步各自 verbatim 取用 -->
   <details class="steps-box" id="steps-box">
@@ -291,6 +296,13 @@ details.adv .q input{font-size:14px}
   ];
 
   var 表單 = B.defaults();
+  /* 原輸入＝既有案件的完整計算輸入；動過＝使用者這次改過的欄位。沒動過的不得改寫。 */
+  var 原輸入 = null, 動過 = {};
+  function 記動過(fields){ Object.keys(fields).forEach(function(k){ 動過[k] = true; }); }
+  function 組輸入(fields){
+    var form = Object.assign({}, 表單, fields), keys = Object.keys(Object.assign({}, 動過, fields));
+    return 原輸入 ? B.editEngine(原輸入, form, keys) : B.buildEngine(form);
+  }
   var RT = null, 就緒 = false, 失敗 = false, 最新 = null, 目前pid = null, 忙 = false, 等待 = false, 快速已看 = false;
   var Home = window.HomeOnboarding;
   Home.mountIcons(document);
@@ -316,14 +328,14 @@ details.adv .q input{font-size:14px}
     $("q-adv").innerHTML = B.ADVANCED.map(欄位).join("");
     B.FIELDS.forEach(function(f){
       var el = $("f-"+f.k); if(!el) return;
-      el.addEventListener("input", function(){ 表單[f.k] = el.value; 輸入失效(); 排程試算(); });
+      el.addEventListener("input", function(){ 表單[f.k] = el.value; 動過[f.k] = true; 輸入失效(); 排程試算(); });
     });
     document.querySelectorAll("[data-seg]").forEach(function(btn){
       btn.addEventListener("click", function(){
         var g = btn.getAttribute("data-seg");
         document.querySelectorAll('[data-seg="'+g+'"]').forEach(function(b){ b.setAttribute("aria-pressed","false"); });
         btn.setAttribute("aria-pressed","true");
-        表單[g] = btn.getAttribute("data-val");
+        表單[g] = btn.getAttribute("data-val"); 動過[g] = true;
         輸入失效();
         排程試算();
       });
@@ -345,6 +357,25 @@ details.adv .q input{font-size:14px}
         + '<div class="'+cls+'">'+txt+(有&&c.u?' <span style="font-size:11px;color:var(--mute)">'+c.u+'</span>':'')+'</div>'
         + '<div class="rn">'+c.note+'</div></div>';
     }).join("");
+  }
+
+  /* ── 數字的前提：預設值不能看起來像這塊地的資料 ── */
+  function 沒填的欄位(){
+    if(原輸入) return [];
+    return B.FIELDS.filter(function(f){ return f.def > 0 && !動過[f.k]; });
+  }
+  function 畫前提(R){
+    var 沒填 = 沒填的欄位(), 說明 = [];
+    if(R && R.remaining_floor_area > 0)
+      說明.push("還有 " + fmtNum(R.remaining_floor_area) + " ㎡ 容積沒有畫進樓層。"
+        + "銷售坪數是用允建容積全部去算，營造費只算畫出來的樓層，所以投報率會偏高。");
+    if(R && 表單.mode === "全案管理" && Number(表單.土地成本) > 0)
+      說明.push("全案管理模式不計土地取得成本，你填的 " + fmtNum(Number(表單.土地成本)) + " 萬沒有算進結果。");
+    $("premises").innerHTML =
+      (沒填.length ? '<details class="sbx-more"><summary>' + 沒填.length + ' 項還是預設值，不是這塊地的資料</summary><ul>'
+        + 沒填.map(function(f){ return "<li>" + esc(f.label) + "：" + fmtNum(f.def) + " " + esc(f.unit) + "</li>"; }).join("")
+        + "</ul></details>" : "")
+      + 說明.map(function(t){ return '<p class="sbx-note">' + esc(t) + "</p>"; }).join("");
   }
 
   /* 錯誤訊息人話化已抽到 core-runtime.js——原本這裡是私有拷貝，
@@ -370,13 +401,14 @@ details.adv .q input{font-size:14px}
     if(!RT || !就緒){ 畫讀數(null); return; }
     if(忙){ 等待 = true; return; }
     忙 = true;
-    var eng = B.buildEngine(表單);
+    var eng = 組輸入();
     var token=輸入序;
     RT.recompute(eng).then(function(r){
       if(token!==輸入序){等待=true;return;}
       最新 = {engine: eng, result: r.result || {}, input_hash: r.input_hash || "", cashflow:r.cashflow||null};
       建案步驟();
       畫讀數(最新.result);
+      畫前提(最新.result);
       document.dispatchEvent(new Event("home-result"));
       $("btn-go").disabled = false;
       $("prov").innerHTML = '<b>溯源</b> input_hash '
@@ -438,7 +470,7 @@ details.adv .q input{font-size:14px}
       $("ro-grid").scrollIntoView({block:"nearest"});return;
     }
     /* Core 可用就用它的結果；不可用時只存輸入，計算欄位由 buildRecord 填 null（顯示「—」）不是 0。 */
-    var 最新或空 = 最新 || { engine: B.buildEngine(表單), result: {}, input_hash: "" };
+    var 最新或空 = 最新 || { engine: 組輸入(), result: {}, input_hash: "" };
     if (!最新或空.input_hash) {
       /* 沒有 Core 就沒有 input_hash。用明確標示「未算」的暫時識別，
          不得偽造成 sha256——那會讓假戳記混進溯源鏈。 */
@@ -465,7 +497,7 @@ details.adv .q input{font-size:14px}
   });
 
   $("btn-reset").addEventListener("click", function(){
-    表單 = B.defaults(); 輸入失效(); 畫表單(); 試算();
+    表單 = B.defaults(); 動過 = {}; if(原輸入) 記動過(表單); 輸入失效(); 畫表單(); 試算();
   });
 
   /* 示範案：降級為次要入口。點了才植入，不再開頁就塞四個案子。 */
@@ -491,19 +523,8 @@ details.adv .q input{font-size:14px}
     var rec = B.activeRecord();
     if(!rec || !rec.engine) return false;
     目前pid = rec.pid;
-    var P = rec.engine.params || {};
-    var 地上 = (rec.engine.floors||[]).filter(function(f){ return !/^B/.test(String(f.樓層||"")); }).length;
-    var 標準 = (rec.engine.floors||[]).filter(function(f){ return /^\d+F$/.test(String(f.樓層||"")); })[0];
-    表單 = {
-      案件名稱: P.案件名稱, 基地面積: P.基地面積, 人行廣場: P.人行廣場,
-      容積率: (P.容積率||0)*100, 獎勵率: (P.獎勵率||0)*100, 容積移轉: P.容積移轉,
-      公設比: (P.公設比||0)*100, 戶數: P.戶數, 住宅單價: P.住宅單價, 營造單價: P.營造單價,
-      地價: P.地價, 土地成本: P.土融土地成本,
-      地上樓層: 地上 || 7, 標準樓板: 標準 ? 標準.樓板 : null,
-      建蔽率: B.defaults().建蔽率,
-      case_type: (rec.snap && rec.snap.case_type) || "urban_renewal",
-      mode: rec.engine.mode || "全案管理"
-    };
+    原輸入 = rec.engine; 動過 = {};
+    表單 = B.formOf(rec);
     $("start-title").textContent = "調整：" + ((rec.snap && rec.snap.code_name) || "你的案件");
     $("start-sub").textContent = "調整條件後，按「更新」採用這次計算。未採用前保留原案件。";
     主動作("採用調整並前往基地 →","arrow");
@@ -528,7 +549,7 @@ details.adv .q input{font-size:14px}
   }
   $("edit-case").addEventListener("click",function(){ $("entry").hidden=false;$("entry").scrollIntoView(); });
   $("new-case").addEventListener("click",function(){
-    history.replaceState(null,"","index.html?new=1#entry");$("pm-resume").hidden=true;目前pid=null;表單=B.defaults();快速已看=false;輸入失效();畫表單();$("start-title").textContent="先快速判斷這塊地值不值得研究";
+    history.replaceState(null,"","index.html?new=1#entry");$("pm-resume").hidden=true;目前pid=null;原輸入=null;動過={};表單=B.defaults();快速已看=false;輸入失效();畫表單();$("start-title").textContent="先快速判斷這塊地值不值得研究";
     $("start-sub").textContent="先看初步結果，再決定是否儲存為案件。";$("entry").hidden=false;$("entry").scrollIntoView();試算();
   });
   window.addEventListener("hashchange",function(){if(location.hash==="#entry")$("entry").hidden=false;});
@@ -573,15 +594,32 @@ details.adv .q input{font-size:14px}
     form: function(){ return Object.assign({}, 表單); },
     pid: function(){ return 目前pid; },
     latest: function(){ return 最新; },
-    set: function(fields){ Object.assign(表單, fields); 輸入失效(); 畫表單(); $("entry").hidden=false; 試算(); },
-    run: function(fields){ return RT.recompute(B.buildEngine(Object.assign({}, 表單, fields))); }
+    set: function(fields){ Object.assign(表單, fields); 記動過(fields); 輸入失效(); 畫表單(); $("entry").hidden=false; 試算(); },
+    run: function(fields){ return RT.recompute(組輸入(fields)); },
+    engine: function(){ return 組輸入(); }
   };
 
   /* 示範街廓（home-sandbox.js）共用這一個 Core Worker，不另起一份。 */
   window.HomeCore = { runtime: function(){ return RT; }, ready: function(){ return 就緒 && !失敗; }, failed: function(){ return 失敗; } };
+  /* 等 Core 就緒再做事；啟動失敗就 reject，呼叫端要告訴使用者。 */
+  window.HomeCore.whenReady = function(){
+    if(window.HomeCore.ready()) return Promise.resolve(RT);
+    if(window.HomeCore.failed()) return Promise.reject(new Error("core-unavailable"));
+    return new Promise(function(resolve, reject){
+      document.addEventListener("home-core-ready", function(){ resolve(RT); }, {once:true});
+      document.addEventListener("home-core-failed", function(){ reject(new Error("core-unavailable")); }, {once:true});
+    });
+  };
 
   /* 別的分頁改了案件，這裡跟著動（連動不只在同一頁內）。 */
-  B.onChange(function(){ if(有既有){ 畫四步(); } });
+  B.onChange(function(rec){
+    if(!有既有) return;
+    /* 別的分頁改了這個案件的輸入：以新的為底重算，免得存檔時蓋回舊的。 */
+    if(rec && rec.pid === 目前pid && rec.engine && JSON.stringify(rec.engine) !== JSON.stringify(原輸入)){
+      原輸入 = rec.engine; 輸入失效(); 試算();
+    }
+    畫四步();
+  });
 })();
 </script>
 <script src="demo-block.js"></script>
@@ -591,4 +629,5 @@ details.adv .q input{font-size:14px}
 <script src="land-sources.js"></script>
 <script src="land-assistant.js"></script>
 <script src="home-sandbox.js"></script>
+<script src="risk-drill.js"></script>
 <script src="land-desk.js"></script>

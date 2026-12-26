@@ -70,6 +70,7 @@ check("layers, topics and commands", () => {
   assert.deepEqual(ask("危老 同意門檻").topics, ["paths"]);
   assert.deepEqual(ask("我的案件").actions, ["cases"]);
   assert.deepEqual(ask("可以做嗎").metrics, ["verdict"]);
+  assert.deepEqual([ask("風險演練").actions, ask("有哪些風險").actions], [["drill"], ["drill"]]);
 });
 check("every example chip and the placeholder are understood", () => {
   const chips = JSON.parse(/var CHIPS = (\[[^\]]+\])/.exec(desk)[1]).concat(/placeholder="例：([^"]+)"/.exec(html)[1]);

@@ -4,14 +4,14 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2026-12-26｜main `f874f8b` 實測基準）
+> ### 現況（2026-12-26｜main `6b4b507`＋工程審查分支）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|
 > | CORE_VERSION | **0.6.0** | `grep CORE_VERSION core/redcf/_version.py` |
 > | 最新 release tag | **os-v0.6.0** | `git tag -l \| tail -1` |
 > | 凍結 schema | **24 檔** | `python tools/check_schema_freeze.py` |
-> | CI Gate steps | **28 steps**（27 個 Gate 編號） | `grep -c 'name: "Gate' .github/workflows/ci.yml` |
+> | CI Gate steps | **29 steps**（28 個 Gate 編號） | `grep -c 'name: "Gate' .github/workflows/ci.yml` |
 >
 > **新架構基線（使用者 2026-12-26 裁決）**：BUILDER＝土地策略工作平台。首頁是全台灣 3D 地圖＋一張策略卡
 > （對話框、這塊地、開發試算、房市），流程為 選地 → 基地分析 → 開發試算 → 策略判斷。
@@ -20,7 +20,11 @@
 >
 > **下一步**：P0-1 法規待確認狀態 → P0-2 圖層資料可信度 → P0-3 基地計算精度 → P1。**這個階段不加圖層。**
 >
-> **已知陷阱**：`params.建融利率` 會被 Core 默默忽略，要放在 `params.財務覆寫`；容積率沒填時用預設 300% 計算；
+> **每次改動先過檢查表**（使用者 2026-12-26 指定的優化方式）：`docs/architecture/ENGINEERING_REVIEW-2026-12.md` §4。
+> 畫面上每句話都要指得出程式或資料來源；算不出來就寫算不出來；不准用「AI 分析／精準預測／成功率」這類沒有根據的說法。
+>
+> **已知陷阱**：**樓層畫得少，投報率反而高**（銷售坪數用允建容積算，審查 E1，公式待使用者決定）；同意門檻 80% 與 75% 並存（E5，待核對條文）；
+> `params.建融利率` 會被 Core 默默忽略，要放在 `params.財務覆寫`；容積率沒填時用預設 300% 計算；
 > 對話框是固定規則，不得稱為 AI；3D 建物高度不得拿來推導可建容積。
 >
 > **已出貨**：M4 決策引擎 → M5 WORKFLOW → M5.5 瀏覽器內 Core（Pyodide）→ M6 STRATEGIST → M7 CASE OS →
@@ -56,6 +60,7 @@
 | 要做的事 | 讀哪份 |
 |---|---|
 | **新架構基線／四層分工／P0–P1 施工單與驗收** | `docs/architecture/LAND_STRATEGY_BASELINE.md` |
+| **改任何畫面或計算前的檢查表／各儀表板的已知問題** | `docs/architecture/ENGINEERING_REVIEW-2026-12.md`（§4 必過，§1 是問題清單） |
 | 土地圖資連到哪裡、送出什麼、行情怎麼統計 | `docs/architecture/ADR_LIVE_LAND_MAP.md` |
 | 產品第一性原理／四層決策框架／新頁面關卡 | `knowledge/00_FIRST_PRINCIPLES.md`（決策脊椎；每新增頁面前必過四題關卡） |
 | 派 subagent／選模型／驗收產出 | `governance/MODEL_DISPATCH.md`、`governance/TASK_TEMPLATES.md` |

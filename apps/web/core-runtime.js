@@ -77,6 +77,8 @@
       allocate: function (engine, product, beforeMap) {
         return request({ type: "allocate", engine: engine, product: product, beforeMap: beforeMap });
       },
+      drillDeck: function (seed) { return request({ type: "drill-deck", seed: seed }); },
+      drill: function (engine, steps) { return request({ type: "drill", engine: engine, steps: steps }); },
       terminate: function () { fail("計算已取消", false); }
     };
   }

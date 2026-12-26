@@ -1174,7 +1174,8 @@
         row("權值比例，依都更條例 §56", pct(mine.value_share)) +
         row("地主分回總額", num(r.owner_return_value) + " 萬元") +
         "</div>" +
-        '<details class="sbx-more"><summary>各類住戶的分回</summary><table class="sbx-table"><caption>單位：萬元</caption><thead><tr><th scope="col">住戶</th><th scope="col">戶數</th><th scope="col">更新前</th><th scope="col">分回</th></tr></thead><tbody>' +
+        '<details class="sbx-more"><summary>各類住戶的分回</summary><table class="sbx-table"><caption>單位：萬元</caption>' +
+        '<thead><tr><th scope="col">住戶</th><th scope="col">戶數</th><th scope="col">更新前</th><th scope="col">分回</th></tr></thead><tbody>' +
         D.groups
           .map(function (g) {
             var a = alloc[g.members[0]] || {},

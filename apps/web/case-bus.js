@@ -114,6 +114,44 @@
     };
   }
 
+  /* 案件的計算輸入 → 首頁表單。表單只有這幾欄，案件的輸入比表單多。 */
+  function formOf(rec) {
+    var P = rec.engine.params || {}, floors = rec.engine.floors || [];
+    var name = function (f) { return String(f.樓層 || ""); };
+    var above = floors.filter(function (f) { return !/^B/.test(name(f)); }).length;
+    var typical = floors.filter(function (f) { return /^\d+F$/.test(name(f)); })[0];
+    var percent = function (v) { return Math.round((v || 0) * 1e6) / 1e4; };
+    return {
+      案件名稱: P.案件名稱, 基地面積: P.基地面積, 人行廣場: P.人行廣場,
+      容積率: percent(P.容積率), 獎勵率: percent(P.獎勵率), 公設比: percent(P.公設比),
+      容積移轉: P.容積移轉, 戶數: P.戶數, 住宅單價: P.住宅單價, 營造單價: P.營造單價,
+      地價: P.地價, 土地成本: P.土融土地成本,
+      地上樓層: above || 7, 標準樓板: typical ? typical.樓板 : null, 建蔽率: defaults().建蔽率,
+      case_type: (rec.snap && rec.snap.case_type) || "urban_renewal",
+      mode: rec.engine.mode || "全案管理"
+    };
+  }
+
+  /* 修改既有案件：只換 keys 列出的欄位，其餘原樣保留。
+     不能用 buildEngine 重組——清冊、店舖、車位、逐層樓板、財務覆寫都不在表單上，重組就會被清掉。 */
+  function editEngine(engine, form, keys) {
+    var next = JSON.parse(JSON.stringify(engine)), built = buildEngine(form);
+    var touched = function (k) { return keys.indexOf(k) >= 0; };
+    var sameHouseholds = next.params.權變戶數 === next.params.戶數;
+    keys.forEach(function (k) {
+      var param = k === "土地成本" ? "土融土地成本" : k;
+      if (k === "mode" || k === "case_type") next[k] = built[k];
+      else if (param in built.params) next.params[param] = built.params[param];
+    });
+    if (touched("戶數") && sameHouseholds) next.params.權變戶數 = built.params.戶數;
+    /* 只有改到樓層數或標準層，才以標準樓層表取代原本的逐層樓板；舊的面積表計入容積也就不再對應。 */
+    if (touched("地上樓層") || touched("標準樓板") || (touched("建蔽率") && !form.標準樓板)) {
+      next.floors = built.floors;
+      delete next.params.面積表計入容積;
+    }
+    return next;
+  }
+
   /* Core 輸出 → 案件紀錄。整個 OS 只有這一個地方決定紀錄長什麼樣。 */
   var VIEW_KEYS = ["baseline_far", "allow_floor_area", "used_floor_area", "remaining_floor_area",
     "saleable_area", "efficiency_ratio", "total_sales", "shared_cost", "shared_cost_ratio",
@@ -515,7 +553,7 @@
   var api = {
     BASIC: BASIC, ADVANCED: ADVANCED, FIELDS: FIELDS, STEP_ORDER: STEP_ORDER,
     VIEW_KEYS: VIEW_KEYS, DERIVED_OUTPUTS: DERIVED_OUTPUTS,
-    defaults: defaults, buildEngine: buildEngine, buildRecord: buildRecord,
+    defaults: defaults, buildEngine: buildEngine, formOf: formOf, editEngine: editEngine, buildRecord: buildRecord,
     decisionBinds: decisionBinds, BIND_NOTE: BIND_NOTE,
     buildSandboxBridge: buildSandboxBridge, syncSandboxBridge: syncSandboxBridge,
     BRIDGE_KEY: BRIDGE_KEY, BRIDGE_OPTOUT_KEY: BRIDGE_OPTOUT,

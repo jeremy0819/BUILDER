@@ -165,6 +165,33 @@ body.sbx-home{
 .sbx-table thead th{font-size:13px;font-weight:400;color:var(--mute)}
 .sbx-table .neg{color:var(--over)}
 .sbx-table tr.sel th{font-weight:700}.sbx-table tr.sel td,.sbx-table tr.sel th{color:var(--studio-orange)}
+
+/* ── 風險演練 ── */
+.premises ul{margin:0;padding-left:1.2em;font-size:15px;line-height:1.7;color:var(--mute)}
+.drill{margin-top:28px;scroll-margin-top:72px;border-top:1px solid var(--line)}
+.drill p{font-size:15px;line-height:1.65}
+.drill #drill-title{margin-top:24px;scroll-margin-top:92px}
+.drill #drill-title:focus{outline:none}
+.drill-path{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:14px 0 0;padding:0;list-style:none}
+.drill-path li{padding-top:8px;border-top:4px solid var(--line);font-size:14px;color:var(--mute)}
+.drill-path li[data-state=done]{border-color:var(--accent)}
+.drill-path li[data-state=now]{border-color:var(--act);color:var(--ink);font-weight:700}
+.drill-event{margin:22px 0 0;font-size:20px;line-height:1.35;font-weight:700}
+.drill .drill-why{margin:6px 0 0}
+.drill-size{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;font-size:15px}
+.drill-size input{width:88px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:600 18px/1.2 var(--num);text-align:right}
+.drill-size input[aria-invalid=true]{border-color:var(--over)}
+.drill #drill-size-note{margin-top:6px;font-size:14px}
+.drill .drill-now{margin:16px 0 0}
+.drill-now b{font:600 18px/1.3 var(--num)}
+.drill-choices{display:grid;gap:10px;margin-top:12px}
+.drill-choice{appearance:none;display:grid;gap:4px;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.drill-choice:hover{border-color:var(--act)}
+.drill-choice>b{font-size:17px}
+.drill-choice>span{font-size:14px;line-height:1.55;color:var(--mute)}
+.drill-choice>.neg{color:var(--over);font-weight:600}
+.drill-choice>strong{margin-top:4px;font:600 18px/1.3 var(--num)}
+.drill-choice small{margin-left:10px;font-size:15px;font-weight:600;color:var(--mute)}
 .sbx-list{margin:8px 0 0;padding-left:20px;font-size:15px;line-height:1.7}
 .sbx-news{list-style:none;padding:0}
 .sbx-news li{padding:12px 0;border-bottom:1px solid var(--line)}

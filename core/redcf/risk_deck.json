@@ -1,0 +1,155 @@
+{
+  "_note": "風險演練的事件牌。題材取自《整合人》V4 沙盤。size 與對策的幅度都是演練假設：不是發生機率、不是預測，也沒有經過真實案件校準。Core 只負責套用後重算。",
+  "deck_version": "0.1.0",
+  "stages": ["整合", "審議", "融資", "施工", "銷售"],
+  "events": [
+    {
+      "id": "holdup", "stage": "整合", "title": "最後一戶要求加碼", "concept": "釘子戶 hold-up",
+      "why": "越接近門檻，剩下的每一戶越關鍵，議價力也越大。給了一戶，其他戶會要求比照。",
+      "size": 30, "unit": "%", "max": 100, "size_label": "全體拆遷補償增加",
+      "effects": [{"at": "finance", "param": "拆補每戶", "op": "percent", "per": 1}],
+      "responses": [
+        {"id": "match", "label": "全體比照加碼", "assume": "照單全收"},
+        {"id": "hold", "label": "條件公開一致，不加碼", "assume": "補償不變", "relief": 1,
+         "unmodelled": "整合會拖長，也可能談不成。Core 沒有整合期的時間成本。"}
+      ]
+    },
+    {
+      "id": "withdraw", "stage": "整合", "title": "同意書被撤回", "concept": "偏好雪崩",
+      "why": "一戶反悔，常會帶動鄰居跟著動搖。先動搖的多半是還在觀望的人。",
+      "unmodelled": "這件事影響的是能不能過門檻，不是投報率。Core 不替它編一個數字。",
+      "responses": [
+        {"id": "revisit", "label": "先回訪已同意的鄰戶", "todo": "列出撤回戶的左右鄰與親族，本週逐戶回訪並留下紀錄。"},
+        {"id": "openbook", "label": "開說明會，把數字攤開", "todo": "準備一頁說明：每戶分回怎麼算、跟上次差在哪、資料來源是什麼。"}
+      ]
+    },
+    {
+      "id": "rival", "stage": "整合", "title": "另一家建商也在談", "concept": "競合賽局",
+      "why": "同一批地主，對手也在搶。跟進條件要花錢，不跟進要花時間。",
+      "size": 25, "unit": "%", "max": 100, "size_label": "租金補貼跟進增加",
+      "effects": [{"at": "finance", "param": "月租金每戶", "op": "percent", "per": 1}],
+      "responses": [
+        {"id": "follow", "label": "跟進對手的租金補貼", "assume": "照對手條件給"},
+        {"id": "trust", "label": "不跟進，用信託與續建承諾回應", "assume": "租金補貼不變", "relief": 1,
+         "unmodelled": "會不會有人被挖走，Core 算不出來。", "todo": "把信託、續建與完工保證的條件寫成一頁，附上簽約對象。"}
+      ]
+    },
+    {
+      "id": "bonus_cut", "stage": "審議", "title": "容積獎勵被砍", "concept": "容積獎勵",
+      "why": "審議委員沒有全數採納獎勵項目。可建量變少，已經畫好的樓層可能超出容積。",
+      "size": 10, "unit": "個百分點", "max": 50, "size_label": "獎勵率減少",
+      "effects": [{"at": "params", "param": "獎勵率", "op": "add", "per": -0.01}],
+      "responses": [
+        {"id": "keep", "label": "樓層先不改", "assume": "量體不變"},
+        {"id": "trim", "label": "縮小上面的樓層", "assume": "縮到容積剛好不超出", "effects": [{"at": "floors", "op": "fit_allowed"}],
+         "todo": "請建築師重排標準層，確認縮小後的戶型還賣得掉。"}
+      ]
+    },
+    {
+      "id": "review_delay", "stage": "審議", "title": "都審要求大改，拖了一年", "concept": "審議時程風險",
+      "why": "審議有不確定性。時間本身不在 Core 的公式裡，但這段期間營造單價不會停在原地。",
+      "size": 5, "unit": "%", "max": 40, "size_label": "拖延期間營造單價上漲",
+      "effects": [{"at": "params", "param": "營造單價", "op": "percent", "per": 1}],
+      "responses": [
+        {"id": "wait", "label": "照意見修正，等下一次會議", "assume": "漲幅全部承受"},
+        {"id": "consult", "label": "送件前先做諮詢會議", "assume": "拖延減半，漲幅也減半", "relief": 0.5,
+         "todo": "送件前列出委員可能關心的項目：交通、日照、開放空間、鄰棟。"}
+      ]
+    },
+    {
+      "id": "valuation", "stage": "審議", "title": "地主質疑更新前估價", "concept": "估價爭議",
+      "why": "三家估價對更新前價值看法不同，地主覺得被低估，信任就往下掉。",
+      "unmodelled": "全案投報率不變，變的是每一戶分到多少。要有逐戶清冊才算得出來。",
+      "responses": [
+        {"id": "roster", "label": "先把逐戶清冊補齊", "todo": "存成案件後，在基地頁填入每戶的更新前價值，再看逐戶分配。"},
+        {"id": "third", "label": "請估價師到場說明", "todo": "請估價師說明三件事：比較案例、調整項目、為什麼跟市價不同。"}
+      ]
+    },
+    {
+      "id": "hearing", "stage": "審議", "title": "公聽會通知有瑕疵", "concept": "正當行政程序",
+      "why": "送達或聽證程序不完整，核定可能被撤銷重來。這不是花錢能補的。",
+      "unmodelled": "代價是整個流程重跑。Core 沒有重跑的時間成本。",
+      "responses": [
+        {"id": "audit", "label": "立刻盤點送達紀錄", "todo": "逐戶核對通知的送達日期、方式與回執，缺的補辦。"},
+        {"id": "redo", "label": "主動重辦一次", "todo": "先確認重辦會影響哪些已完成的程序，再排日期。"}
+      ]
+    },
+    {
+      "id": "rate_up", "stage": "融資", "title": "貸款利率上升", "concept": "資金成本",
+      "why": "建築融資多半是機動利率。利率一動，整個工期的利息都跟著變。",
+      "size": 1, "unit": "個百分點", "max": 5, "step": 0.25, "size_label": "建融與土融利率增加",
+      "effects": [
+        {"at": "finance", "param": "建融利率", "op": "add", "per": 0.01},
+        {"at": "finance", "param": "土融利率", "op": "add", "per": 0.01}
+      ],
+      "responses": [
+        {"id": "float", "label": "維持機動利率", "assume": "升幅全部承受"},
+        {"id": "fix", "label": "簽約時談利率上限", "assume": "改付 0.3 個百分點的代價", "relief": 1,
+         "effects": [{"at": "finance", "param": "建融利率", "op": "add", "amount": 0.003}],
+         "todo": "詢問兩家以上銀行的利率上限條件與費用。"}
+      ]
+    },
+    {
+      "id": "trust_delay", "stage": "融資", "title": "信託撥款卡住", "concept": "信託機制",
+      "why": "查核文件不齊，銀行就不撥款。工地停著，利息和地主的租金補貼照付。",
+      "size": 6, "unit": "個月", "max": 36, "size_label": "資金多占用",
+      "effects": [
+        {"at": "finance", "param": "建融年期", "op": "add", "per": 0.08333333333333333},
+        {"at": "finance", "param": "安置月數", "op": "add", "per": 1}
+      ],
+      "responses": [
+        {"id": "absorb", "label": "等文件補齊", "assume": "延誤全部承受"},
+        {"id": "schedule", "label": "撥款條件寫進工程進度表", "assume": "延誤減半", "relief": 0.5,
+         "todo": "每一期撥款要哪些文件、誰負責、提前幾天備齊，列成一張表。"}
+      ]
+    },
+    {
+      "id": "cost_up", "stage": "施工", "title": "營造成本上漲", "concept": "發包風險",
+      "why": "缺工與材料漲價會直接反映在發包價。營造是共同負擔裡最大的一塊。",
+      "size": 15, "unit": "%", "max": 80, "size_label": "營造單價上漲",
+      "effects": [{"at": "params", "param": "營造單價", "op": "percent", "per": 1}],
+      "responses": [
+        {"id": "accept", "label": "照新價格發包", "assume": "漲幅全部承受"},
+        {"id": "lumpsum", "label": "提早談總價承包", "assume": "改付 5% 的風險溢價", "relief": 1,
+         "effects": [{"at": "params", "param": "營造單價", "op": "percent", "amount": 5}],
+         "todo": "確認總價合約的物價調整條款，沒寫清楚等於沒有鎖定。"}
+      ]
+    },
+    {
+      "id": "build_delay", "stage": "施工", "title": "工期延誤", "concept": "工期風險",
+      "why": "地下室開挖、鄰損或缺工都會拖工期。每多一個月，都多付一個月利息和租金補貼。",
+      "size": 12, "unit": "個月", "max": 48, "size_label": "工期增加",
+      "effects": [
+        {"at": "finance", "param": "建融年期", "op": "add", "per": 0.08333333333333333},
+        {"at": "finance", "param": "安置月數", "op": "add", "per": 1}
+      ],
+      "responses": [
+        {"id": "slip", "label": "接受延後完工", "assume": "延誤全部承受"},
+        {"id": "rush", "label": "趕工", "assume": "工期追回，營造單價多 3%", "relief": 1,
+         "effects": [{"at": "params", "param": "營造單價", "op": "percent", "amount": 3}]}
+      ]
+    },
+    {
+      "id": "price_drop", "stage": "銷售", "title": "房價下跌", "concept": "市場風險",
+      "why": "從整合到交屋要好幾年，賣的時候不一定是現在的價格。這是壓力測試，不是預測。",
+      "size": 10, "unit": "%", "max": 60, "size_label": "住宅單價下跌",
+      "effects": [{"at": "params", "param": "住宅單價", "op": "percent", "per": -1}],
+      "responses": [
+        {"id": "sell", "label": "照市價賣", "assume": "跌幅全部承受"},
+        {"id": "hold", "label": "晚一年賣，賭價格回來一半", "assume": "跌幅減半，多付 12 個月建融利息", "relief": 0.5,
+         "effects": [{"at": "finance", "param": "建融年期", "op": "add", "amount": 1}]}
+      ]
+    },
+    {
+      "id": "slow_sales", "stage": "銷售", "title": "賣得比預期慢", "concept": "去化風險",
+      "why": "房子蓋好了，錢還沒回來。這裡只算多付的建融利息，不是完整的銷售現金流。",
+      "size": 12, "unit": "個月", "max": 48, "size_label": "銷售回收延後",
+      "effects": [{"at": "finance", "param": "建融年期", "op": "add", "per": 0.08333333333333333}],
+      "responses": [
+        {"id": "wait", "label": "維持售價，慢慢賣", "assume": "延後全部承受"},
+        {"id": "push", "label": "加碼代銷", "assume": "延後減半，代銷費多 1 個百分點", "relief": 0.5,
+         "effects": [{"at": "finance", "param": "代銷費率", "op": "add", "amount": 0.01}]}
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 # 交接計畫（2026-12-26）
 
-給下一位代理。先讀 `CLAUDE.md`、`governance/MODEL_DISPATCH.md`，再讀 `docs/architecture/LAND_STRATEGY_BASELINE.md`（新架構基線與施工單）。
+給下一位代理。先讀 `CLAUDE.md`、`governance/MODEL_DISPATCH.md`，再讀 `docs/architecture/LAND_STRATEGY_BASELINE.md`（新架構基線與施工單）、
+`docs/architecture/ENGINEERING_REVIEW-2026-12.md`（已知問題，以及每次改動都要過的檢查表）。
 本文件只交代現況、下一步與待決事項；取代 `WORKSTATION_HANDOFF-2026-12-11.md`。
 
 ## 1. 一句話
@@ -12,8 +13,9 @@
 | 位置 | 內容 | 狀態 |
 |---|---|---|
 | `main` `f874f8b` | 土地策略儀表板首頁 | 2026-12-26 已部署到 https://jeremy0819.github.io/BUILDER/ 。GitHub 回報部署成功；**雲端環境連不到 `github.io`，正式網址的畫面還沒有人確認** |
-| `claude/land-baseline-handoff` | 本文件、新基線文件、`CLAUDE.md` 現況更新 | 只有文件，不觸發部署 |
-| `claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| `main` `6b4b507` | 交接文件、新基線、`local_calibration/` 取消追蹤 | 已合併 |
+| `claude/engineer-critique` | 工程審查、首頁風險演練、修正「從首頁改舊案件會清掉清冊」、可讀性檢查 | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `429aeb9` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；
@@ -23,7 +25,8 @@
 
 | 順序 | 工作 | 為什麼排這裡 |
 |---|---|---|
-| 1 | **P0-1 法規待確認狀態** | 現在沒填容積率也用預設 300% 算出結果，旁邊沒有標示。這是最容易讓人做錯決定的地方 |
+| 0 | **審查 E1：銷售坪數口徑** | 樓層從 7 層改成 1 層，投報率從 159% 變 306%。使用者同意才動公式，要升版 0.7.0 |
+| 1 | **P0-1 法規待確認狀態** | 首頁已列出哪些還是預設值；還缺狀態、來源與日期 |
 | 2 | **P0-2 圖層資料可信度** | 只動 `land-sources.js` 與圖例，風險低；四層缺日期 |
 | 3 | **P0-3 基地計算精度** | 把面積計算從地圖頁移到 Core；描繪不得蓋掉謄本面積 |
 | 4 | P1-1 Core 參數守衛 | P1-2 的前置：Core 現在會默默忽略放錯位置的利率 |
@@ -39,9 +42,10 @@
    但舊提交與標籤 `os-v0.5.0`、`os-v0.6.0` 仍含這份檔案。清除要改寫歷史、強制推送、重建標籤，所有 clone 重新取得。目前沒有 fork。
 2. 銷售速度的定義（基線文件 §6 第 1 項）。
 3. 是否把四層分工寫進 `ARCHITECTURE.md` 成為 D7。
-4. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
-5. `law_db` 危老時程獎勵、總量上限、申請期限由誰核對官方條文（`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`）。
-6. 要不要向國土測繪中心申請逐筆地籍與都市計畫分區圖磚。公開服務沒有這兩項。
+4. 審查 E1 的公式怎麼改、E5 的同意門檻以哪個條文為準（`ENGINEERING_REVIEW-2026-12.md` §5）。
+5. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
+6. `law_db` 危老時程獎勵、總量上限、申請期限由誰核對官方條文（`docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md`）。
+7. 要不要向國土測繪中心申請逐筆地籍與都市計畫分區圖磚。公開服務沒有這兩項。
 
 ## 5. 定期工作
 
@@ -53,15 +57,15 @@
 export PYTHON=python3 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
 python tools/prepare_spatial_prototype.py   # 含 MapLibre
 python tools/prepare_pyodide.py
-python -m pytest -q                         # 317 passed
+python -m pytest -q                         # 372 passed
 for f in tests/web/*.mjs; do node "$f" || break; done   # 28 支
-node tools/browser/verify_land.mjs          # 42 passed
+node tools/browser/verify_land.mjs          # 59 passed
 node tools/browser/verify_home.mjs          # 100 passed
 node tools/browser/verify_pages.mjs         # 67 passed
 bash check_no_real_names.sh
 ```
 
-其餘以 `.github/workflows/ci.yml` 為準（28 個 Gate 步驟、27 個 Gate 編號）。CI 一輪約 12 分鐘。
+其餘以 `.github/workflows/ci.yml` 為準（29 個 Gate 步驟、28 個 Gate 編號）。CI 一輪約 12 分鐘。
 
 ## 7. 環境注意事項（雲端代理）
 

@@ -1,0 +1,254 @@
+{
+ "apps/web/briefing.html": {
+  "long_lines": 1
+ },
+ "apps/web/builder-studio.css": {
+  "long_lines": 13
+ },
+ "apps/web/case-bus.js": {
+  "long_lines": 1,
+  "swallowed_errors": 6
+ },
+ "apps/web/case-store.js": {
+  "swallowed_errors": 1
+ },
+ "apps/web/core-runtime.js": {
+  "swallowed_errors": 1
+ },
+ "apps/web/dashboard.html": {
+  "long_lines": 16,
+  "swallowed_errors": 14
+ },
+ "apps/web/data-notices.css": {
+  "long_lines": 2
+ },
+ "apps/web/data-status.js": {
+  "long_lines": 6
+ },
+ "apps/web/evaluator.html": {
+  "long_lines": 11,
+  "swallowed_errors": 2
+ },
+ "apps/web/evidence-ledger.js": {
+  "long_lines": 5
+ },
+ "apps/web/executive-dashboard.css": {
+  "long_lines": 12
+ },
+ "apps/web/executive-dashboard.html": {
+  "long_lines": 9
+ },
+ "apps/web/executive-dashboard.js": {
+  "long_lines": 20
+ },
+ "apps/web/guide.html": {
+  "long_lines": 5,
+  "swallowed_errors": 2
+ },
+ "apps/web/home-onboarding.css": {
+  "long_lines": 1
+ },
+ "apps/web/home-onboarding.js": {
+  "long_lines": 5
+ },
+ "apps/web/home-sandbox.css": {
+  "long_lines": 6
+ },
+ "apps/web/index.html": {
+  "long_lines": 8,
+  "swallowed_errors": 1
+ },
+ "apps/web/land-map.css": {
+  "long_lines": 4
+ },
+ "apps/web/land-map.html": {
+  "long_lines": 1
+ },
+ "apps/web/land-sources.js": {
+  "long_lines": 6
+ },
+ "apps/web/local-diagnostics.js": {
+  "long_lines": 1,
+  "swallowed_errors": 1
+ },
+ "apps/web/meeting-brief.css": {
+  "long_lines": 2
+ },
+ "apps/web/meeting-brief.js": {
+  "long_lines": 3
+ },
+ "apps/web/meeting.html": {
+  "long_lines": 5
+ },
+ "apps/web/os-shell.js": {
+  "long_lines": 1,
+  "swallowed_errors": 4
+ },
+ "apps/web/os-simulator.html": {
+  "long_lines": 6,
+  "swallowed_errors": 5
+ },
+ "apps/web/os-unified.css": {
+  "long_lines": 1
+ },
+ "apps/web/overview.html": {
+  "long_lines": 11
+ },
+ "apps/web/overview.js": {
+  "long_lines": 5,
+  "swallowed_errors": 1
+ },
+ "apps/web/pm-workflow.css": {
+  "long_lines": 15
+ },
+ "apps/web/product-planning.js": {
+  "long_lines": 5
+ },
+ "apps/web/report.html": {
+  "long_lines": 6
+ },
+ "apps/web/scenario-compare.css": {
+  "long_lines": 2
+ },
+ "apps/web/scenario-compare.js": {
+  "long_lines": 3
+ },
+ "apps/web/simulator.html": {
+  "long_lines": 17,
+  "swallowed_errors": 4
+ },
+ "apps/web/site-intake.css": {
+  "long_lines": 5
+ },
+ "apps/web/site-intake.js": {
+  "long_lines": 12
+ },
+ "apps/web/site-massing.css": {
+  "long_lines": 7
+ },
+ "apps/web/site-massing.js": {
+  "long_lines": 6
+ },
+ "apps/web/spatial-stage.js": {
+  "long_lines": 1
+ },
+ "apps/web/stepnav.js": {
+  "long_lines": 1,
+  "swallowed_errors": 2
+ },
+ "apps/web/strategy-workspace.css": {
+  "long_lines": 16
+ },
+ "apps/web/strategy-workspace.js": {
+  "long_lines": 12
+ },
+ "apps/web/studio-theme.js": {
+  "swallowed_errors": 1
+ },
+ "apps/web/whitepaper.html": {
+  "long_lines": 7
+ },
+ "apps/web/workflow-mount.js": {
+  "long_lines": 1
+ },
+ "apps/web/workflow-panels.css": {
+  "long_lines": 7
+ },
+ "apps/web/workflow-panels.js": {
+  "long_lines": 7
+ },
+ "apps/web/workspace.html": {
+  "long_lines": 3,
+  "swallowed_errors": 1
+ },
+ "tests/test_golden.py": {
+  "swallowed_errors": 1
+ },
+ "tests/web/test_activity_wiring.mjs": {
+  "swallowed_errors": 1
+ },
+ "tests/web/test_development_intake.mjs": {
+  "long_lines": 2
+ },
+ "tests/web/test_home_onboarding.mjs": {
+  "long_lines": 1
+ },
+ "tests/web/test_land_map.mjs": {
+  "long_lines": 3
+ },
+ "tests/web/test_planning_session.mjs": {
+  "long_lines": 2
+ },
+ "tests/web/test_player_feedback.mjs": {
+  "long_lines": 5
+ },
+ "tests/web/test_pm_workflow.mjs": {
+  "long_lines": 1
+ },
+ "tests/web/test_strategy_security.mjs": {
+  "long_lines": 2
+ },
+ "tests/web/test_viewfinder_waterfall.mjs": {
+  "long_lines": 1
+ },
+ "tests/web/test_workflow_panels.mjs": {
+  "long_lines": 13
+ },
+ "tools/browser/verify.mjs": {
+  "long_lines": 22
+ },
+ "tools/browser/verify_city_context.mjs": {
+  "long_lines": 5
+ },
+ "tools/browser/verify_dashboard.mjs": {
+  "long_lines": 9
+ },
+ "tools/browser/verify_home.mjs": {
+  "long_lines": 15
+ },
+ "tools/browser/verify_pages.mjs": {
+  "long_lines": 12
+ },
+ "tools/browser/verify_scenario_compare.mjs": {
+  "long_lines": 2
+ },
+ "tools/browser/verify_spatial.mjs": {
+  "long_lines": 3
+ },
+ "tools/build_price_index.py": {
+  "long_lines": 1
+ },
+ "tools/check_readability.py": {
+  "swallowed_errors": 1
+ },
+ "tools/city-context-lab/fixture.mjs": {
+  "long_lines": 2
+ },
+ "tools/city-context-lab/index.html": {
+  "long_lines": 10
+ },
+ "tools/city-context-lab/lab.css": {
+  "long_lines": 17
+ },
+ "tools/city-context-lab/lab.mjs": {
+  "long_lines": 3
+ },
+ "tools/city-context-lab/stage.html": {
+  "long_lines": 1
+ },
+ "tools/city-context-lab/stage.mjs": {
+  "long_lines": 5
+ },
+ "tools/spatial-prototype/fixture.mjs": {
+  "long_lines": 1
+ },
+ "tools/spatial-prototype/index.html": {
+  "long_lines": 5
+ },
+ "tools/spatial-prototype/lab.css": {
+  "long_lines": 11
+ },
+ "tools/spatial-prototype/lab.mjs": {
+  "long_lines": 3
+ }
+}

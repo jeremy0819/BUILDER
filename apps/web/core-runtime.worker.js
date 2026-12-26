@@ -78,6 +78,19 @@ self.onmessage = (e) => {
         "json.dumps({'dashboard': query_dashboard(**json.loads(_dashboard_json))})");
       post("result", Object.assign({ id: m.id }, JSON.parse(out)));
     } catch (err) { post("result", { id: m.id, error: String((err && err.message) || err) }); }
+  } else if (m.type === "drill" || m.type === "drill-deck") {
+    // 風險演練：抽牌、套用幅度與重算都在 core/redcf/risk_drill.py，Worker 只搬運。
+    if (!ready) { post("result", { id: m.id, error: "core-not-ready" }); return; }
+    try {
+      pyodide.globals.set("_drill_json", JSON.stringify({ engine: m.engine, steps: m.steps, seed: m.seed }));
+      const call = m.type === "drill"
+        ? "json.dumps({'drill': run_risk_drill(_dq['engine'], _dq['steps'])})"
+        : "json.dumps({'deck': load_risk_deck(), 'drawn': draw_risk_events(_dq['seed'])})";
+      const out = pyodide.runPython(
+        "from core.redcf.risk_drill import draw_risk_events, load_risk_deck, run_risk_drill\n" +
+        "_dq = json.loads(_drill_json)\n" + call);
+      post("result", Object.assign({ id: m.id }, JSON.parse(out)));
+    } catch (err) { post("result", { id: m.id, error: String((err && err.message) || err) }); }
   } else if (m.type === "today") {
     // M7.2 Watchtower：「今天要做什麼」——同一份 core/redcf.build_today（逾期/風險窗判準只有一套）
     if (!ready) { post("result", { id: m.id, error: "core-not-ready" }); return; }

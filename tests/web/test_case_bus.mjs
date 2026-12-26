@@ -280,5 +280,23 @@ ok(/function openNewCase\(\)\{ location.href="index.html\?new=1#entry"; \}/.test
 ok(!/面積表計入容積\s*:/.test(dashboardSrc),
    "Dashboard 不再私算允建容積並塞回 Core 輸入");
 
+// ── 首頁修改既有案件：沒動過的欄位一個位元都不能變 ─────────────────
+// 2026-12-26 前首頁會用表單重組整份輸入，清掉清冊、店舖、車位與財務覆寫，投報率跟著變，畫面沒有提示。
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const cases = {};
+for (const file of ["demo-cases.js", "demo-case.js"]) new Function("self", readFileSync(join(root, "apps/web", file), "utf8"))(cases);
+const saved = [].concat(cases.DEMO_CASES || [], cases.DEMO_CASE ? [cases.DEMO_CASE] : []);
+ok(saved.length >= 4, "示範案件可作為既有案件的測試資料");
+for (const rec of saved) {
+  const engine = JSON.parse(JSON.stringify(rec.engine)), form = B.formOf(rec), label = rec.snap.code_name;
+  ok(same(B.editEngine(engine, form, []), engine), label + "：打開後沒改任何欄位，輸入完全不變");
+  const repriced = B.editEngine(engine, Object.assign({}, form, { 住宅單價: 66 }), ["住宅單價"]);
+  engine.params.住宅單價 = 66;
+  ok(same(repriced, engine), label + "：只改房價，其他欄位不變");
+  const taller = B.editEngine(engine, Object.assign({}, form, { 地上樓層: 9 }), ["地上樓層"]);
+  ok(taller.floors.length === 10 && !("面積表計入容積" in taller.params), label + "：改樓層才換成標準樓層表");
+  ok(same(taller.owners, engine.owners) && same(taller.params.財務覆寫, engine.params.財務覆寫), label + "：改樓層仍保留清冊與財務覆寫");
+}
+
 console.log(`\n起始介面／四步連動 headless：${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

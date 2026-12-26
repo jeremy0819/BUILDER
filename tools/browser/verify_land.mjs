@@ -75,7 +75,9 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed 
         : r.fulfill({
             headers: cors,
             contentType: "text/xml",
-            body: "<townVillageItem><ctyName>臺北市</ctyName><townName>大安區</townName><officeName>測試所</officeName><sectCode>0000</sectCode><sectName>&lt;b&gt;合成段&lt;/b&gt;</sectName></townVillageItem>",
+            body:
+              "<townVillageItem><ctyName>臺北市</ctyName><townName>大安區</townName><officeName>測試所</officeName>" +
+              "<sectCode>0000</sectCode><sectName>&lt;b&gt;合成段&lt;/b&gt;</sectName></townVillageItem>",
           }),
     "tiles.openfreemap.org": (r) =>
       r.request().url().endsWith("/planet")
@@ -160,8 +162,8 @@ try {
     args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
     ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
   });
-  // The two visits share nothing, so they run side by side.
-  await Promise.all([desktop(), offlinePhone()]);
+  // The visits share nothing, so they run side by side.
+  await Promise.all([desktop(), offlinePhone(), riskDrill(), savedCase()]);
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
   await browser?.close();
@@ -408,17 +410,15 @@ async function desktop() {
   await page.waitForTimeout(150);
   check((await v.map((d) => d.town)) === before, "messages that do not come from the map frame are ignored");
   await page.evaluate(() =>
-    document
-      .getElementById("map-frame")
-      .contentWindow.postMessage(
-        {
-          type: "land-map-state",
-          layers: [{ id: "../x", kind: "wmts" }],
-          point: ["a", 1],
-          plan: { site: -1, floors: [1] },
-        },
-        location.origin,
-      ),
+    document.getElementById("map-frame").contentWindow.postMessage(
+      {
+        type: "land-map-state",
+        layers: [{ id: "../x", kind: "wmts" }],
+        point: ["a", 1],
+        plan: { site: -1, floors: [1] },
+      },
+      location.origin,
+    ),
   );
   await v.until((d) => d.point === null && d.plan === null && !d.layers.some((l) => l.startsWith("nlsc-")));
   check(true, "malformed map input is dropped");
@@ -484,4 +484,167 @@ async function offlinePhone() {
   );
   await phone.page.screenshot({ path: resolve(artifacts, "land-mobile.png") });
   check(phone.errors.length === 0, "no unhandled errors while offline");
+}
+
+// Risk drill: every figure on screen must equal a direct Core call with the same inputs.
+async function riskDrill() {
+  const v = await visit({ viewport: { width: 390, height: 844 } }),
+    { page } = v;
+  const drill = page.locator("#drill");
+  const atStage = (n) =>
+    page.waitForFunction(
+      (n) =>
+        document.querySelectorAll("#drill [data-state=done]").length === n &&
+        document.querySelector("#drill .drill-choice"),
+      n,
+      { timeout: 60000 },
+    );
+  const percent = (x) => (x * 100).toFixed(1) + "%";
+  await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+
+  check(
+    /9 項還是預設值/.test(await page.locator("#premises").innerText()),
+    "inputs nobody filled in are called defaults, not site data",
+  );
+  await page.locator("#f-容積率").fill("225");
+  await page.waitForFunction(() => /8 項還是預設值/.test(document.getElementById("premises").textContent), null, {
+    timeout: 60000,
+  });
+  await page.evaluate(() => HomeWork.set({ 土地成本: 90000 }));
+  await page.waitForFunction(
+    () => /90,000 萬沒有算進結果/.test(document.getElementById("premises").textContent),
+    null,
+    { timeout: 60000 },
+  );
+  check(true, "an input the Core ignores in this mode is called out");
+
+  await page.evaluate(() => {
+    Date.now = () => 7;
+  }); // seed 7 draws a stage without a number and one with a visible cost
+  await v.ask("風險演練");
+  await atStage(0);
+  check((await v.said()).includes("風險演練開始了"), "the ask box can start the drill");
+
+  const steps = [];
+  for (let stage = 0; stage < 5; stage++) {
+    await atStage(stage);
+    if (stage === 3) {
+      await page.locator("#drill-size").fill("999");
+      await page.locator("#drill-size").blur();
+      check(
+        (await page.locator("#drill-size").getAttribute("aria-invalid")) === "true",
+        "an impossible size is refused, not clamped silently",
+      );
+      await page.locator("#drill-size").fill("30");
+      await page.locator("#drill-size").blur();
+      await page.waitForFunction(() => !document.querySelector("#drill-size").hasAttribute("aria-invalid"));
+    }
+    const drawn = await page.evaluate(async (s) => {
+      const m = await HomeCore.runtime().drillDeck(7);
+      return m.deck.events.find((e) => e.id === m.drawn[s]);
+    }, stage);
+    const size = (await page.locator("#drill-size").count())
+      ? Number(await page.locator("#drill-size").inputValue())
+      : undefined;
+    const options = await page.evaluate(
+      ({ steps, drawn, size }) =>
+        Promise.all(
+          drawn.responses.map((r) =>
+            HomeCore.runtime()
+              .drill(HomeWork.engine(), steps.concat({ event: drawn.id, size, response: r.id }))
+              .then((m) => m.drill.steps.at(-1)),
+          ),
+        ),
+      { steps, drawn, size },
+    );
+    const shown = await page.locator(".drill-choice").allInnerTexts();
+    check(
+      (await drill.innerText()).includes(drawn.title) &&
+        options.every((o, i) => (o.modelled ? shown[i].includes(percent(o.after.return_rate)) : !/%/.test(shown[i]))),
+      "stage " +
+        (stage + 1) +
+        ": " +
+        (options[0].modelled
+          ? "both options show the Core result"
+          : "no number is invented for a risk the Core cannot model"),
+    );
+    steps.push({ event: drawn.id, size, response: drawn.responses[stage % 2].id });
+    await page
+      .locator(".drill-choice")
+      .nth(stage % 2)
+      .click();
+  }
+  await page.waitForSelector("#drill-again");
+  const result = () => page.evaluate(async (s) => (await HomeCore.runtime().drill(HomeWork.engine(), s)).drill, steps);
+  let core = await result();
+  check(
+    (await drill.innerText()).includes(percent(core.base.return_rate)) &&
+      (await drill.innerText()).includes(percent(core.final.return_rate)),
+    "the summary repeats the Core start and end",
+  );
+  check(
+    (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) &&
+      (await page
+        .locator("#drill button")
+        .evaluateAll((list) => list.every((n) => n.getBoundingClientRect().height >= 44))),
+    "the drill fits a phone and its buttons are large enough",
+  );
+  await page.locator("#drill").screenshot({ path: resolve(artifacts, "land-drill.png") });
+
+  await page.locator("#f-住宅單價").fill("90");
+  core = await page
+    .waitForFunction(() => HomeWork.latest() && HomeWork.latest().engine.params.住宅單價 === 90, null, {
+      timeout: 60000,
+    })
+    .then(result);
+  await page.waitForFunction(
+    (text) => document.getElementById("drill").innerText.includes(text),
+    percent(core.final.return_rate),
+    { timeout: 60000 },
+  );
+  check(true, "changing a condition replays the same game with the new inputs");
+  await page.locator("#drill-again").click();
+  await atStage(0);
+  check(true, "the same risks can be played again");
+  check(v.errors.length === 0, "no unhandled errors in the drill");
+  await v.context.close();
+}
+
+// Editing a saved case from the homepage used to rebuild it from the short form, dropping its roster and finance settings.
+async function savedCase() {
+  const v = await visit(),
+    { page } = v;
+  await page.locator("#btn-demo").click();
+  await page.waitForURL("**/dashboard.html");
+  const before = await page.evaluate(() => {
+    const store = CaseBus.readStore(),
+      pid = store.order.find((id) => store.projects[id].engine.params.財務覆寫);
+    CaseBus.setActive(pid);
+    return { pid, engine: store.projects[pid].engine };
+  });
+  assert.ok(before.engine.owners.length > 0);
+  await page.goto(origin + "/index.html");
+  await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+  check(
+    (await page.evaluate(() => JSON.stringify(HomeWork.latest().engine))) === JSON.stringify(before.engine),
+    "opening a saved case recalculates exactly what was saved",
+  );
+  await page.locator("#edit-case").click();
+  await page.locator("#f-住宅單價").fill("88");
+  await page.waitForFunction(
+    () =>
+      HomeWork.latest() &&
+      HomeWork.latest().engine.params.住宅單價 === 88 &&
+      !document.querySelector("#btn-go").disabled,
+    null,
+    { timeout: 60000 },
+  );
+  await page.locator("#btn-go").click();
+  await page.waitForURL("**/dashboard.html");
+  const after = await page.evaluate((pid) => CaseBus.readStore().projects[pid].engine, before.pid);
+  before.engine.params.住宅單價 = 88;
+  assert.deepEqual(after, before.engine);
+  check(true, "saving one changed price keeps the roster, floors and finance settings");
+  check(v.errors.length === 0, "no unhandled errors while editing a saved case");
+  await v.context.close();
 }
