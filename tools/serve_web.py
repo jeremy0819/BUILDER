@@ -10,7 +10,7 @@ ARTIFACTS = ROOT / "tools/browser/artifacts"
 
 
 class Handler(SimpleHTTPRequestHandler):
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm"}
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".mjs": "text/javascript"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WEB), **kwargs)
@@ -50,6 +50,11 @@ class Handler(SimpleHTTPRequestHandler):
             target = (base / relative).resolve()
             if relative in allowed and target.is_relative_to(base.resolve()):
                 return str(target)
+            return str(WEB / "__invalid_path__")
+        if decoded.startswith("/land-map-vendor/"):
+            relative = decoded.removeprefix("/land-map-vendor/")
+            if relative in {"maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "LICENSE.txt"}:
+                return str(ARTIFACTS / "land-map-vendor" / relative)
             return str(WEB / "__invalid_path__")
         base = ARTIFACTS if decoded.startswith("/runtime/") else WEB
         target = (base / decoded.lstrip("/")).resolve()

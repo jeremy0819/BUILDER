@@ -8,14 +8,21 @@
 # 用法：在 repo 根目錄執行  bash check_no_real_names.sh
 set -u
 FAIL=0
-if grep -rnE "竹蓮|安和|安民|中正|龜山|永盛" \
+# 2026-12-26 使用者裁決：兩個與公開行政區同字的詞，後面緊接「區」時放行（全台行政區清單需要）。
+# 同字的段名、路名照擋。需要 grep -P；先自測，不支援或樣式失效時直接 FAIL，不會靜默放行。
+NAMES="竹蓮|安和|安民|中正(?!區)|龜山(?!區)|永盛"
+for w in 竹蓮 安和 安民 中正 龜山 永盛 中正段 龜山路 中正區中正段; do
+  if ! printf '%s\n' "$w" | grep -qP "$NAMES"; then echo "FAIL：段名守衛自測未通過（$w）"; exit 1; fi
+done
+if printf '%s\n' 中正區 龜山區 | grep -qP "$NAMES"; then echo "FAIL：段名守衛自測未通過（行政區名）"; exit 1; fi
+if grep -rnP "$NAMES" \
      --exclude-dir=.git --exclude-dir=__pycache__ --exclude-dir=node_modules \
      --exclude-dir=local_calibration \
      --exclude=check_no_real_names.sh . ; then
   FAIL=1
 fi
 if find . -path ./.git -prune -o -path ./local_calibration -prune -o -print \
-     | grep -E "竹蓮|安和|安民|中正|龜山|永盛" ; then
+     | grep -P "$NAMES" ; then
   FAIL=1
 fi
 # ── 結構式守衛（補列舉式的洞）──────────────────────────────────

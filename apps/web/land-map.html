@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BUILDER · 全台土地地圖</title>
+  <!-- 對外連線只有這六個網域；首頁本身不對外連線。每個網域會收到什麼，見 docs/architecture/ADR_LIVE_LAND_MAP.md。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://wmts.nlsc.gov.tw https://s3.amazonaws.com; connect-src 'self' https://wmts.nlsc.gov.tw https://api.nlsc.gov.tw https://tiles.openfreemap.org https://s3.amazonaws.com https://earthquake.usgs.gov https://nominatim.openstreetmap.org; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin">
+  <link rel="stylesheet" href="land-map.css">
+  <script type="module" src="land-map.mjs"></script>
+</head>
+<body>
+  <div id="map" aria-label="全台灣 3D 土地地圖。點一下查那個位置；拖曳平移、右鍵拖曳旋轉、滾輪縮放；按 Enter 查畫面中央。"></div>
+  <div id="view" role="group" aria-label="視角">
+    <button type="button" id="zoom-in" aria-label="放大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" id="zoom-out" aria-label="縮小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button type="button" id="tilt" aria-label="俯視" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg></button>
+    <button type="button" id="home" aria-label="回到全台灣"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/></svg></button>
+  </div>
+  <div id="draw" role="group" aria-label="描出基地範圍" hidden>
+    <p id="draw-hint" role="status"></p>
+    <button type="button" id="draw-undo">退一點</button><button type="button" id="draw-done" class="go">完成</button><button type="button" id="draw-cancel">取消</button>
+  </div>
+  <p id="tip" aria-hidden="true" hidden></p>
+  <p id="fallback" role="status">地圖載入中…</p>
+</body></html>

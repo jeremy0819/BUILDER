@@ -66,3 +66,12 @@ def test_preview_server_serves_the_homepage_stage(monkeypatch):
     assert Path(handler.translate_path("/city-context-lab/vendor/three.module.min.js")) == serve_web.ARTIFACTS / "spatial-vendor/three.module.min.js"
     for path in ("/city-context-lab/README.md", "/city-context-lab/../../LICENSE", "/city-context-lab/vendor/three.lock.json"):
         assert Path(handler.translate_path(path)) == serve_web.WEB / "__invalid_path__", path
+
+
+def test_preview_server_serves_only_the_pinned_map_library(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import serve_web
+    handler = object.__new__(serve_web.Handler)
+    assert Path(handler.translate_path("/land-map-vendor/maplibre-gl.mjs")) == serve_web.ARTIFACTS / "land-map-vendor/maplibre-gl.mjs"
+    for path in ("/land-map-vendor/other.js", "/land-map-vendor/../backup-test.json"):
+        assert Path(handler.translate_path(path)) == serve_web.WEB / "__invalid_path__", path

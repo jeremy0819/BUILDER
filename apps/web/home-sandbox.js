@@ -1,25 +1,25 @@
-/* 首頁「模型桌」：3D 舞台（合成街廓，同源子頁）＋三個分頁（看城市／算開發／我的案件）。
-   紀律（沿用首頁）：本檔零公式。
-     · 「算開發」的每個數字都由瀏覽器內的 Core 算出——與「我的案件」共用同一個 Worker（window.HomeCore）。
+/* 首頁的兩個副畫面：房市主題（從對話或清單打開），以及示範街廓（合成 3D 模型＋四步試算）。
+   主畫面在 land-desk.js。紀律（沿用首頁）：本檔零公式。
+     · 示範街廓的每個數字都由瀏覽器內的 Core 算出，與「開發試算」共用同一個 Worker（window.HomeCore）。
        本檔只從 demo-block.js 挑輸入表、把 Core 的 result／decision 原樣搬上畫面；Core 未就緒時不顯示估算值。
-     · 「看城市」只顯示 market-snapshot.js 的快照數值與教學整理的路徑說明，不換算、不判定資格。
-     · 3D 舞台只收合成幾何指令與要顯示的文字，不傳任何案件資料。 */
+     · 房市主題只顯示 market-snapshot.js 的快照數值與教學整理的路徑說明，不換算、不判定資格。
+     · 示範模型只收合成幾何指令與要顯示的文字，不傳任何案件資料。 */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var D = window.DEMO_BLOCK, M = window.MARKET_SNAPSHOT;
-  var PANES = ["city", "demo", "work"];
+  var VIEWS = ["land", "topic", "demo"];
   var frame = $("sbx-frame"), shell = document.querySelector(".sbx-shell");
-  if (!frame || !shell || !$("pane-work")) return;
+  if (!frame || !shell || !$("pane-land")) return;
 
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var pct = function (v) { return window.PMWorkflow ? window.PMWorkflow.percent(v) : "—"; };
   var num = function (v, d) {
     return typeof v === "number" && isFinite(v) ? v.toLocaleString("zh-TW", { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }) : "—";
   };
-  var current = "city", topic = null, path = "now";
+  var current = "land", topic = null, path = "now";
 
-  // ── 看城市：四條路。教學整理（法規數字未逐條核驗，見 docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md），
+  // ── 四條更新的路。教學整理（法規數字未逐條核驗，見 docs/architecture/M9_2_ROUTE_CANDIDATES-2026-11.md），
   //    只供閱讀，不作為 Core 或任何資格判定的輸入。 ─────────────────
   var PATHS = [
     { id: "now", name: "現況", say: "六棟 2–5 層老屋，都沒有電梯，三棟有頂樓加蓋。", facts: [] },
@@ -55,14 +55,15 @@
   var permit = pick("ytd_2026", "key", "permit"), oldShare = pick("households", "metric", "old_stock_share"), single = pick("households", "metric", "single_share");
   var second = (extra.credit_rules || []).filter(function (r) { return r.buyer === "自然人第二戶"; })[0] || pick("credit_rules", "buyer", "自然人第二戶");
   var ltv = function (r) { return r.ltv == null ? "不設上限" : pct(r.ltv).replace(".0%", "%"); };
-  // 每個主題對應模型上的一根大頭針；近期動態沒有位置，只在清單。
+  // 有 pin 的主題在示範模型上各有一根大頭針；其餘只在清單。
   var TOPICS = [
     { id: "supply", name: "住宅供給", pin: "建照 " + String(permit.scope || "").replace("全國・", ""), value: num(permit.value) + " " + (permit.unit || ""), body: supplyBody },
     { id: "credit", name: "房貸與利率", pin: "第二戶房貸成數", value: ltv(second), body: creditBody },
     { id: "renew", name: "老屋與延壽補助", pin: "屋齡 30 年以上住宅", value: pct(oldShare.value), body: renewBody },
     { id: "household", name: "家戶結構", pin: "一人戶占比", value: pct(single.value), body: householdBody },
     { id: "trend", name: "區域與產品", pin: "產品走向", value: "捷運沿線小宅", body: trendBody },
-    { id: "news", name: "近期動態", note: (past()[0] || {}).date, value: (past()[0] || {}).short || (past()[0] || {}).category || "", body: newsBody }
+    { id: "news", name: "近期動態", note: (past()[0] || {}).date, value: (past()[0] || {}).short || (past()[0] || {}).category || "", body: newsBody },
+    { id: "paths", name: "更新路徑", note: "門檻、容積上限、時程", value: "延壽、危老、都更", body: pathsBody }
   ];
   function topicOf(id) { return TOPICS.filter(function (t) { return t.id === id; })[0] || null; }
 
@@ -80,14 +81,14 @@
     return { left: 0, right: Math.max(0, Math.round(window.innerWidth - document.querySelector(".sbx-panel").getBoundingClientRect().left)), top: 74, bottom: 20 };
   }
   function postStage() {
-    if (!frame.contentWindow) return;
+    if (!frame.contentWindow || !frame.src) return;
     var msg = { type: "builder-stage", theme: document.documentElement.getAttribute("data-theme"), inset: inset(), scenario: "now", tower: null, split: null, owner: null, flag: null, pins: [], focus: null };
-    if (current === "city" && M) {
+    if (demo && demo.step === "path" && M) {
       msg.scenario = path; msg.focus = topic;
       msg.flag = { label: "示範街廓", value: pathOf(path).name };
       msg.pins = TOPICS.filter(function (t) { return t.pin; }).map(function (t) { return { id: t.id, label: t.pin, value: t.value }; });
     }
-    if (current === "demo" && D) {
+    if (demo && demo.step !== "path" && D) {
       var r = demo.out && demo.out.result, d = demo.out && demo.out.decision, fit = fitFor(demo.bonus);
       msg.focus = "site";
       if (demo.step === "people") {
@@ -106,95 +107,74 @@
   window.addEventListener("message", function (e) {
     if (!(e.source === frame.contentWindow && e.origin === location.origin && e.data)) return;
     if (e.data.type === "builder-stage-ready") postStage();
-    if (e.data.type === "builder-stage-pick" && topicOf(e.data.pin)) openTopic(e.data.pin, true);
+    if (e.data.type === "builder-stage-pick" && topicOf(e.data.pin)) openTopic(e.data.pin);
   });
   window.addEventListener("resize", postStage);
 
-  // ── 分頁與網址：#city、#demo、#work；#supply 等直接開主題；舊連結 #market、#learn、#entry 仍可用 ──
+  // ── 畫面與網址：沒有分頁。#demo 是示範街廓，#supply 等直接開主題，其餘都是主畫面 ──
+  var SECTIONS = { entry: "sec-dev", work: "sec-dev", market: "sec-market", learn: "sec-market" };
   function route() {
     var h = location.hash.slice(1);
-    if (h === "demo" || h === "city" || h === "work") return { pane: h, topic: null };
-    if (h === "market" || h === "learn") return { pane: "city", topic: null };
-    if (topicOf(h)) return { pane: "city", topic: h };
-    var busy = h === "entry" || new URLSearchParams(location.search).get("new") === "1" || (window.CaseBus && window.CaseBus.activeRecord());
-    return { pane: busy ? "work" : "city", topic: null };
+    return h === "demo" ? { view: "demo", topic: null } : topicOf(h) ? { view: "topic", topic: h } : { view: "land", topic: null, section: SECTIONS[h] };
   }
   // 每次切換留一筆紀錄，瀏覽器的上一頁（手機返回手勢）才會回到前一個畫面，而不是離開網站。
-  function setHash(h) { if (location.hash !== "#" + h) history.pushState(null, "", location.pathname + location.search + "#" + h); }
-  function toTop() { var card = document.querySelector(".sbx-card"); card.scrollTop = 0; }
-  function show(p, fromUser) {
-    if (PANES.indexOf(p) < 0) p = "city";
-    current = p;
-    shell.setAttribute("data-mode", p);
-    PANES.forEach(function (x) {
-      $("pane-" + x).hidden = x !== p;
-      var tab = $("tab-" + x);
-      tab.setAttribute("aria-selected", String(x === p));
-      tab.tabIndex = x === p ? 0 : -1;
-    });
-    if (fromUser) { setHash(p); toTop(); }
-    if (p === "city") renderCity();
-    if (p === "demo") startDemo();
+  function setHash(h) { if (location.hash !== (h ? "#" + h : "")) history.pushState(null, "", location.pathname + location.search + (h ? "#" + h : "")); }
+  function toTop() { $("desk-card").scrollTop = 0; if (!window.matchMedia("(min-width:900px)").matches) window.scrollTo(0, 0); }
+  // 主題蓋在原本的 3D 畫面上看；只有進出示範街廓才換地圖。
+  function show(view) {
+    current = VIEWS.indexOf(view) < 0 ? "land" : view;
+    VIEWS.forEach(function (x) { $("pane-" + x).hidden = x !== current; });
+    if (current !== "topic") {
+      shell.setAttribute("data-stage", current === "demo" ? "model" : "map");
+      frame.hidden = current !== "demo";
+      if (current === "demo" && !frame.src) frame.src = frame.getAttribute("data-src");
+    }
+    if (current === "topic") renderTopic();
+    if (current === "demo") startDemo();
     postStage();
+    document.dispatchEvent(new CustomEvent("desk-view", { detail: { view: current } }));
   }
-  var tabs = PANES.map(function (x) { return $("tab-" + x); });
-  tabs.forEach(function (tab, i) {
-    tab.addEventListener("click", function () { topic = null; show(PANES[i], true); });
-    tab.addEventListener("keydown", function (e) {
-      var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? PANES.length - 1 : null;
-      if (j === null) return;
-      e.preventDefault();
-      j = (j + PANES.length) % PANES.length;
-      topic = null; show(PANES[j], true); tabs[j].focus();
-    });
-  });
-  function go() { var r = route(); topic = r.topic; show(r.pane, false); }
+  function go() {
+    var r = route(); topic = r.topic; show(r.view); toTop();
+    if (r.section) $(r.section).scrollIntoView({ block: "start" });
+  }
   window.addEventListener("hashchange", go);
-  function openTopic(id, focus) {
-    topic = id; show("city", false); setHash(id || "city"); toTop();
-    if (focus) { var h = $("pane-city").querySelector(id ? ".sbx-back" : "h1"); if (h) h.focus({ preventScroll: true }); }
-  }
+  window.addEventListener("popstate", go);
+  function focusHead(pane) { var h = pane.querySelector(".sbx-back"); if (h) h.focus({ preventScroll: true }); }
+  function openTopic(id) { topic = id; setHash(id); show("topic"); toTop(); focusHead($("pane-topic")); }
+  function openDemo() { topic = null; setHash("demo"); show("demo"); toTop(); focusHead($("pane-demo")); }
+  function openLand() { topic = null; setHash(""); show("land"); toTop(); }
 
-  // ── 看城市 ──────────────────────────────────────────────────
+  // ── 房市主題與更新路徑 ──────────────────────────────────────────────────
   var row = function (k, v, cls) { return '<div class="sbx-row' + (cls ? " " + cls : "") + '"><span>' + k + "</span><b>" + v + "</b></div>"; };
   var big = function (k, v, cls) { return '<div class="sbx-big' + (cls ? " " + cls : "") + '"><span>' + k + "</span><b>" + v + "</b></div>"; };
-  function pathCard() {
-    var p = pathOf(path), facts = p.facts.map(function (f) { return row(esc(f[0]), esc(f[1])); });
+  function pathCard(p) {
+    var facts = p.facts.map(function (f) { return row(esc(f[0]), esc(f[1])); });
     if (p.subsidy) mkRows("renewal_subsidy").slice(0, 2).forEach(function (r) { facts.push(row(esc(r.label), snapshotFigure(r.value, r.unit))); });
-    return '<p class="sbx-lead">' + esc(p.say) + "</p>" + (facts.length ? '<div class="sbx-rows">' + facts.join("") + '</div><p class="sbx-note">教學整理，條文未逐條核驗；申請前以主管機關公告為準。</p>' : "");
+    return '<p class="sbx-lead">' + esc(p.say) + "</p>" + (facts.length ? '<div class="sbx-rows">' + facts.join("") + "</div>" : "");
   }
-  function renderCity() {
-    var pane = $("pane-city"), t = topicOf(topic);
-    if (t) {
-      pane.innerHTML = '<button type="button" class="sbx-back" data-topic="">← 回到街廓</button><h1 class="sbx-h1">' + esc(t.name) + "</h1>" + t.body();
-      bindTopics(pane); if (t.id === "supply") drawChart(); return;
-    }
-    pane.innerHTML = '<h1 tabindex="-1">一個街廓，四條更新的路</h1>' +
-      '<p class="sbx-lead">選一條路，看模型怎麼變。點模型上的標籤，看現在的房市數字。</p>' +
-      '<div class="sbx-seg" role="group" aria-label="更新路徑" id="city-paths">' + PATHS.map(function (p) { return '<button type="button" data-path="' + p.id + '" aria-pressed="' + (p.id === path) + '">' + p.name + "</button>"; }).join("") + "</div>" +
-      '<div id="path-card" aria-live="polite">' + pathCard() + "</div>" +
-      '<div class="sbx-cta"><button type="button" class="sbx-go" id="cta-case">評估我的地</button><button type="button" class="sbx-btn" id="cta-demo">試算這個街廓</button></div>' +
-      (M ? '<h2 class="sbx-h2">現在的房市</h2><p class="sbx-note">全國統計與政策，不是這個虛構街廓的資料。</p><ul class="sbx-topics">' +
-        TOPICS.map(function (x) { return '<li><button type="button" data-topic="' + x.id + '"><span>' + esc(x.name) + "<small>" + esc(x.pin || x.note) + "</small></span><b>" + esc(x.value) + "</b></button></li>"; }).join("") + "</ul>"
-        : '<p class="sbx-warn">房市資料沒有載入，請重新整理。</p>');
-    pane.querySelectorAll("[data-path]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        path = b.getAttribute("data-path");
-        pane.querySelectorAll("[data-path]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        $("path-card").innerHTML = pathCard(); postStage();
-      });
-    });
-    $("cta-demo").addEventListener("click", function () { show("demo", true); });
-    $("cta-case").addEventListener("click", startCase);
+  var PATH_NOTE = '<p class="sbx-note">教學整理，條文未逐條核驗；申請前以主管機關公告為準。</p>';
+  function pathsBody() {
+    return PATHS.slice(1).map(function (p) { return '<h2 class="sbx-h2">' + p.name + "</h2>" + pathCard(p); }).join("") + PATH_NOTE +
+      '<div class="sbx-btns"><button type="button" class="sbx-btn" data-demo>用示範街廓看三條路的量體</button></div>';
+  }
+  function renderTopic() {
+    var pane = $("pane-topic"), t = topicOf(topic);
+    if (!t) { openLand(); return; }
+    pane.innerHTML = '<button type="button" class="sbx-back" data-back>← ' + (shell.getAttribute("data-stage") === "model" ? "回到示範街廓" : "回到地圖") + '</button><h1 class="sbx-h1">' + esc(t.name) + "</h1>" + t.body();
+    pane.querySelector("[data-back]").addEventListener("click", function () { if (shell.getAttribute("data-stage") === "model") openDemo(); else openLand(); });
     bindTopics(pane);
+    if (t.id === "supply") drawChart();
   }
-  function startCase() {
-    if (window.CaseBus && window.CaseBus.activeRecord()) { show("work", true); return; }
-    show("work", true);
-    var first = $("q-basic").querySelector("input"); if (first && window.matchMedia("(min-width:900px)").matches) first.focus({ preventScroll: true });
+  function renderMarket() {
+    $("sec-market").innerHTML = '<h2 class="sbx-h1">房市與政策</h2>' + (M ? '<p class="sbx-note">全國統計，資料至 ' + esc(M.as_of) + '。</p><ul class="sbx-topics">' +
+      TOPICS.map(function (x) { return '<li><button type="button" data-topic="' + x.id + '"><span>' + esc(x.name) + "<small>" + esc(x.pin || x.note) + "</small></span><b>" + esc(x.value) + "</b></button></li>"; }).join("") + "</ul>"
+      : '<p class="sbx-warn">房市資料沒有載入，請重新整理。</p>');
+    bindTopics($("sec-market"));
   }
   function bindTopics(root) {
-    root.querySelectorAll("[data-topic]").forEach(function (b) { b.addEventListener("click", function () { openTopic(b.getAttribute("data-topic") || null, true); }); });
+    root.querySelectorAll("[data-topic]").forEach(function (b) { b.addEventListener("click", function () { openTopic(b.getAttribute("data-topic")); }); });
+    root.querySelectorAll("[data-demo]").forEach(function (b) { b.addEventListener("click", openDemo); });
   }
   function dated() { return '<p class="sbx-prov">來源：' + link("房市儀表板", M.source) + "，資料至 " + esc(M.as_of) + "。</p>"; }
   function supplyBody() {
@@ -254,10 +234,10 @@
       '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="2017 到 2026 年第一季住宅建照、開工、使照宅數">' + svg + "</svg>" +
       (notes ? '<p class="sbx-note">' + notes + "</p>" : "");
   }
-  if (window.ResizeObserver) new ResizeObserver(function () { if (current === "city" && topic === "supply") drawChart(); }).observe($("pane-city"));
+  if (window.ResizeObserver) new ResizeObserver(function () { if (current === "topic" && topic === "supply") drawChart(); }).observe($("pane-topic"));
 
-  // ── 算開發：BUILDER 四步（Core 即時計算） ─────────────────────
-  var demo = D ? { started: false, step: "site", bonus: D.defaults.bonus, floors: null, price: D.defaults.price, cost: D.defaults.cost,
+  // ── 示範街廓：BUILDER 四步（Core 即時計算） ─────────────────────
+  var demo = D ? { started: false, step: "path", bonus: D.defaults.bonus, floors: null, price: D.defaults.price, cost: D.defaults.cost,
     stage: D.defaults.stage, owner: D.owners[0].owner_id, out: null, error: "", token: 0 } : null;
   function towerFloors() { return demo.step === "site" && demo.floors !== null ? demo.floors : fitFor(demo.bonus); }
   function engine() {
@@ -298,7 +278,7 @@
     renderControls();
     compute();
   }
-  var STEPS = [["site", "基地"], ["product", "產品"], ["people", "地主"], ["decision", "決策"]];
+  var STEPS = [["path", "路徑"], ["site", "基地"], ["product", "產品"], ["people", "地主"], ["decision", "決策"]];
   function setStep(s) { demo.step = s; renderControls(); toTop(); compute(); postStage(); }
   function range(id, label, min, max, step, value, unit) {
     return '<div class="sbx-field"><label for="' + id + '">' + label + ' <output id="' + id + '-v">' + esc(unit(value)) + '</output></label>' +
@@ -310,6 +290,9 @@
   var MARKETS = [["基準", 80, 24], ["房價回落", 70, 24], ["營造上漲", 80, 28], ["兩者同時", 70, 28]];
   function controlsFor(step) {
     var R = D.ranges;
+    if (step === "path") {
+      return '<div class="sbx-seg" role="group" aria-label="更新路徑" id="city-paths">' + PATHS.map(function (p) { return '<button type="button" data-path="' + p.id + '" aria-pressed="' + (p.id === path) + '">' + p.name + "</button>"; }).join("") + '</div><div id="path-card" aria-live="polite">' + pathCard(pathOf(path)) + "</div>" + (path === "now" ? "" : PATH_NOTE);
+    }
     if (step === "site") {
       return range("demo-bonus", "容積獎勵率", R.bonus[0], R.bonus[1], R.bonus[2], demo.bonus, unitBonus) +
         range("demo-floors", "塔樓標準層（裙樓 " + D.meta.podium_floors + " 層另計）", R.floors[0], R.floors[1], R.floors[2], towerFloors(), unitFloors);
@@ -331,7 +314,7 @@
   }
   // 每一步帶一則相關的房市資料，點了回到模型上的位置；只是並排參考，不進入計算。
   function marketRef(step) {
-    if (!M) return "";
+    if (!M || step === "path") return "";
     var down = pick("ytd_2026", "key", "demolish"), cost = pick("updates", "id", "u20"), rate = extra.policy_rate;
     var ref = { site: ["supply", down.indicator && "全國拆照 " + down.scope.replace("全國・", "") + " " + num(down.value) + " " + down.unit + "，" + signed(down.yoy)],
       product: ["news", cost.event], people: ["renew", oldShare.label && oldShare.label + " " + pct(oldShare.value)],
@@ -341,14 +324,14 @@
   function renderControls() {
     var pane = $("pane-demo"), i = STEPS.map(function (s) { return s[0]; }).indexOf(demo.step), next = STEPS[i + 1];
     pane.innerHTML =
-      '<h2 class="sbx-h1">這個街廓的開發帳</h2>' +
-      '<p class="sbx-lead">數字由計算核心即時算出，輸入是示範假設，不是你的案件。</p>' +
+      '<button type="button" class="sbx-back" data-land>← 回到地圖</button><h1 class="sbx-h1">示範街廓</h1>' +
+      '<p class="sbx-lead">虛構的老街廓，用來練習看四步。輸入是示範假設，數字由 Core 算出。</p>' +
       '<div class="sbx-seg" role="group" aria-label="四步" id="demo-steps">' +
-      STEPS.map(function (s, n) { return '<button type="button" data-step="' + s[0] + '" aria-pressed="' + (s[0] === demo.step) + '">' + (n + 1) + " " + s[1] + "</button>"; }).join("") + "</div>" +
+      STEPS.map(function (s, n) { return '<button type="button" data-step="' + s[0] + '" aria-pressed="' + (s[0] === demo.step) + '">' + (n ? n + " " : "") + s[1] + "</button>"; }).join("") + "</div>" +
       '<div id="demo-controls">' + controlsFor(demo.step) + "</div>" +
       '<p class="sbx-status" id="demo-status" role="status" aria-live="polite"></p>' +
       '<div id="demo-out"></div>' + marketRef(demo.step) +
-      '<div class="sbx-cta">' + (next ? '<button type="button" class="sbx-go" data-next="' + next[0] + '">下一步：' + next[1] + "</button>" : '<button type="button" class="sbx-go" id="demo-case">換成我的地</button>') + "</div>";
+      '<div class="sbx-cta">' + (next ? '<button type="button" class="sbx-go" data-next="' + next[0] + '">下一步：' + next[1] + "</button>" : '<button type="button" class="sbx-go" id="demo-case">換成真的地</button>') + "</div>";
     bindControls();
     renderOut();
   }
@@ -356,7 +339,9 @@
     var pane = $("pane-demo");
     pane.querySelectorAll("[data-step]").forEach(function (b) { b.addEventListener("click", function () { setStep(b.getAttribute("data-step")); }); });
     pane.querySelectorAll("[data-next]").forEach(function (b) { b.addEventListener("click", function () { setStep(b.getAttribute("data-next")); }); });
-    if ($("demo-case")) $("demo-case").addEventListener("click", startCase);
+    if ($("demo-case")) $("demo-case").addEventListener("click", openLand);
+    pane.querySelector("[data-land]").addEventListener("click", openLand);
+    pane.querySelectorAll("[data-path]").forEach(function (b) { b.addEventListener("click", function () { path = b.getAttribute("data-path"); renderControls(); postStage(); pane.querySelector('[data-path="' + path + '"]').focus({ preventScroll: true }); }); });
     bindTopics(pane);
     var live = function (id, apply, unit) {
       var el = $(id);
@@ -390,6 +375,7 @@
   function renderOut() {
     var host = $("demo-out");
     if (!host) return;
+    if (demo.step === "path") { setStatus(""); host.innerHTML = ""; return; }
     if (demo.error) { setStatus(""); host.innerHTML = '<p class="sbx-warn">' + esc(demo.error) + "</p>"; return; }
     if (!demo.out) { setStatus("計算核心啟動中，完成後顯示結果。"); host.innerHTML = ""; return; }
     var r = demo.out.result, d = demo.out.decision, fit = fitFor(demo.bonus), html = "";
@@ -443,14 +429,16 @@
     var t = rootEl.getAttribute("data-theme") === "light" ? "dark" : "light";
     rootEl.setAttribute("data-theme", t);
     try { localStorage.setItem("uros.theme", t); } catch (e) { /* 無法保存時只影響本次 */ }
-    themeLabel(); postStage();
+    themeLabel(); postStage(); document.dispatchEvent(new Event("desk-theme"));
   });
   themeLabel();
   document.addEventListener("click", function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
-  window.addEventListener("blur", function () { if (document.activeElement === frame) menu.open = false; });
+  window.addEventListener("blur", function () { if (document.activeElement && document.activeElement.tagName === "IFRAME") menu.open = false; });
   menu.addEventListener("keydown", function (e) { if (e.key === "Escape") { menu.open = false; menu.querySelector("summary").focus(); } });
 
   // 已有案件的人需要四步的連結；草稿階段先收起來。
   $("steps-box").open = !!(window.CaseBus && window.CaseBus.activeRecord());
-  go();
+  renderMarket();
+  window.HomeDesk = { esc: esc, num: num, pct: pct, inset: inset, topicOf: topicOf, openTopic: openTopic, openDemo: openDemo, openLand: openLand, view: function () { return current; } };
+  document.addEventListener("DOMContentLoaded", go);
 })();

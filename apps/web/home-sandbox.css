@@ -1,5 +1,5 @@
-/* 首頁「模型桌」：整頁是 3D 舞台（綠色切割墊＋白卡紙模型），資料都在右側一張卡片。
-   手機：舞台在上、卡片像抽屜往上滑，三個分頁固定在底部。
+/* 首頁：整頁是全台 3D 地圖（綠色切割墊是海，白卡紙是陸地），資料都在右側一張策略卡，沒有分頁。
+   手機：地圖在上、卡片像抽屜往上滑，對話框固定在底部。
    卡片裡橘色只留給主要動作與被選中的資料；其餘用墨綠。深淺主題共用同一組 token。 */
 @font-face{font-family:"Barlow Semi Condensed";src:url("fonts/barlow-semi-condensed-600.woff2") format("woff2");font-weight:600;font-display:swap}
 body.sbx-home{
@@ -18,19 +18,59 @@ body.sbx-home{
 
 /* ── 骨架 ── */
 .sbx-stage{position:sticky;top:0;height:46vh;height:46svh;background:var(--mat)}
-[data-mode=work] .sbx-stage{height:26vh;height:26svh}
+.sbx-stage iframe[hidden]{display:none}
+[data-stage=model] #map-frame{visibility:hidden}
 .sbx-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .sbx-panel{position:relative;z-index:1;min-width:0}
-.sbx-card{position:relative;margin-top:-16px;min-height:60vh;padding-bottom:72px;border-radius:14px 14px 0 0;background:var(--bg)}
+.sbx-card{position:relative;margin-top:-16px;min-height:60vh;padding-bottom:88px;border-radius:14px 14px 0 0;background:var(--bg)}
 .sbx-pane{padding:24px 20px 32px}
 .sbx-bar{position:absolute;z-index:5;left:0;top:0;display:flex;align-items:center;gap:6px;padding:10px 12px;border:0}
 .studio-home .sbx-bar .brand{min-height:44px;padding:0 6px;font:600 23px/1 var(--num);letter-spacing:.02em;color:#fff;text-decoration:none}
 .studio-home .sbx-bar .brand b{color:#fff;font-weight:600}
 .studio-home .sbx-bar .brand [data-home-icon]{color:#ff9a4d}
-.sbx-tabs{position:fixed;z-index:6;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel2);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.sbx-tabs button{appearance:none;min-height:56px;padding:6px 14px;border:0;background:none;color:var(--mute);font:inherit;font-size:15px;cursor:pointer}
-.sbx-tabs button:hover{color:var(--ink)}
-.sbx-tabs button[aria-selected=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--act)}
+/* ── 對話框 ── */
+.ask{position:fixed;z-index:6;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--panel2);border-top:1px solid var(--line)}
+.ask-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ask-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.ask input{min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.ask input::placeholder{color:var(--mute)}
+.ask input:focus-visible{outline:2px solid var(--act);outline-offset:0}
+.ask .sbx-go{min-height:48px;padding:8px 20px}
+.ask-out>*:first-child{margin-top:0}
+.ask-out p{margin:10px 0 0}
+.ask-q{font-size:20px;font-weight:700;line-height:1.35}
+.ask-tip{font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{appearance:none;min-height:44px;padding:8px 14px;border:0;border-radius:22px;background:var(--panel2);color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.chips button:hover{background:var(--uros-accent-soft);color:var(--accent)}
+.chips.col{flex-direction:column}
+.desk-sec{margin-top:36px;padding-top:28px;border-top:1px solid var(--line);scroll-margin-top:92px}
+
+/* ── 圖層與官方系統 ── */
+.lyr{display:grid;grid-template-columns:3em minmax(0,1fr);align-items:start;margin-top:10px}
+.lyr>span{line-height:44px;font-size:14px;color:var(--mute)}
+.lyr>div{display:flex;flex-wrap:wrap;gap:8px}
+.lyr .sbx-btn{padding:8px 12px}
+.lyr .sbx-btn[aria-pressed=true]{background:var(--act);border-color:var(--act);color:var(--act-ink);font-weight:700;box-shadow:none}
+.lyr-on{list-style:none;margin:14px 0 0;padding:0;font-size:15px}
+.lyr-on li{padding:10px 0;border-top:1px solid var(--line)}
+.lyr-on small{display:block;font-size:13px;line-height:1.6;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:6px 0;padding:0;font-size:14px}
+.legend li{display:flex;align-items:center;gap:6px;padding:0;border:0}
+.legend i{width:16px;height:12px;border-radius:2px;box-shadow:inset 0 0 0 1px rgb(128 128 128/.45)}
+.sbx-rows.join{margin-top:0;border-top:0}
+.link{appearance:none;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;cursor:pointer}
+.link:hover{color:var(--accent)}
+.sbx-table tr:has(.link)>*{padding-top:2px;padding-bottom:2px;vertical-align:middle}
+.in-summary .facts,.in-summary #area-price{display:none}
+.todo{margin:8px 0 0;padding-left:1.2em;font-size:15px;line-height:1.6}
+.todo li+li{margin-top:6px}
+.todo a{color:var(--accent)}
+.gov-list{list-style:none;margin:4px 0 0;padding:0}
+.gov-list a{display:grid;align-content:center;min-height:44px;padding:6px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:15px;line-height:1.4}
+.gov-list a:hover{color:var(--accent)}
+.gov-list small{font-size:13px;color:var(--mute)}
+.sbx-row small{display:block;font-size:13px;color:var(--mute)}
 
 /* ── 更多選單 ── */
 .sbx-menu>summary{display:grid;place-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgb(0 0 0/.24);color:#fff;font-size:15px;cursor:pointer;list-style:none}
@@ -142,10 +182,10 @@ body.sbx-home{
 .sbx-chart path.c1{stroke:var(--studio-orange)}.sbx-chart path.c2{stroke:var(--accent)}.sbx-chart path.c3{stroke:var(--ink)}
 .sbx-chart circle.c1{fill:var(--studio-orange)}.sbx-chart circle.c2{fill:var(--accent)}.sbx-chart circle.c3{fill:var(--ink)}
 
-/* ── 我的案件：沿用既有工作台元件，只收斂成單欄、把提醒放到表單後面 ── */
-body.sbx-home #pane-work .wrap{display:flex;flex-direction:column;width:auto;max-width:none;padding:0}
-#pane-work .wrap>*{margin-inline:0;max-width:none}
-#pane-work .data-notice{order:9;width:auto;background:none;border-block:0;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+/* ── 開發試算：沿用既有工作台元件，只收斂成單欄、把提醒放到表單後面 ── */
+body.sbx-home #sec-dev .wrap{display:flex;flex-direction:column;width:auto;max-width:none;padding:0}
+#sec-dev .wrap>*{margin-inline:0;max-width:none}
+#sec-dev .data-notice{order:9;width:auto;background:none;border-block:0;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 .studio-home .hero{padding:0;align-items:center}
 .studio-home .pm-resume{margin-top:14px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 .studio-home .pm-resume .pm-kicker{font-size:14px;font-weight:400;letter-spacing:0;color:var(--mute)}
@@ -179,22 +219,19 @@ body.sbx-home #pane-work .wrap{display:flex;flex-direction:column;width:auto;max
 .studio-home .step .st{font-size:16px}
 .studio-home .entry-step-status{font-size:13px}
 
-/* ── 桌面：舞台滿版，卡片浮在右側，分頁像資料夾的索引標籤 ── */
+/* ── 桌面：地圖滿版，策略卡浮在右側，對話框釘在卡片最上面 ── */
 @media(min-width:900px){
   html:has(body.sbx-home),body.sbx-home{height:100%;overflow:hidden}
   .sbx-shell{position:relative;height:100vh;height:100dvh}
-  .sbx-stage,[data-mode=work] .sbx-stage{position:absolute;inset:0;height:auto}
+  .sbx-stage{position:absolute;inset:0;height:auto}
   .sbx-bar{padding:18px 20px}
   .studio-home .sbx-bar .brand{font-size:28px}
   .sbx-menu-body{left:20px;top:74px}
-  .sbx-panel{position:absolute;right:20px;top:20px;bottom:20px;width:clamp(420px,32vw,480px);display:flex;flex-direction:column}
-  [data-mode=work] .sbx-panel{width:clamp(460px,40vw,580px)}
-  .sbx-tabs{position:static;display:flex;gap:4px;padding:0;border:0;background:none}
-  .sbx-tabs button{min-height:46px;padding:8px 20px;border-radius:10px 10px 0 0;background:rgb(0 0 0/.24);color:#fff;font-size:16px}
-  .sbx-tabs button:hover{background:rgb(0 0 0/.42);color:#fff}
-  .sbx-tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:none}
-  .sbx-card{flex:1;min-height:0;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;border-radius:0 10px 10px 10px;box-shadow:0 10px 36px rgb(0 0 0/.28)}
-  .sbx-pane{padding:28px 28px 32px}
+  .sbx-panel{position:absolute;right:20px;top:20px;bottom:20px;width:clamp(440px,34vw,520px)}
+  .sbx-card{height:100%;min-height:0;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;border-radius:12px;box-shadow:0 10px 36px rgb(0 0 0/.28)}
+  .ask{position:sticky;top:0;bottom:auto;padding:20px 28px 16px;border-top:0;border-bottom:1px solid var(--line);background:var(--bg)}
+  .ask input{background:var(--panel2)}
+  .sbx-pane{padding:20px 28px 32px}
   .sbx-pane h1,.sbx-pane .sbx-h1,.studio-home .hero h2{font-size:34px}
 }
 @media(max-width:380px){.sbx-seg button{font-size:14px}.sbx-pane h1,.sbx-pane .sbx-h1{font-size:25px}.sbx-cta{grid-template-columns:1fr}}

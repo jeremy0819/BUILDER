@@ -45,7 +45,8 @@ def test_pages_assembly_and_overwrite_guard(tmp_path, monkeypatch):
     import build_pages as builder
     monkeypatch.setattr(builder, "ROOT", tmp_path)
     monkeypatch.setattr(builder, "DEST", tmp_path / "vendor")
-    monkeypatch.setattr(builder, "check", lambda: None)
+    monkeypatch.setattr(builder, "MAP_DEST", tmp_path / "map-vendor")
+    monkeypatch.setattr(builder, "check", lambda *library: None)
     monkeypatch.setattr(builder.subprocess, "check_output", lambda *a, **k: "a" * 40)
     web = tmp_path / "apps/web"
     web.mkdir(parents=True)
@@ -61,6 +62,9 @@ def test_pages_assembly_and_overwrite_guard(tmp_path, monkeypatch):
     builder.DEST.mkdir()
     for name in builder.VENDOR_FILES:
         (builder.DEST / name).write_text(name, encoding="utf-8")
+    builder.MAP_DEST.mkdir()
+    for name in builder.MAP_VENDOR_FILES:
+        (builder.MAP_DEST / name).write_text(name, encoding="utf-8")
     output = builder.build(tmp_path / "output")
     assert (output / "index.html").read_text() == "production"
     assert (output / "spatial-prototype.html").is_file()
@@ -70,6 +74,7 @@ def test_pages_assembly_and_overwrite_guard(tmp_path, monkeypatch):
     assert all((output / "city-context-lab" / name).is_file() for name in builder.CITY_LAB_FILES)
     assert all((output / "city-context-lab/vendor" / name).is_file() for name in builder.VENDOR_FILES)
     assert not (output / "city-context-lab/README.md").exists()
+    assert sorted(p.name for p in (output / "land-map-vendor").iterdir()) == sorted(builder.MAP_VENDOR_FILES)
     assert json.loads((output / "build-info.json").read_text())["city_context_lab"] == "synthetic-only"
     assert json.loads((output / "build-info.json").read_text())["commit"] == "a" * 40
     with pytest.raises(ValueError, match="never overwritten"):

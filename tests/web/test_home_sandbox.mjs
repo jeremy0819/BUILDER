@@ -4,7 +4,8 @@ import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 import {runInNewContext} from "node:vm";
 
-// Homepage model desk: zero formulas, one shared Core worker, synthetic stage, data snapshots shown as-is.
+// Homepage sub-views (market topics, synthetic demo block): zero formulas, one shared Core worker, data snapshots shown as-is.
+// The main screen (map, ask box, development card) is covered by test_land_map.mjs.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = p => readFileSync(resolve(root, p), "utf8");
 let count = 0;
@@ -14,7 +15,7 @@ const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const load = file => {const sandbox = {window: {}}; runInNewContext(read(file), sandbox); return sandbox.window;};
 const D = load("apps/web/demo-block.js").DEMO_BLOCK, M = load("apps/web/market-snapshot.js").MARKET_SNAPSHOT;
 
-check("no domain formulas in the homepage tabs", () => {
+check("no domain formulas in the homepage sub-views", () => {
   for (const re of [/總銷\s*[*/]/, /共同?負擔\s*[*/]/, /允建容積\s*=/, /容積餘量\s*=/, /報酬率\s*=/, /\bIRR\b/i]) assert.ok(!re.test(code), re);
   // "+" is string concatenation here; multiplication, division and subtraction never touch a Core field.
   assert.ok(!/\b(?:r|d|ev|mine|a|e)\.[a-z_]+\s*[*/-]\s*[\w(]/.test(code), "Core result fields are never used in arithmetic");
@@ -24,7 +25,7 @@ check("the only unit rescaling is for market snapshot rows", () => {
   assert.ok(uses.length >= 3 && uses.every(l => /mkRows\(|p\.map\(/.test(l)), uses.join("\n"));
   assert.match(code, /function renewBody\(\) \{[\s\S]*?p = mkRows\("renewal_subsidy"\)/);
 });
-check("development tab reuses the page's Core worker instead of starting another", () => {
+check("the demo block reuses the page's Core worker instead of starting another", () => {
   assert.ok(!/createCoreRuntime\s*\(/.test(code));
   assert.match(code, /window\.HomeCore/);
   assert.match(html, /window\.HomeCore = \{ runtime: function\(\)\{ return RT; \}/);
@@ -42,15 +43,17 @@ check("market links are limited to http(s) and open with noopener", () => {
   assert.match(code, /\/\^https\?:\\\/\\\/\/\.test/);
   assert.ok((code.match(/target="_blank"/g) || []).length === (code.match(/rel="noopener"/g) || []).length);
 });
-check("homepage embeds the synthetic stage and never loads three.js itself", () => {
-  assert.match(html, /<iframe id="sbx-frame" src="city-stage\.html"/);
+check("homepage loads the synthetic stage only on request and never loads three.js itself", () => {
+  assert.match(html, /<iframe id="sbx-frame" data-src="city-stage\.html"[^>]* hidden>/);
+  assert.match(code, /if \(current === "demo" && !frame\.src\) frame\.src = frame\.getAttribute\("data-src"\)/);
   assert.ok(!/<script[^>]+three/i.test(html));
   assert.ok(html.indexOf("window.HomeCore") < html.indexOf('src="demo-block.js"') && html.indexOf('src="demo-block.js"') < html.indexOf('src="home-sandbox.js"'));
 });
-check("first visit opens the city; existing cases and create links open the workbench", () => {
-  assert.match(html, /id="tab-city" aria-controls="pane-city" aria-selected="true"/);
-  for (const id of ["demo", "work"]) assert.match(html, new RegExp(`<div class="sbx-pane" id="pane-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden>`));
-  assert.match(code, /h === "entry" \|\| new URLSearchParams\(location\.search\)\.get\("new"\) === "1" \|\| \(window\.CaseBus && window\.CaseBus\.activeRecord\(\)\)/);
+check("there are no tabs: one screen, with topics and the demo as sub-views", () => {
+  assert.ok(!/role="tab(list|panel)?"/.test(html));
+  assert.match(html, /<div class="sbx-pane" id="pane-land">/);
+  for (const id of ["topic", "demo"]) assert.match(html, new RegExp(`<div class="sbx-pane" id="pane-${id}" hidden>`));
+  assert.match(code, /SECTIONS = \{ entry: "sec-dev", work: "sec-dev", market: "sec-market", learn: "sec-market" \}/, "old section links still land somewhere sensible");
 });
 check("market facts next to the four steps are labelled as outside the calculation", () => assert.match(code, /房市參考，不進入計算/));
 check("teaching route facts carry the unverified note", () => {

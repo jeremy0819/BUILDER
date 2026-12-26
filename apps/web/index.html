@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BUILDER · 都市更新決策工作台</title>
 <style>
-/* 首頁（OS shell）。版面在 home-sandbox.css：整頁是 3D 模型桌，右側一張面板、三個分頁。
-   本檔只保留「我的案件」工作台的表單與讀數樣式。
+/* 首頁（OS shell）。版面在 home-sandbox.css：整頁是全台 3D 地圖，右側一張策略卡（對話、這塊地、開發試算、房市）。
+   本檔只保留「開發試算」的表單與讀數樣式。
    兩條紀律（未鬆動）：
      · 本頁零公式：所有數字都來自 core-runtime（Pyodide 跑同一份 core/redcf）。
        核心還沒就緒時顯示「計算中」，**絕不先給一個估算值頂著**。
@@ -133,10 +133,11 @@ details.adv .q input{font-size:14px}
 <link rel="stylesheet" href="home-sandbox.css">
 
 <body class="studio-home sbx-home">
-<div class="sbx-shell" data-mode="city">
-<!-- 3D 模型桌：合成街廓（同源子頁，本頁不載入 three.js）。只送合成幾何與要顯示的文字，不傳案件資料。 -->
-<section class="sbx-stage" aria-label="合成街廓 3D 模型">
-  <iframe id="sbx-frame" src="city-stage.html" title="合成街廓 3D 模型（非真實基地或案件量體）"></iframe>
+<div class="sbx-shell" data-stage="map">
+<!-- 全台土地地圖與示範街廓都是同源子頁：對外連線只發生在 land-map.html，本頁不對外連線。示範街廓按下才載入。 -->
+<section class="sbx-stage" aria-label="3D 地圖">
+  <iframe id="map-frame" src="land-map.html" title="全台灣 3D 土地地圖"></iframe>
+  <iframe id="sbx-frame" data-src="city-stage.html" title="合成街廓 3D 模型（非真實基地或案件量體）" hidden></iframe>
 </section>
 <header class="sbx-bar">
   <a class="brand" href="index.html"><span data-home-icon="map" aria-hidden="true"></span><b>BUILDER</b></a>
@@ -176,22 +177,20 @@ details.adv .q input{font-size:14px}
     </div>
   </details>
 </header>
-<aside class="sbx-panel" aria-label="BUILDER 首頁">
-<nav class="sbx-tabs" role="tablist" aria-label="首頁分頁">
-  <button type="button" role="tab" id="tab-city" aria-controls="pane-city" aria-selected="true">看城市</button>
-  <button type="button" role="tab" id="tab-demo" aria-controls="pane-demo" aria-selected="false" tabindex="-1">算開發</button>
-  <button type="button" role="tab" id="tab-work" aria-controls="pane-work" aria-selected="false" tabindex="-1">我的案件</button>
-</nav>
-<div class="sbx-card">
-<div class="sbx-pane" id="pane-city" role="tabpanel" aria-labelledby="tab-city">
-  <h1>一個街廓，四條更新的路</h1>
-  <p class="sbx-lead">選一條路，看模型怎麼變。點模型上的標籤，看現在的房市數字。</p>
-</div>
-<div class="sbx-pane" id="pane-demo" role="tabpanel" aria-labelledby="tab-demo" hidden></div>
-<div class="sbx-pane" id="pane-work" role="tabpanel" aria-labelledby="tab-work" hidden>
+<aside class="sbx-panel" aria-label="策略儀表板">
+<div class="sbx-card" id="desk-card">
+<!-- 對話框：規則式解析（land-assistant.js），不是語言模型。 -->
+<form class="ask" id="ask" role="search">
+  <label class="ask-label" for="ask-input">想知道哪塊地？</label>
+  <div class="ask-row"><input id="ask-input" type="text" autocomplete="off" enterkeyhint="search" maxlength="200" placeholder="例：板橋區 土壤液化"><button type="submit" class="sbx-go">查</button></div>
+</form>
+<div class="sbx-pane" id="pane-land">
+  <section class="ask-out" id="ask-out" aria-live="polite" aria-label="回答"></section>
+  <section class="desk-sec" id="sec-place" aria-label="這塊地"></section>
+  <section class="desk-sec" id="sec-dev" aria-label="開發試算">
 <div class="wrap">
 
-  <div class="hero"><h2>我的案件</h2><a class="home-command" id="hero-overview" href="overview.html" hidden><span data-home-icon="folder" aria-hidden="true"></span>案件總覽</a></div>
+  <div class="hero"><h2>開發試算</h2><a class="home-command" id="hero-overview" href="overview.html" hidden><span data-home-icon="folder" aria-hidden="true"></span>案件總覽</a></div>
   <section class="pm-resume" id="pm-resume" hidden aria-label="繼續案件">
     <span class="pm-kicker">繼續上次工作</span><h2 id="pm-case-name"></h2><div class="pm-meta" id="pm-case-stage"></div>
     <div class="pm-facts"><div><small>同意進度</small><strong id="pm-consent"></strong><span id="pm-consent-source"></span></div><div><small>全案投報率 · Core 快照</small><strong id="pm-return"></strong></div><div><small>共同負擔比 · Core 快照</small><strong id="pm-cost"></strong></div></div>
@@ -233,6 +232,8 @@ details.adv .q input{font-size:14px}
       <div class="rgrid" id="ro-grid"></div>
     </div>
 
+    <div class="scn" id="scn" hidden></div>
+
     <div class="cta">
       <button class="go" id="btn-go" disabled><span data-home-icon="chart" id="btn-go-icon" aria-hidden="true"></span><span id="btn-go-label">快速評估 →</span></button>
       <button class="ghost" id="btn-demo"><span data-home-icon="play" aria-hidden="true"></span>先看一個示範案</button>
@@ -248,7 +249,11 @@ details.adv .q input{font-size:14px}
     <p class="prov" id="steps-note">取不到的數字顯示「—」，介面不會自己算一個。</p>
   </details>
 </div>
+  </section>
+  <section class="desk-sec" id="sec-market" aria-label="房市與政策"></section>
 </div>
+<div class="sbx-pane" id="pane-topic" hidden></div>
+<div class="sbx-pane" id="pane-demo" hidden></div>
 </div>
 </aside>
 </div>
@@ -274,12 +279,14 @@ details.adv .q input{font-size:14px}
   var B = window.CaseBus;
   var $ = function(id){ return document.getElementById(id); };
 
-  /* 讀數的四格＝「這塊地能蓋多少 / 賣多少 / 划不划算」的最短回答。
+  /* 讀數的六格＝「這塊地能蓋多少 / 賣多少 / 划不划算」的最短回答。
      全部逐欄取自 Core result，缺值顯示「—」。 */
   var READOUT = [
     {k:"allow_floor_area",     l:"允建容積",   u:"㎡",  fmt:"num",  note:"基地×容積率×(1+獎勵)＋移轉"},
     {k:"remaining_floor_area", l:"容積餘量",   u:"㎡",  fmt:"num",  note:"正＝還有空間；負＝量體超出", sign:true},
     {k:"saleable_area",        l:"銷售坪數",   u:"坪",  fmt:"num",  note:"扣公設後可售"},
+    {k:"total_sales",          l:"總銷",       u:"萬元", fmt:"num", note:"住宅、店舖與車位"},
+    {k:"shared_cost_ratio",    l:"共同負擔比", u:"",    fmt:"pct",  note:"共同負擔占總銷"},
     {k:"return_rate",          l:"全案投報率", u:"",    fmt:"pct",  note:"全案投報率，非 IRR"}
   ];
 
@@ -357,7 +364,7 @@ details.adv .q input{font-size:14px}
 
   var 排程試算 = window.coreDebounce(function(){ 試算(); }, 260);
   var 輸入序 = 0;
-  function 輸入失效(){ 輸入序++; 最新=null; 快速已看=false; if(就緒)$("btn-go").disabled=true; if(!目前pid)主動作(失敗?"先儲存輸入（數字稍後補算）→":"快速評估 →",失敗?"plus":"chart"); 建案步驟();畫讀數(null); 畫四步(); $("prov").textContent="輸入已變更，尚未取得本次 Core 結果。"; }
+  function 輸入失效(){ 輸入序++; 最新=null; document.dispatchEvent(new Event("home-input")); 快速已看=false; if(就緒)$("btn-go").disabled=true; if(!目前pid)主動作(失敗?"先儲存輸入（數字稍後補算）→":"快速評估 →",失敗?"plus":"chart"); 建案步驟();畫讀數(null); 畫四步(); $("prov").textContent="輸入已變更，尚未取得本次 Core 結果。"; }
 
   function 試算(){
     if(!RT || !就緒){ 畫讀數(null); return; }
@@ -370,6 +377,7 @@ details.adv .q input{font-size:14px}
       最新 = {engine: eng, result: r.result || {}, input_hash: r.input_hash || "", cashflow:r.cashflow||null};
       建案步驟();
       畫讀數(最新.result);
+      document.dispatchEvent(new Event("home-result"));
       $("btn-go").disabled = false;
       $("prov").innerHTML = '<b>溯源</b> input_hash '
         + (最新.input_hash||"").replace(/^sha256:/,"").slice(0,12) + '… · core '
@@ -452,6 +460,7 @@ details.adv .q input{font-size:14px}
       $("prov").textContent="儲存未完成，輸入仍保留。請確認瀏覽器允許本機儲存，且有足夠空間。";
       $("prov").title=e.message||"";return;
     }
+    document.dispatchEvent(new CustomEvent("home-case-saved", {detail: {pid: 目前pid}}));
     location.href = "dashboard.html";
   });
 
@@ -559,7 +568,16 @@ details.adv .q input{font-size:14px}
     }
   });
 
-  /* 首頁的「算開發」分頁（home-sandbox.js）共用這一個 Core Worker，不另起一份。 */
+  /* 對話框與地圖（land-desk.js）只透過這裡讀寫試算：改的是表單輸入，答案一律是 Core 剛算出的那一份。 */
+  window.HomeWork = {
+    form: function(){ return Object.assign({}, 表單); },
+    pid: function(){ return 目前pid; },
+    latest: function(){ return 最新; },
+    set: function(fields){ Object.assign(表單, fields); 輸入失效(); 畫表單(); $("entry").hidden=false; 試算(); },
+    run: function(fields){ return RT.recompute(B.buildEngine(Object.assign({}, 表單, fields))); }
+  };
+
+  /* 示範街廓（home-sandbox.js）共用這一個 Core Worker，不另起一份。 */
   window.HomeCore = { runtime: function(){ return RT; }, ready: function(){ return 就緒 && !失敗; }, failed: function(){ return 失敗; } };
 
   /* 別的分頁改了案件，這裡跟著動（連動不只在同一頁內）。 */
@@ -568,4 +586,9 @@ details.adv .q input{font-size:14px}
 </script>
 <script src="demo-block.js"></script>
 <script src="market-snapshot.js"></script>
+<script src="land-gazetteer.js"></script>
+<script src="land-prices.js"></script>
+<script src="land-sources.js"></script>
+<script src="land-assistant.js"></script>
 <script src="home-sandbox.js"></script>
+<script src="land-desk.js"></script>
