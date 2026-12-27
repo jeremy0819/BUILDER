@@ -49,6 +49,15 @@
     "(?:未來|之後|以後|明年|後年)(?:[幾一二三]年)?的?(?:房價|行情|房市|市場)(?:會不會|會|還會)?(?:再|繼續)?(?:跌|漲|崩)?|" +
       "(?:房價|行情|房市)的?(?:未來|之後|以後|走勢|明年)|(?:房價|行情|房市)(?:會不會|會|還會)(?:再|繼續)?(?:跌|漲|崩)",
   );
+  // 常被問、答案就在同意規則裡的問題。左邊是 consent_rules.json 的說明代號，文字不另寫一份。
+  var LAWS = [
+    ["danger", /危老.{0,8}(?:到期|期限|什麼時候|何時|截止|來得及)/],
+    ["negotiated", /合建.{0,10}(?:全部|全體|所有|每個?|都).{0,8}同意/],
+    ["withdraw", /同意書?.{0,8}(?:撤回|撤銷|反悔|取消)|(?:撤回|撤銷|反悔).{0,6}同意/],
+    ["area", /(?:共有|兄弟|持分).{0,12}(?:幾戶|幾人|幾個人|幾票|怎麼算)/],
+  ];
+  // 「給滿 50% 對嗎」是在問，不是要改條件。
+  var ASKING = /對嗎|對不對|是嗎|是不是|合理嗎|正常嗎|夠嗎|太[高低多少貴](?:嗎|了)|可以送件/;
   // 「不要危老」「房價不是 70 萬」：這裡的規則看不懂否定句，所以整句都不執行。「要不要」「是不是」是問句，不算。
   var NEGATED = /(?:^|[^要是])(?:不要|不是|不用|不想|不考慮|取消)|關掉|關閉|隱藏|移除/;
   // 面積前面寫的是這些東西時，講的不是基地面積。
@@ -262,23 +271,26 @@
 
   function blank() {
     return {
-    text: "",
-    places: [],
-    coord: null,
-    address: null,
-    where: null,
-    layersOn: [],
-    layersOff: [],
-    clearLayers: false,
-    params: {},
-    changes: [],
-    topics: [],
-    metrics: [],
-    actions: [],
-    skipped: [],
-    negated: false,
-    unknown: null,
-  };
+      text: "",
+      coord: null,
+      address: null,
+      where: null,
+      places: [],
+      layersOn: [],
+      layersOff: [],
+      clearLayers: false,
+      params: {},
+      changes: [],
+      topics: [],
+      metrics: [],
+      actions: [],
+      laws: [], // 直接引用條文說明就能回答的問題
+      skipped: [], // 看懂了但沒有套用的數字
+      asking: false, // 問句：句子裡的數字不套用
+      progress: false, // 說的是同意進度，不是總戶數
+      negated: false,
+      unknown: null,
+    };
   }
   function squareMetres(v, unit) {
     return unit === "坪" ? Math.round(v * PING_SQM * 100) / 100 : unit === "公頃" ? v * 10000 : v;
@@ -287,6 +299,12 @@
     var state = { text: clean(input) },
       out = Object.assign(blank(), { text: state.text });
     if (!state.text) return out;
+    out.laws = LAWS.filter(function (l) {
+      return l[1].test(out.text);
+    }).map(function (l) {
+      return l[0];
+    });
+    out.asking = ASKING.test(out.text);
     function take(re, use) {
       var m = re.exec(state.text);
       if (!m || use(m) === false) return false;
@@ -375,8 +393,22 @@
       })
     );
     if (!out.params.基地面積) take(/(?:基地|土地面積|(?:^|[^\u4e00-\u9fff])面積)[^\d]{0,4}([\d.]+)/, set("基地面積"));
-    take(/([1-9]\d*)\s*戶/, set("戶數"));
+    // 「已經有 36 戶同意」「還差 3 戶」講的是進度。當成總戶數，門檻會跟著變低，看起來像過關。
+    while (
+      take(/([1-9]\d*)\s*戶/, function (m) {
+        var before = state.text.slice(Math.max(0, m.index - 6), m.index),
+          after = state.text.slice(m.index + m[0].length);
+        if (
+          /同意|簽|差|剩|反對|已經|已有/.test(before) ||
+          (/^[\s已經都也還]*(?:沒|不)?(?:同意|反對|簽)/.test(after) && !/^\s*同意\s*(?:\d|要|需|門檻|比|幾|多少)/.test(after))
+        )
+          out.progress = true;
+        else if (out.params.戶數 == null) out.params.戶數 = n(m[1]);
+      })
+    );
+    if (out.progress) out.actions.push("consent");
     take(/地下(?:室)?\s*(\d+)\s*[層樓]/, set("地下樓層"));
+    take(/(?:車位|停車位)(?:單價|價格|售價|一個|每個)?[^\d]{0,4}(\d+)\s*萬(?:\s*(?:\/|每|一)\s*[個位])?/, set("車位單價"));
     take(/(?:車位|停車位)[^\d]{0,4}(\d+)\s*[個位部]?|(\d+)\s*個?(?:車位|停車位)/, function (m) {
       out.params.車位數 = n(m[1] || m[2]);
     });
@@ -385,7 +417,7 @@
     });
 
     // 圖層
-    var off = /關掉|關閉|隱藏|取消|移除|不要/.test(state.text);
+    var off = /關掉|關閉|隱藏|取消|移除|不要/.test(state.text.replace(/要不要/g, ""));
     if (/清除圖層|清空圖層|全部關掉|關掉全部|關掉圖層/.test(state.text)) {
       out.clearLayers = true;
       state.text = state.text.replace(/清除圖層|清空圖層|全部關掉|關掉全部|關掉圖層/, " ");
@@ -427,7 +459,8 @@
       )
         (off ? out.layersOff : out.layersOn).push(l.id);
     });
-    if (NEGATED.test(out.text) && !out.layersOff.length && !out.clearLayers) return Object.assign(blank(), { text: out.text, negated: true });
+    if (NEGATED.test(out.text) && !out.layersOff.length && !out.clearLayers && !out.laws.length)
+      return Object.assign(blank(), { text: out.text, negated: true });
     state.text = state.text.replace(/要不要做?|關掉|關閉|隱藏|取消|移除|不要/g, " ");
     if (!out.address) out.places = places(state, gazetteer || []);
 
@@ -462,12 +495,25 @@
       out.topics.length ||
       out.metrics.length ||
       out.skipped.length ||
+      out.laws.length ||
       out.actions.length;
     if (!understood) out.unknown = rest || state.text || out.text;
     else if (rest.length >= 2) {
       out.leftover = rest;
       var near = !out.places.length && !out.where && nearTown(rest, gazetteer || []);
       if (near) out.guess = near.town[1] + near.town[2];
+    }
+    // 和其他條件一起說的「危老、都更、合建」也是條件；單獨說時只是想看說明。
+    if (Object.keys(out.params).length || /改成|換成|改用|改走|切到|切換/.test(out.text)) {
+      if (/危老/.test(out.text)) out.params.case_type = "danger_building";
+      else if (/都更|都市更新/.test(out.text.replace(/防災都更/g, ""))) out.params.case_type = "urban_renewal";
+      if (/合建/.test(out.text)) out.params.mode = "合建";
+      else if (/權變|權利變換|全案管理/.test(out.text)) out.params.mode = "全案管理";
+    }
+    if (out.asking) {
+      out.asking = Object.keys(out.params).length + out.changes.length > 0;
+      out.params = {};
+      out.changes = [];
     }
     return out;
   }

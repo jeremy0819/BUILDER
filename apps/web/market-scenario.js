@@ -537,8 +537,8 @@
           document.getElementById("sec-dev").scrollIntoView({ block: "start", behavior: "smooth" });
         });
       },
-      function () {
-        if (mine === trial && out.isConnected) out.innerHTML = '<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。</p>';
+      function (error) {
+        if (mine === trial && out.isConnected) out.innerHTML = '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
       },
     );
   }

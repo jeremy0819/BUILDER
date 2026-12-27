@@ -98,6 +98,10 @@
   ];
   function plainError(msg) {
     var m = String(msg || "");
+    /* Core 自己說明的輸入問題（例如「基地面積要大於 0」）排在 Traceback 最後一行，直接用那一句。 */
+    var said = /ValueError: ([^\n]+)\s*$/.exec(m.trim());
+    if (said) return said[1];
+    if (/^Traceback|PythonError/.test(m)) return "這組輸入算不出來，請檢查有沒有填錯";
     for (var i = 0; i < 對照.length; i++) if (對照[i][0].test(m)) return 對照[i][1];
     return m.length > 60 ? m.slice(0, 60) + "…" : m;
   }

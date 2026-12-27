@@ -568,11 +568,8 @@
           })
           .join("") +
         "</ul>" +
-        '<p class="sbx-note">依據：<a href="' +
-        esc(need.url) +
-        '" target="_blank" rel="noopener noreferrer">' +
-        esc(need.law) +
-        " ↗</a>。案件類型、實施模式與劃定方式可以在「其他條件與預設值」改。</p>"
+        lawLink(need) +
+        '<p class="sbx-note">案件類型、實施模式與劃定方式可以在「其他條件與預設值」改。</p>'
       );
     });
   }
@@ -589,6 +586,16 @@
         ? '<p class="sbx-warn">這塊地在' + esc(spot.county) + "，不適用新北市的專案。當地的規定本站沒有收錄。</p>"
         : '<div class="sbx-btns"><button type="button" class="sbx-go" data-disaster>用這個專案試算</button></div>') +
       '<p class="sbx-note">新北市都市更新處，114 年 11 月 10 日修正的專案計畫。其他縣市的規定不同。</p>'
+    );
+  }
+  function lawLink(rule) {
+    var all = window.ConsentRules.data;
+    return (
+      '<p class="sbx-note">依據：<a href="' +
+      esc(rule.url || all.url) +
+      '" target="_blank" rel="noopener noreferrer">' +
+      esc(rule.law || all.law) +
+      " ↗</a></p>"
     );
   }
   function lawHtml() {
@@ -784,6 +791,7 @@
 
   // 縣市或行政區確定、或改變時，告訴市況模擬。只有座標時要等圖台回答，所以會晚一步。
   function placed() {
+    W.place(spot.label === "臺灣外海" ? "" : spot.label);
     document.dispatchEvent(new CustomEvent("home-place", { detail: { town: spot.town, county: spot.county } }));
     fillMarket();
   }
@@ -814,7 +822,10 @@
   window.CaseBus.FIELDS.forEach(function (f) {
     FIELD[f.k] = f;
   });
+  var CHOICE = { danger_building: "危老重建", urban_renewal: "都市更新" };
   var fieldText = function (k, v) {
+    if (k === "case_type") return "案件類型 " + CHOICE[v];
+    if (k === "mode") return "實施模式 " + v;
     return (
       FIELD[k].label
         .replace("基地有多大", "基地")
@@ -1041,8 +1052,8 @@
       function (c) {
         if (token === scnToken) host.innerHTML = c.html + c.warns.join("");
       },
-      function () {
-        if (token === scnToken) host.innerHTML = '<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。</p>';
+      function (error) {
+        if (token === scnToken) host.innerHTML = '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
       },
     );
   }
@@ -1066,14 +1077,15 @@
         var done =
           '<p class="sbx-note">已改成 ' +
           n +
-          " 層：Core 逐層試算，再加一層就會超出允建容積。每層樓板依目前的建蔽率假設。</p>";
+          (n >= 60 ? " 層：這是試算的上限，容積還沒用完，基地或標準層可能填錯。" : " 層：Core 逐層試算，再加一層就會超出允建容積。") +
+          "每層樓板依目前的建蔽率假設。這裡只看容積，沒有檢查高度、退縮、臨路寬度與日照，要請建築師確認。</p>";
         W.set({ 地上樓層: n }); // 會重畫情境區，所以結果要寫進重畫後的那一格
         $("scn-out").innerHTML = done;
         return done;
       },
-      function () {
+      function (error) {
         button.disabled = false;
-        return show('<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。</p>');
+        return show('<p class="sbx-warn">' + esc(W.why(error)) + "</p>");
       },
     );
   }
@@ -1320,6 +1332,12 @@
 
     if (q.address && !q.coord) say.push('<div id="where-say"></div>');
 
+    if (q.asking) say.push("這句看起來是在問問題，裡面的數字沒有套用到試算。要改條件請直接說，例如「獎勵率 50%」。");
+    if (q.progress) say.push("你說的是同意進度，總戶數沒有改。這裡不記進度，存成案件後在地主整合頁逐戶登錄。");
+    q.laws.forEach(function (key) {
+      var rule = window.ConsentRules.data[key === "danger" ? "danger_building" : key === "negotiated" ? "negotiated" : ""] || {};
+      say.push("<p>" + esc(window.ConsentRules.data.notes[key]) + "</p>" + lawLink(rule));
+    });
     if (q.skipped.length) say.push("「" + esc(q.skipped.join("」「")) + "」不是基地面積，沒有套用。這一項請到試算的「其他條件」填。");
     if (q.leftover && (q.places.length === 1 || q.where) && !missing)
       say.push("「" + esc(q.leftover) + "」看不懂，或本站沒有這項資料，以下只回答看得懂的部分。");
@@ -1474,16 +1492,16 @@
         '<div id="market-say"><p class="sbx-status">Core 計算中…</p></div>',
         '<div class="sbx-btns"><button type="button" class="sbx-btn" data-to="market-sim">改假設、看完整模擬</button></div>',
       );
-    if (consenting) say.push('<div id="consent-say"><p class="sbx-status">Core 計算中…</p></div>');
+    if (consenting && !q.laws.length) say.push('<div id="consent-say"><p class="sbx-status">Core 計算中…</p></div>');
     if (wantsDev) say.push('<div id="dev-say"><p class="sbx-status">Core 計算中…</p></div>');
     answer(text, say.filter(Boolean));
     fillArea();
     if (q.address && !q.coord) searchPlace(q.where ? q.where.search : q.address, q.where);
     fillMarket();
-    if (consenting)
+    if (consenting && !q.laws.length)
       consentHtml()
-        .catch(function () {
-          return '<p class="sbx-warn">計算核心目前無法使用，算不出最少戶數。</p>';
+        .catch(function (error) {
+          return '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
         })
         .then(function (html) {
           if (token === asked) $("consent-say").innerHTML = html;
@@ -1506,8 +1524,8 @@
         function (c) {
           mine.core = c.html + c.warns.join("");
         },
-        function () {
-          mine.core = '<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。</p>';
+        function (error) {
+          mine.core = '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
         },
       )
       .then(function () {
@@ -1582,6 +1600,22 @@
       '<div class="sbx-btns"><button type="button" class="sbx-go" data-fit>找容積用滿的樓層數</button></div>'
     );
   }
+  // 「划算嗎」「分回多少」最容易誤會的地方，跟著數字一起說。
+  function meaning(metrics) {
+    var unset = W.unset(),
+      say = [];
+    if (metrics.indexOf("return_rate") >= 0) say.push("投報率是地主分回除以共同負擔，稅前；不是建商的利潤，也不是年報酬。");
+    if (metrics.indexOf("owner_return_value") >= 0) say.push("地主分回是全體地主合計，不是一戶分到的；送審的算法不同，在開發試算有並列。");
+    if (unset.length)
+      say.push(
+        "還有 " +
+          unset.length +
+          " 項是預設值，不是這塊地的資料" +
+          (unset.indexOf("住宅單價") >= 0 ? "，包含房價 " + num(W.form().住宅單價) + " 萬" : "") +
+          "。",
+      );
+    return say.length ? '<p class="sbx-note">' + say.join("") + "</p>" : "";
+  }
   function develop(q, token) {
     var metrics = q.metrics.filter(function (k) {
         return METRIC[k];
@@ -1611,6 +1645,7 @@
                   ? metrics
                   : ["allow_floor_area", "remaining_floor_area", "shared_cost_ratio", "return_rate"],
               ) +
+              meaning(metrics) +
               warn(r, "VOLUME_EXCEEDED").join(""); // 超出容積已經寫在最上面
           if (q.metrics.indexOf("verdict") >= 0) html += verdictSay();
           return (
@@ -1623,8 +1658,8 @@
         function (html) {
           return html;
         },
-        function () {
-          return '<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。你填的條件已保留。</p>';
+        function (error) {
+          return '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
         },
       )
       .then(function (html) {

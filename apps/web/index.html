@@ -246,6 +246,10 @@ details.adv .q input{font-size:14px}
 
     <div class="scn" id="scn" hidden></div>
 
+    <div class="q case-name"><label for="case-name">案件名稱</label>
+      <div class="hint">存檔後靠它分辨是哪塊地。留空就用淡色字的名稱。</div>
+      <div class="row"><input id="case-name" type="text" maxlength="40" autocomplete="off" placeholder="我的案件"></div></div>
+    <p class="sbx-warn" id="store-note" hidden></p>
     <div class="cta">
       <button class="go" id="btn-go" disabled><span data-home-icon="chart" id="btn-go-icon" aria-hidden="true"></span><span id="btn-go-label">快速評估 →</span></button>
       <button class="ghost" id="btn-demo"><span data-home-icon="play" aria-hidden="true"></span>先看一個示範案</button>
@@ -292,6 +296,7 @@ details.adv .q input{font-size:14px}
 (function(){
   "use strict";
   var B = window.CaseBus;
+  var 儲存問題 = B.withoutStore();
   var $ = function(id){ return document.getElementById(id); };
 
   /* 讀數的六格＝「這塊地能蓋多少 / 賣多少 / 划不划算」的最短回答。
@@ -302,7 +307,7 @@ details.adv .q input{font-size:14px}
     {k:"saleable_area",        l:"銷售坪數",   u:"坪",  fmt:"num",  note:"扣公設後可售"},
     {k:"total_sales",          l:"總銷",       u:"萬元", fmt:"num", note:"住宅、店舖與車位"},
     {k:"shared_cost_ratio",    l:"共同負擔比", u:"",    fmt:"pct",  note:"共同負擔占總銷"},
-    {k:"return_rate",          l:"全案投報率", u:"",    fmt:"pct",  note:"全案投報率，非 IRR"}
+    {k:"return_rate",          l:"全案投報率", u:"",    fmt:"pct",  note:"地主分回÷共同負擔，稅前。不是建商利潤，也不是 IRR"}
   ];
 
   var 表單 = B.defaults();
@@ -338,38 +343,63 @@ details.adv .q input{font-size:14px}
     $("q-adv").innerHTML = B.ADVANCED.map(欄位).join("");
     B.FIELDS.forEach(function(f){
       var el = $("f-"+f.k); if(!el) return;
-      el.addEventListener("input", function(){ 表單[f.k] = el.value; 動過[f.k] = true; 輸入失效(); 排程試算(); });
-    });
-    document.querySelectorAll("[data-seg]").forEach(function(btn){
-      btn.addEventListener("click", function(){
-        var g = btn.getAttribute("data-seg");
-        document.querySelectorAll('[data-seg="'+g+'"]').forEach(function(b){ b.setAttribute("aria-pressed","false"); });
-        btn.setAttribute("aria-pressed","true");
-        表單[g] = btn.getAttribute("data-val"); 動過[g] = true;
-        畫劃定方式();
-        輸入失效();
-        排程試算();
+      el.addEventListener("input", function(){
+        表單[f.k] = el.value; 動過[f.k] = true;
+        /* 樓層清空＝回到由 Core 依容積推，不是「填了空白」。 */
+        if(f.k === "地上樓層" && el.value === "" && !原輸入) delete 動過[f.k];
+        輸入失效(); 排程試算();
       });
+    });
+    畫選項();
+  }
+  function 畫選項(){
+    document.querySelectorAll("[data-seg]").forEach(function(b){
+      b.setAttribute("aria-pressed", String(表單[b.getAttribute("data-seg")] === b.getAttribute("data-val")));
     });
     畫劃定方式();
   }
+  document.querySelectorAll("[data-seg]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var g = btn.getAttribute("data-seg");
+      表單[g] = btn.getAttribute("data-val"); 動過[g] = true;
+      離開專案();
+      畫選項();
+      輸入失效();
+      排程試算();
+    });
+  });
+  /* 防災專案的 50% 只屬於那個專案。離開時改回原本的獎勵率，不然會以為一般都更也能拿 50%。 */
+  var 專案前 = null, 還原說明 = "";
+  function 進專案(fields){
+    if(fields.consent_route === "ntpc_disaster" && 表單.consent_route !== "ntpc_disaster") 專案前 = 表單.獎勵率;
+    還原說明 = "";
+  }
+  function 離開專案(){
+    if(專案前 == null || (目前規則().id === "ntpc_disaster" && 表單.mode !== "合建")) return;
+    if(Number(表單.獎勵率) === 50){
+      表單.獎勵率 = 專案前; $("f-獎勵率").value = 專案前;
+      還原說明 = "已離開防災都更專案，獎勵率改回 " + 專案前 + "%。";
+    }
+    專案前 = null;
+  }
 
   /* ── 同意門檻：選項來自 consent-rules.js，最少戶數由 Core 回傳 ── */
-  function 目前規則(){ return window.ConsentRules.rule(表單.case_type, 表單.consent_route); }
+  function 目前規則(){ return window.ConsentRules.rule(表單.case_type, 表單.consent_route, 表單.mode); }
   function 畫劃定方式(){
-    var 危老 = 表單.case_type === "danger_building", el = $("f-consent_route");
-    el.innerHTML = (危老 ? [目前規則()] : window.ConsentRules.data.routes).map(function(r){
+    /* 危老和合建都要全體同意，沒有劃定方式可以選。 */
+    var 全體 = 表單.case_type === "danger_building" || 表單.mode === "合建", el = $("f-consent_route");
+    el.innerHTML = (全體 ? [目前規則()] : window.ConsentRules.data.routes).map(function(r){
       return '<option value="' + esc(r.id) + '">' + esc(r.label) + "（" + esc(r.basis) + "）</option>";
     }).join("");
     el.value = 目前規則().id;
-    el.disabled = 危老;
+    el.disabled = 全體;
   }
   $("f-consent_route").addEventListener("change", function(){
-    表單.consent_route = this.value; 輸入失效(); 排程試算();
+    表單.consent_route = this.value; 離開專案(); 輸入失效(); 排程試算();
   });
   function 畫同意門檻(need){
     $("consent-need").innerHTML = !need ? "" :
-      '<p class="sbx-note"><b>' + fmtNum(need.total) + " 戶要" + esc(need.text) + "，最少 " + fmtNum(need.required) + " 戶同意。</b> "
+      '<p class="sbx-note"><b>' + fmtNum(need.total) + " 戶要" + esc(need.text) + "，至少 " + fmtNum(need.required) + " 戶同意。</b> "
       + need.notes.map(esc).join("") + "</p>";
   }
 
@@ -397,11 +427,15 @@ details.adv .q input{font-size:14px}
     return B.FIELDS.filter(function(f){ return f.def > 0 && !動過[f.k]; });
   }
   function 畫前提(R){
-    var 沒填 = 沒填的欄位(), 說明 = [];
+    var 沒填 = 沒填的欄位(), 說明 = 還原說明 ? [還原說明] : [];
     if(R && R.remaining_floor_area > 0)
       說明.push("還有 " + fmtNum(R.remaining_floor_area) + " ㎡ 容積沒有畫進樓層，這部分沒有算進銷售坪數。");
     if(R && R.remaining_floor_area < 0)
       說明.push("樓層超出允建容積 " + fmtNum(-R.remaining_floor_area) + " ㎡。超出的部分不能賣，但營造費照算。");
+    if(R && 最新 && 最新.engine.params.車位數 > 0)
+      說明.push("總銷包含 " + fmtNum(最新.engine.params.車位數) + " 個車位，每個 " + fmtNum(最新.engine.params.車位單價) + " 萬"
+        + (沒填.some(function(f){ return f.k === "車位單價"; }) ? "（預設值，不是當地行情）" : "") + "。");
+    if(R) (R.warnings || []).forEach(function(w){ if(w.code !== "VOLUME_EXCEEDED") 說明.push("Core 提醒：" + w.message + "。"); });
     if(R && 表單.mode === "全案管理" && Number(表單.土地成本) > 0)
       說明.push("全案管理模式不計土地取得成本，你填的 " + fmtNum(Number(表單.土地成本)) + " 萬沒有算進結果。");
     $("premises").innerHTML =
@@ -440,9 +474,15 @@ details.adv .q input{font-size:14px}
     $("model-status").textContent = 好 ? "模型就緒" : 失敗 ? "模型暫時無法使用" : "模型啟動中";
   }
 
+  /* 清空的欄位不能偷偷換成預設值去算，更不能存進案件。本來就可以留空的欄位除外。 */
+  function 空欄(fields){
+    var form = Object.assign({}, 表單, fields);
+    return B.FIELDS.filter(function(f){ return f.def !== null && 動過[f.k] && String(form[f.k]).trim() === ""; });
+  }
   /* 樓層沒改過就請 Core 依容積推；使用者填了，或是既有案件，就照原樣。 */
   function 備輸入(fields){
-    var own = Object.assign({}, fields);
+    var own = Object.assign({}, fields), 缺 = 空欄(fields);
+    if(缺.length) return Promise.reject(new Error("「" + 缺.map(function(f){ return f.label; }).join("」「") + "」還空著，填好才會計算"));
     if(原輸入 || 動過.地上樓層 || own.地上樓層 != null) return Promise.resolve({engine: 組輸入(own)});
     return RT.fitFloors(組輸入(Object.assign({}, own, {地上樓層: 1}))).then(function(m){
       var n = Math.max(1, m.floors);
@@ -467,6 +507,7 @@ details.adv .q input{font-size:14px}
       if(token!==輸入序){等待=true;return;}
       最新 = {engine: eng, result: r.result || {}, input_hash: r.input_hash || "", cashflow:r.cashflow||null,
         consent: r.consent || null, consent_route: 表單.consent_route};
+      狀態("Core " + (最新.result.core_version || "") + " 就緒", true);
       建案步驟();
       畫讀數(最新.result);
       畫前提(最新.result);
@@ -476,13 +517,17 @@ details.adv .q input{font-size:14px}
       $("btn-go").disabled = false;
       $("prov").innerHTML = '<b>溯源</b> input_hash '
         + (最新.input_hash||"").replace(/^sha256:/,"").slice(0,12) + '… · core '
-        + (最新.result.core_version || "—")
-        + ((最新.result.warnings||[]).length ? ' · <span style="color:var(--warn)">Core 提出 '
-            + 最新.result.warnings.length + ' 則健檢提醒（建立後在駕駛艙可看）</span>' : '');
+        + (最新.result.core_version || "—");
       畫四步();
     }).catch(function(e){
-      狀態("試算失敗：" + 人話(e.message), false, e.message);
-      畫讀數(null);$("btn-go").disabled=false;主動作("先儲存輸入（數字稍後補算）→","plus");建案步驟();
+      if(token!==輸入序){等待=true;return;}
+      /* 核心還在，是這組輸入算不出來：說出原因，也不讓它存進案件。 */
+      狀態(RT.failed ? "計算核心暫時無法使用" : "這組輸入算不出來", false, e.message);
+      畫讀數(null); 畫前提(null);
+      $("prov").textContent = 人話(e.message) + "。";
+      $("btn-go").disabled = !RT.failed;
+      if(RT.failed) 主動作("先儲存輸入（數字稍後補算）→","plus");
+      建案步驟();
     }).then(function(){
       忙 = false;
       if(等待){ 等待 = false; 試算(); }
@@ -542,6 +587,7 @@ details.adv .q input{font-size:14px}
     最新 = 最新或空;
     var store = 目前pid ? B.readStore() : null;
     var existing = store && store.projects ? store.projects[目前pid] : null;
+    最新.name = $("case-name").value.trim() || $("case-name").placeholder;
     var rec = existing ? B.applyResult(existing, 最新) : B.buildRecord(最新);
     建案步驟("save");
     try {
@@ -589,6 +635,7 @@ details.adv .q input{font-size:14px}
     原輸入 = rec.engine; 動過 = {};
     表單 = B.formOf(rec);
     $("start-title").textContent = "調整：" + ((rec.snap && rec.snap.code_name) || "你的案件");
+    $("case-name").value = $("case-name").placeholder = (rec.snap && rec.snap.code_name) || "我的案件";
     $("start-sub").textContent = "調整條件後，按「更新」採用這次計算。未採用前保留原案件。";
     主動作("採用調整並前往基地 →","arrow");
     return true;
@@ -612,22 +659,25 @@ details.adv .q input{font-size:14px}
   }
   $("edit-case").addEventListener("click",function(){ $("entry").hidden=false;$("entry").scrollIntoView(); });
   $("new-case").addEventListener("click",function(){
-    history.replaceState(null,"","index.html?new=1#entry");$("pm-resume").hidden=true;目前pid=null;原輸入=null;動過={};表單=B.defaults();快速已看=false;輸入失效();畫表單();$("start-title").textContent="先快速判斷這塊地值不值得研究";
+    history.replaceState(null,"","index.html?new=1#entry");$("pm-resume").hidden=true;目前pid=null;原輸入=null;動過={};表單=B.defaults();快速已看=false;
+    $("case-name").value="";$("case-name").placeholder="我的案件";輸入失效();畫表單();$("start-title").textContent="先快速判斷這塊地值不值得研究";
     $("start-sub").textContent="先看初步結果，再決定是否儲存為案件。";$("entry").hidden=false;$("entry").scrollIntoView();試算();
   });
   window.addEventListener("hashchange",function(){if(location.hash==="#entry")$("entry").hidden=false;});
 
   /* ── 啟動 ── */
+  if(儲存問題){
+    $("store-note").hidden = false;
+    $("store-note").textContent = 儲存問題 === "denied"
+      ? "這個瀏覽器不讓網站存資料。可以試算，但不能存成案件。"
+      : "這台裝置的案件資料讀不出來，原始內容沒有動。可以先試算，要存檔前請先還原備份。";
+  }
   var 有既有 = new URLSearchParams(location.search).get("new")==="1" ? false : 接既有();
   顯示續做();
   畫表單();
   畫讀數(null);
   畫四步();
   建案步驟();
-  document.querySelectorAll("[data-seg]").forEach(function(b){
-    b.setAttribute("aria-pressed", String(表單[b.getAttribute("data-seg")] === b.getAttribute("data-val")));
-  });
-
   RT = window.createCoreRuntime({
     onProgress: function(m){ 失敗 = false; 狀態(m.msg || ("載入中 " + (m.pct||0) + "%"), false); },
     onReady: function(m){
@@ -656,9 +706,13 @@ details.adv .q input{font-size:14px}
   window.HomeWork = {
     form: function(){ return Object.assign({}, 表單); },
     pid: function(){ return 目前pid; },
+    /* 還沒取名時，用選到的地方當預設案名。 */
+    place: function(label){ if(!目前pid) $("case-name").placeholder = label || "我的案件"; },
+    /* 沒有結果時要說的話：核心壞了，或是哪個輸入有問題。 */
+    why: function(e){ return 失敗 ? "計算核心目前無法使用，這裡不顯示估算值。你填的條件已保留。" : 人話(e && e.message) + "。"; },
     latest: function(){ return 最新; },
     unset: function(){ return 沒填的欄位().map(function(f){ return f.k; }); },
-    set: function(fields){ Object.assign(表單, fields); 記動過(fields); 輸入失效(); 畫表單(); $("entry").hidden=false; 試算(); },
+    set: function(fields){ 進專案(fields); Object.assign(表單, fields); 記動過(fields); 輸入失效(); 畫表單(); $("entry").hidden=false; 試算(); },
     run: function(fields){ return 備輸入(fields).then(function(ready){ return RT.recompute(ready.engine, 目前規則().id); }); },
     fit: function(){ return RT.fitFloors(組輸入({地上樓層: 1})).then(function(m){ return m.floors; }); },
     engine: function(){ return 組輸入(); }
@@ -681,7 +735,10 @@ details.adv .q input{font-size:14px}
     if(!有既有) return;
     /* 別的分頁改了這個案件的輸入：以新的為底重算，免得存檔時蓋回舊的。 */
     if(rec && rec.pid === 目前pid && rec.engine && JSON.stringify(rec.engine) !== JSON.stringify(原輸入)){
-      原輸入 = rec.engine; 輸入失效(); 試算();
+      /* 欄位也要跟著換，不然畫面寫 70、實際用 50 在算。這裡改到一半的欄位保留。 */
+      var 新表單 = B.formOf(rec);
+      Object.keys(動過).forEach(function(k){ 新表單[k] = 表單[k]; });
+      原輸入 = rec.engine; 表單 = 新表單; 輸入失效(); 畫表單(); 試算();
     }
     畫四步();
   });

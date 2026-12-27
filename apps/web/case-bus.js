@@ -46,6 +46,8 @@
     { k: "計容比", label: "每層算進容積的比例", unit: "%", def: 82, step: 1, pct: true, ask: "梯廳、安全梯和機電空間不計容積，所以小於 100%" },
     { k: "地下樓層", label: "地下幾層", unit: "層", def: 3, step: 1, ask: "停車與防空避難。不計容積，但要花營造費" },
     { k: "車位數", label: "車位數", unit: "個", def: null, step: 1, ask: "留空＝地下室每 50 ㎡ 算一個" },
+    { k: "車位單價", label: "車位單價", unit: "萬/個", def: 230, step: 5, ask: "各地差很多，請用當地的成交價" },
+    { k: "地下樓板", label: "地下室每層樓板", unit: "㎡", def: null, step: 1, ask: "留空＝標準層的 1.4 倍，不超過基地" },
     { k: "標準樓板", label: "標準層樓板", unit: "㎡", def: null, step: 1, ask: "留空＝由建蔽率推預設；填了就以你填的為準" },
     { k: "營造單價", label: "營造單價", unit: "萬/坪", def: 20, step: 0.5, ask: "含稅發包單價" },
     { k: "公設比", label: "公設比", unit: "%", def: 33, step: 1, pct: true, ask: "影響銷售坪數" },
@@ -87,7 +89,7 @@
 
     var floors = [];
     /* 地下室外緣通常大於建築線範圍，但不會超過基地；防空避難／停車空間不計容積（§117），故計容積 0。 */
-    var 地下樓板 = 取(Math.min(樓板 * 1.4, 可建));
+    var 地下樓板 = 數(f.地下樓板, 0) > 0 ? 取(數(f.地下樓板, 0)) : 取(Math.min(樓板 * 1.4, 可建));
     for (var b = 1; b <= 地下; b++)
       floors.push({ 啟用: true, 樓層: "B" + b + "F", 樓板: 地下樓板, 計容積: 0, 梯廳: 0, 安全梯: 0, 陽台: 0 });
     for (var i = 1; i <= 層; i++) {
@@ -115,7 +117,7 @@
         梯廳免計基準: 5, 陽台免計基準: 10,
         /* 刻意不設 `面積表計入容積`：有圖說面積表才填，沒有就讓 Core 由逐層計容積加總。 */
         住宅單價: g("住宅單價"), 店舖坪數: 0, 店舖單價: 0,
-        車位數: 車位, 車位單價: 230,
+        車位數: 車位, 車位單價: g("車位單價"),
         營造單價: g("營造單價"), 戶數: 戶, 權變戶數: 戶,
         土融土地成本: g("土地成本"), 地價: g("地價"),
         既有建物面積: 0, 建物單價: 0, 屋齡: 40
@@ -134,12 +136,13 @@
     var P = rec.engine.params || {}, floors = rec.engine.floors || [];
     var name = function (f) { return String(f.樓層 || ""); };
     var below = floors.filter(function (f) { return /^B/.test(name(f)); }).length, above = floors.length - below;
+    var basement = floors.filter(function (f) { return /^B/.test(name(f)); })[0];
     var typical = floors.filter(function (f) { return /^\d+F$/.test(name(f)); })[0];
     var percent = function (v) { return Math.round((v || 0) * 1e6) / 1e4; };
     return {
       案件名稱: P.案件名稱, 基地面積: P.基地面積, 人行廣場: P.人行廣場,
       容積率: percent(P.容積率), 獎勵率: percent(P.獎勵率), 公設比: percent(P.公設比),
-      容積移轉: P.容積移轉, 容積移轉費用: P.容積移轉費用 || 0, 戶數: P.戶數, 車位數: P.車位數, 住宅單價: P.住宅單價, 營造單價: P.營造單價,
+      容積移轉: P.容積移轉, 容積移轉費用: P.容積移轉費用 || 0, 戶數: P.戶數, 車位數: P.車位數, 車位單價: P.車位單價, 地下樓板: basement ? basement.樓板 : null, 住宅單價: P.住宅單價, 營造單價: P.營造單價,
       地價: P.地價, 土地成本: P.土融土地成本,
       地上樓層: above || defaults().地上樓層, 地下樓層: below, 標準樓板: typical ? typical.樓板 : null, 建蔽率: defaults().建蔽率,
       計容比: typical && typical.計容積 > 0 ? percent(typical.計容積 / typical.樓板) : defaults().計容比,
@@ -174,7 +177,7 @@
     });
     if (touched("戶數") && sameHouseholds) next.params.權變戶數 = built.params.戶數;
     /* 只有改到樓層數或標準層，才以標準樓層表取代原本的逐層樓板；舊的面積表計入容積也就不再對應。 */
-    if (["地上樓層", "地下樓層", "計容比", "標準樓板"].some(touched) || (touched("建蔽率") && !form.標準樓板)) {
+    if (["地上樓層", "地下樓層", "地下樓板", "計容比", "標準樓板"].some(touched) || (touched("建蔽率") && !form.標準樓板)) {
       next.floors = built.floors;
       delete next.params.面積表計入容積;
     }
@@ -203,7 +206,7 @@
     var eng = o.engine, R = o.result || {}, ih = o.input_hash || "";
     var ct = o.case_type || (eng.case_type === "危老" ? "danger_building" : "urban_renewal");
     var pid = projectId(ih);
-    var name = (eng.params && eng.params.案件名稱) || "我的案件";
+    var name = o.name || (eng.params && eng.params.案件名稱) || "我的案件";
     var view = {}, need = consentSnap(eng, o);
     VIEW_KEYS.forEach(function (k) { view[k] = (k in R) ? R[k] : null; });
     view.warnings = (R.warnings || []).map(function (w) {
@@ -240,7 +243,10 @@
     var R = o.result || {}, ih = o.input_hash || "", eng = o.engine || rec.engine;
     var next = JSON.parse(JSON.stringify(rec));
     var ct = o.case_type || (eng.case_type === "危老" ? "danger_building" : "urban_renewal");
-    var name = (eng.params && eng.params.案件名稱) || "我的案件";
+    /* 案名存在紀錄上，不寫回計算輸入：改名不該讓 input_hash 變掉，否則舊的決策會失效。
+       別的頁面改了計算輸入裡的案名時，才跟著改。 */
+    var called = function (e) { return e && e.params && e.params.案件名稱; };
+    var name = o.name || (called(eng) !== called(rec.engine) ? called(eng) : (rec.snap || {}).code_name) || called(eng) || "我的案件";
     var pid = rec.pid || (rec.wf && rec.wf.project && rec.wf.project.project_id) || projectId(ih);
     next.pid = pid;
     next.engine = eng;
@@ -585,7 +591,18 @@
     return h;
   }
 
+  /* 首頁不存檔也能試算，所以儲存空間壞掉時不能讓整頁停住。原始資料不動，本次開頁當作沒有案件。 */
+  function withoutStore() {
+    try { activeRecord(); return null; }
+    catch (e) {
+      api.readStore = function () { return { order: [], projects: {} }; };
+      api.activeRecord = api.activePid = function () { return null; };
+      return e && e.name === "SecurityError" ? "denied" : "unreadable";
+    }
+  }
+
   var api = {
+    withoutStore: withoutStore,
     BASIC: BASIC, ADVANCED: ADVANCED, FIELDS: FIELDS, STEP_ORDER: STEP_ORDER,
     VIEW_KEYS: VIEW_KEYS, DERIVED_OUTPUTS: DERIVED_OUTPUTS,
     defaults: defaults, buildEngine: buildEngine, formOf: formOf, editEngine: editEngine, buildRecord: buildRecord,
