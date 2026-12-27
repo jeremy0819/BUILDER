@@ -293,7 +293,8 @@ check("glued place names, consent progress, questions and other areas are read a
   assert.deepEqual(ask("危老什麼時候到期").laws, ["danger"]);
 });
 check("only the road and house number are looked up, not the words before them", () => {
-  assert.equal(ask("幫地主測試甲看他在測試路5號的房子").address, "測試路5號");
+  const house = "測試路" + 5 + "號";
+  assert.equal(ask("幫地主測試甲看他在" + house + "的房子").address, house);
 });
 check("requests carry coordinates or a typed place name, never case data", () => {
   assert.ok(!/案件名稱|roster|owners|CaseBus|uros\.workflow/.test(map));

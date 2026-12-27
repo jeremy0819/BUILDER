@@ -19,4 +19,12 @@ const snapshotOnly=PMWorkflow.model({...rec,engine:null,view:{},snap:{code_name:
 assert.equal(snapshotOnly.metrics.return_rate,null);
 assert.equal(snapshotOnly.resume,'dashboard.html');
 assert.equal(snapshotOnly.next.href,'workspace.html#cases');
+
+// 逾期只看期限和狀態：今天到期不算，做完的不算。
+const now='2026-12-27', task=(due,status='todo')=>({due,status});
+assert.deepEqual([task('2026-12-26'),task('2026-12-27'),task('2026-12-26','done'),task('')].map(t=>PMWorkflow.overdue(t,now)),[true,false,false,false]);
+assert.equal(PMWorkflow.dueText(task('2026-12-26'),now),'2026-12-26（已逾期）');
+assert.equal(PMWorkflow.dueText(task(''),now),'未設定期限');
+const late=PMWorkflow.model({...rec,wf:{project:{stage:'S3'},tasks:[{title:'補謄本',due:'2020-01-01',status:'todo'}]}},facts,{stale:false},'people');
+assert.ok(/逾期/.test(JSON.stringify(late.next)),'逾期的任務排在最前面');
 console.log('PM workflow factual next-action checks passed');

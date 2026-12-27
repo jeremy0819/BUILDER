@@ -134,23 +134,23 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed 
     console.error("PAGE ERROR", e.message);
   });
   await page.goto(origin + "/index.html");
-  const map = (fn) =>
-    page.evaluate(
-      (src) => (0, eval)("(" + src + ")")(document.getElementById("map-frame").contentWindow.landDiagnostics()),
-      fn.toString(),
-    );
-  const until = (fn) =>
-    page.waitForFunction(
-      (src) => {
-        try {
-          return (0, eval)("(" + src + ")")(document.getElementById("map-frame").contentWindow.landDiagnostics());
-        } catch (e) {
-          return false;
-        }
-      },
-      fn.toString(),
-      { timeout: 45000 },
-    );
+  // The page's own policy forbids eval while polling, so each snapshot of the map is judged here instead.
+  const state = () =>
+    page.evaluate(() => {
+      try {
+        return document.getElementById("map-frame").contentWindow.landDiagnostics();
+      } catch (e) {
+        return null; // the map is still loading
+      }
+    });
+  const map = async (fn) => fn(await state());
+  const until = async (fn) => {
+    for (const end = Date.now() + 45000; ; await page.waitForTimeout(100)) {
+      const d = await state();
+      if (d && fn(d)) return;
+      if (Date.now() > end) throw new Error("map never reached: " + fn + " " + JSON.stringify(d).slice(0, 400));
+    }
+  };
   const ask = async (q) => {
     await page.locator("#ask-input").fill(q);
     await page.locator("#ask-input").press("Enter");
@@ -865,11 +865,11 @@ async function riskDrill() {
   await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
 
   check(
-    /11 項還是預設值/.test(await page.locator("#premises").innerText()),
+    /12 項還是預設值/.test(await page.locator("#premises").innerText()),
     "inputs nobody filled in are called defaults, not site data",
   );
   await page.locator("#f-容積率").fill("225");
-  await page.waitForFunction(() => /10 項還是預設值/.test(document.getElementById("premises").textContent), null, {
+  await page.waitForFunction(() => /11 項還是預設值/.test(document.getElementById("premises").textContent), null, {
     timeout: 60000,
   });
   await page.evaluate(() => HomeWork.set({ 土地成本: 90000 }));

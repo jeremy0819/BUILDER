@@ -913,7 +913,7 @@
   }
   function welcome() {
     answer("", [
-      '<p class="ask-tip">點地圖選一塊地，或打地名。這裡查行情、試算能蓋多少、看市況。可以這樣問：</p>',
+      '<p class="ask-tip">這裡查行情、試算能蓋多少、看市況。可以這樣問：</p>',
       '<div class="start-chips">' + chips(CHIPS) + "</div>",
     ]);
   }

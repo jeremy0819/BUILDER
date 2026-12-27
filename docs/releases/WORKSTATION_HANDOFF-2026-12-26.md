@@ -18,8 +18,9 @@
 | `main` `e7ef46d` | Core 0.7.1 與實地試玩修正（審查文件 E8–E15）：區名行情查錯、整句地址、路段行情、獎勵上限提醒、樓層用滿 | 2026-12-26 經使用者同意合併，網站部署成功 |
 | `main` `43feb67` | Core 0.7.2 危老獎勵表、分區與計畫範圍自動判斷（E16、E17）、被守衛擋掉的路段行情、CI 逾時修正 | 2026-12-27 經使用者同意合併，main 的 CI 與網站部署都成功 |
 | 同上 | Core 0.8.0：容積移轉費用、送審口徑的共同負擔、首頁預設量體、防災都更（E18–E20） | 同上 |
-| `claude/market-scenario` | 首頁「市況模擬」：庫存、推案、銷售與房價的三年推算 | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| `main` `3b49c2c` | 首頁「市況模擬」：庫存、推案、銷售與房價的三年推算 | 2026-12-27 經使用者同意合併，main 的 CI 與網站部署都成功 |
+| `claude/expert-review` | Core 0.9.0 與十二種專業角色測試後的修正（審查文件 E21–E30、§5 待決事項） | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；

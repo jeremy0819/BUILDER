@@ -285,3 +285,5 @@ body.sbx-home #sec-dev .wrap{display:flex;flex-direction:column;width:auto;max-w
 .sim-chart .t.end{fill:var(--ink);font-size:15px}
 .sim-chart .dot{stroke:var(--panel);stroke-width:2}
 .sim-read{font-variant-numeric:tabular-nums}
+.studio-home .q.case-name{margin-top:28px}.studio-home .q.case-name input{text-align:left;font-family:inherit;font-size:17px}
+.studio-home .q.case-name input::placeholder{color:var(--mute);opacity:1}

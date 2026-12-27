@@ -154,8 +154,13 @@ try{
   await home.goto(origin+'/BUILDER/index.html');
   const stageReady=()=>home.waitForFunction(()=>{try{return !!document.getElementById('sbx-frame').contentWindow.stageDiagnostics;}catch(e){return false;}},null,{timeout:60000});
   const stage=()=>home.evaluate(()=>document.getElementById('sbx-frame').contentWindow.stageDiagnostics());
-  // The predicate runs in the page against the stage's own state, so a slow camera move cannot race the check.
-  const until=fn=>home.waitForFunction(src=>{const d=document.getElementById('sbx-frame').contentWindow.stageDiagnostics();return !d.moving&&(0,eval)('('+src+')')(d);},fn.toString(),{timeout:30000});
+  // Each poll judges one snapshot of the stage, so a slow camera move cannot race the check. The page's policy forbids eval, so the test runs here.
+  const until=async fn=>{
+    for(const end=Date.now()+30000;;await home.waitForTimeout(100)){
+      const d=await stage();if(!d.moving&&fn(d))return;
+      if(Date.now()>end)throw new Error('stage never reached: '+fn+' '+JSON.stringify(d).slice(0,300));
+    }
+  };
   const budget=async label=>{const d=await stage();check(d.calls>0&&d.calls<=16&&d.triangles>0&&d.triangles<8000&&d.pixelRatio<=1.5,'stage budget holds: '+label+' ('+d.calls+' calls, '+d.triangles+' triangles)');};
   check(!home.frames().some(f=>f.url().endsWith('/city-stage.html')),'the synthetic block is not loaded until someone asks for it');
   check(await home.locator('#sec-market [data-topic]').count()===7,'market list offers seven topics');

@@ -333,5 +333,20 @@ for (const rec of saved) {
   ok(same(taller.owners, engine.owners) && same(taller.params.財務覆寫, engine.params.財務覆寫), label + "：改樓層仍保留清冊與財務覆寫");
 }
 
+// ── 刪除案件：只清這一件，別件和操作紀錄留著 ──────────────
+{
+  const box = new Map(), had = global.localStorage;
+  global.localStorage = { get length() { return box.size; }, key: i => [...box.keys()][i], getItem: k => box.has(k) ? box.get(k) : null,
+    setItem: (k, v) => void box.set(k, String(v)), removeItem: k => void box.delete(k) };
+  box.set("uros.milestones.P1", "[]"); box.set("uros.milestones.XP1", "[]"); box.set("other.P1", "1");
+  box.set("uros.land.v1", JSON.stringify({ cases: { P1: { a: 1 }, P2: { a: 2 } } }));
+  box.set("uros.bridge.case", JSON.stringify({ project_id: "P1" })); box.set("uros.active_case", "P2");
+  await B.forget("P1");
+  ok(!box.has("uros.milestones.P1") && !box.has("uros.bridge.case"), "刪除案件會清掉它的期限與橋接資料");
+  ok(box.has("uros.milestones.XP1") && box.has("other.P1") && box.get("uros.active_case") === "P2", "名稱相近的案件、別的網站資料與目前案件不受影響");
+  ok(same(Object.keys(JSON.parse(box.get("uros.land.v1")).cases), ["P2"]), "只移除這一件的地點");
+  global.localStorage = had;
+}
+
 console.log(`\n起始介面／四步連動 headless：${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

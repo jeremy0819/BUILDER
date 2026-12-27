@@ -65,5 +65,22 @@ for (const type of ["fatal","error","messageerror","terminate"]) {
   const {rt,w}=runtime();w.emit({type:"ready"});w.postMessage=()=>{throw Error("clone failure");};await assert.rejects(rt.recompute({}));assert.ok(rt.ready);rt.terminate();count++;
 }
 check("report CSP excludes inline scripts", () => {const html=source("report.html");assert.ok(html.includes("script-src 'self';"));assert.ok(!/<script(?![^>]*src=)[^>]*>\s*\S/.test(html));});
+// 專家審查的資安問題：匯入的案件檔只能是資料，每一頁都不准連到外站，也不准執行外來程式。
+for (const page of ["index","dashboard","evaluator","guide","os-simulator","workspace"]) check("policy on " + page, () => {
+  const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(source(page + ".html"))[1].replace(/\s+/g, " ");
+  assert.ok(policy.startsWith("default-src 'none'"));
+  for (const rule of ["connect-src 'self'","object-src 'none'","base-uri 'none'","form-action 'none'"]) assert.ok(policy.includes(rule), rule);
+  assert.ok(!/https?:|\*|unsafe-eval/.test(policy));
+});
+{
+  const flow = new Function(source("workflow-logic.js") + ";return WORKLOGIC;")();
+  const file = JSON.parse(readFileSync(new URL("../../schemas/examples/v2/v2_1_案例D_權變示範.json", import.meta.url), "utf8"));
+  check("a clean case file is accepted", () => assert.equal(flow.importV21ToWorkflow(file).schema_version, "wf-1.0"));
+  for (const [part, key] of [["site","site_area_sqm"],["building","public_ratio"]]) check("text in a number field: " + key, () => {
+    const bad = structuredClone(file); bad.input[part][key] = "<img src=x>";
+    assert.throws(() => flow.importV21ToWorkflow(bad), /應該是數字/);
+  });
+  check("text in a result", () => { const bad = structuredClone(file); bad.result.return_rate = "<img src=x>"; assert.throws(() => flow.importV21ToWorkflow(bad), /應該是數字/); });
+}
 console.log("STRATEGY / SECURITY / SITE MASSING: "+count+" passed, 0 failed");
 
