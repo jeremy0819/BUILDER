@@ -98,6 +98,16 @@ BONUS_TOTAL_CAP = {
              "note": "一般上限 30%，規模獎勵最多再加 10%（時程獎勵已屆期）；原建築容積較高時另有規定"},
 }
 
+
+def bonus_total_cap(case_type: str, site_area: float = None) -> dict:
+    """獎勵率合計的一般上限。危老的規模獎勵看基地大小：達 200 ㎡ 給 2%，每增加 100 ㎡ 加 0.5%，最多 10%。"""
+    rule = BONUS_TOTAL_CAP.get(case_type)
+    if not rule or case_type != "危老" or site_area is None:
+        return rule
+    scale = 0.0 if site_area < 200 else min(0.10, 0.02 + 0.005 * ((site_area - 200) // 100))
+    return {**rule, "cap": round(0.30 + scale, 4),
+            "note": f"一般上限 30%，{site_area:,.0f} ㎡ 的規模獎勵 {scale:.1%}（時程獎勵已屆期）；原建築容積較高時另有規定"}
+
 # ===========================================================================
 # §162 三項免計（建築技術規則）
 # ===========================================================================

@@ -38,7 +38,22 @@ def test_每一條在每個戶數都是最小的超過():
 @pytest.mark.parametrize("case_type", ["危老", "danger_building"])
 def test_危老要全體同意_劃定方式不影響(case_type):
     assert required_households(48, case_type, "article7") == 48
-    assert consent_requirement(48, case_type)["notes"] == []
+    assert required_households(48, case_type, "article7", "合建") == 48
+    need = consent_requirement(48, case_type)
+    assert len(need["notes"]) == 1 and "116 年 5 月 31 日" in need["notes"][0] and "第 5 條" in need["law"]
+
+
+def test_合建要全體同意_不能套用權利變換的多數決():
+    """第 43 條：經全體同意才能協議合建。沒簽的人不受合建契約拘束。"""
+    assert required_households(48, "都更", "article7", "合建") == 48
+    assert required_households(48, "都更", "article7", "全案管理") == required_households(48, "都更", "article7") == 25
+    need = consent_requirement(48, "都更", "article7", "合建")
+    assert need["text"] == "全體同意" and "第 44 條" in need["notes"][0]
+
+
+def test_說明要講出人數和戶數不同_以及可以撤銷同意():
+    notes = "".join(consent_requirement(48)["notes"])
+    assert "不是戶數" in notes and "四個比率" in notes and "撤銷同意" in notes
 
 
 def test_沒指定劃定方式就用最高的():

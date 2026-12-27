@@ -51,7 +51,7 @@ def 蒐集() -> dict:
 def 建置同意門檻() -> str:
     """同意門檻給前端查表用。比率在這裡先除好，前端只查不算。"""
     rules = json.loads((根 / "core/redcf/consent_rules.json").read_text(encoding="utf-8"))
-    for rule in rules["routes"] + [rules["danger_building"]]:
+    for rule in rules["routes"] + [rules["danger_building"], rules["negotiated"]]:
         rule["threshold"] = rule["num"] / rule["den"]
     body = json.dumps(rules, ensure_ascii=False, indent=1)
     return (
@@ -59,8 +59,9 @@ def 建置同意門檻() -> str:
         "   來源＝core/redcf/consent_rules.json；CI Gate 9 守衛同步。只查表，不計算。 */\n"
         "(function (root) {\n"
         f"  var RULES = {body};\n"
-        "  function rule(caseType, route) {\n"
+        "  function rule(caseType, route, mode) {\n"
         '    if (caseType === "danger_building" || caseType === "危老") return RULES.danger_building;\n'
+        '    if (mode === "合建") return RULES.negotiated;\n'
         "    var id = route || RULES.default_route;\n"
         "    return RULES.routes.filter(function (r) { return r.id === id; })[0] || rule(caseType, RULES.default_route);\n"
         "  }\n"

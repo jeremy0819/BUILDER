@@ -8,6 +8,7 @@ import re
 import pytest
 
 from core.redcf import calc_坪效
+from core.redcf.law_db import bonus_total_cap
 from core.redcf.recompute import recompute
 
 根 = pathlib.Path(__file__).resolve().parents[1]
@@ -80,7 +81,7 @@ def test_整合人的六組方案是現行_Core_算的():
         assert json.loads(warn) == [w["code"] for w in r["warnings"]]
 
 
-@pytest.mark.parametrize("case_type, cap, law", [("都更", .5, "第 65 條"), ("危老", .4, "第 6 條")])
+@pytest.mark.parametrize("case_type, cap, law", [("都更", .5, "第 65 條"), ("危老", .36, "第 6 條")])
 def test_獎勵率超過法定一般上限時提醒(case_type, cap, law):
     def 提醒(rate):
         engine = _engine(3)
@@ -88,6 +89,45 @@ def test_獎勵率超過法定一般上限時提醒(case_type, cap, law):
         return [w["message"] for w in recompute(engine)["warnings"] if w["code"] == "BONUS_OVER_CAP"]
     assert 提醒(cap) == []
     assert len(提醒(cap + .01)) == 1 and law in 提醒(cap + .01)[0]
+
+
+@pytest.mark.parametrize("site, cap", [(150, .30), (199.9, .30), (200, .32), (299, .32), (300, .325), (1000, .36), (1800, .40), (5000, .40)])
+def test_危老獎勵上限看基地大小(site, cap):
+    assert bonus_total_cap("危老", site)["cap"] == pytest.approx(cap)
+    assert bonus_total_cap("都更", site)["cap"] == .5 and bonus_total_cap("危老")["cap"] == .4
+
+
+@pytest.mark.parametrize("change, code", [
+    ({"車位數": 500}, "PARKING_OVER_BASEMENT"),
+    ({"店舖坪數": 5000, "店舖單價": 100}, "SHOP_OVER_SALEABLE"),
+    ({"公設比": .6}, "SALEABLE_OVER_FLOOR"),
+    ({"基地面積": 500}, "SLAB_OVER_SITE"),
+])
+def test_對不起來的輸入要提醒(change, code):
+    engine = _engine(7)
+    engine["floors"].append({"啟用": True, "樓層": "B1F", "樓板": 3600, "計容積": 0, "梯廳": 0, "安全梯": 0, "陽台": 0})
+    assert code not in [w["code"] for w in recompute(engine)["warnings"]]
+    engine["params"].update(change)
+    assert code in [w["code"] for w in recompute(engine)["warnings"]]
+
+
+def test_合建沒填土地成本_要說分回偏高():
+    engine = _engine(7)
+    engine["mode"] = "合建"
+    assert "DEVELOPER_SHARE_MISSING" in [w["code"] for w in recompute(engine)["warnings"]]
+    engine["params"]["土融土地成本"] = 30000
+    assert "DEVELOPER_SHARE_MISSING" not in [w["code"] for w in recompute(engine)["warnings"]]
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"基地面積": 0}, "基地面積要大於 0"), ({"基地面積": -5}, "基地面積"), ({"住宅單價": -70}, "住宅單價"), ({"容積率": -1}, "容積率"),
+    ({"營造單價": float("nan")}, "營造單價"), ({"住宅單價": 1e308}, "住宅單價"), ({"公設比": 1}, "公設比"), ({"人行廣場": 1200}, "人行廣場"),
+])
+def test_不可能的輸入直接說清楚(change, message):
+    engine = _engine(7)
+    engine["params"].update(change)
+    with pytest.raises(ValueError, match=message):
+        recompute(engine)
 
 
 def test_提醒不改變任何數字():

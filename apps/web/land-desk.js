@@ -560,12 +560,19 @@
         esc(need.text) +
         "，最少 <b>" +
         num(need.required) +
-        " 戶</b>同意。" +
-        need.notes.map(esc).join("") +
-        "</p>" +
-        '<p class="sbx-note">依據：' +
-        esc(need.source) +
-        "劃定方式可以在「其他條件與預設值」改。</p>"
+        " 戶</b>同意。</p>" +
+        '<ul class="todo">' +
+        need.notes
+          .map(function (t) {
+            return "<li>" + esc(t) + "</li>";
+          })
+          .join("") +
+        "</ul>" +
+        '<p class="sbx-note">依據：<a href="' +
+        esc(need.url) +
+        '" target="_blank" rel="noopener noreferrer">' +
+        esc(need.law) +
+        " ↗</a>。案件類型、實施模式與劃定方式可以在「其他條件與預設值」改。</p>"
       );
     });
   }
@@ -573,11 +580,14 @@
   function disasterHtml() {
     return (
       "<p>新北市的防災都更專案可以用原規定容積率、新建時容積率或原總樓地板面積的 1.5 倍重建，但不能再申請其他容積獎勵。" +
-      "同意的人數和面積都要超過八成，或只剩一戶不同意。建築物要先鑑定為危險建築物，" +
-      "新建案還要取得規定等級的綠建築和結構安全標章。</p>" +
+      "走都市更新程序時，同意的人數和面積都要超過八成，或只剩一戶不同意；逕行申請建照的那條路要全體同意。" +
+      "建築物要先鑑定為危險建築物，新建案還要取得規定等級的綠建築和結構安全標章。" +
+      "113 年版的計畫寫明自 111 年 9 月 1 日起實施五年，也就是到 116 年 8 月 31 日；最新期限請向市府確認。</p>" +
       '<ul class="todo"><li>原容積怎麼認定，可以在送件前先請市府審查；三種算法差很多，要都比過。</li>' +
       "<li>容積移轉是另一套制度，能不能一起用要向市府確認。移入的容積要付費，記得填容積移轉費用。</li></ul>" +
-      '<div class="sbx-btns"><button type="button" class="sbx-go" data-disaster>用這個專案試算</button></div>' +
+      (spot.county && spot.county !== "新北市"
+        ? '<p class="sbx-warn">這塊地在' + esc(spot.county) + "，不適用新北市的專案。當地的規定本站沒有收錄。</p>"
+        : '<div class="sbx-btns"><button type="button" class="sbx-go" data-disaster>用這個專案試算</button></div>') +
       '<p class="sbx-note">新北市都市更新處，114 年 11 月 10 日修正的專案計畫。其他縣市的規定不同。</p>'
     );
   }
@@ -590,7 +600,7 @@
           return esc(r.label) + esc(r.text);
         })
         .join("；") +
-      "。" +
+      "；危老和都更合建要全體同意。" +
       esc(rule.notes.area) +
       "</li><li>容積獎勵有法定上限（第 65 條）。獎勵率填超過時，Core 會提醒。</li></ul>" +
       '<p class="sbx-note"><a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070008"' +

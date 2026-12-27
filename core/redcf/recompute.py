@@ -33,6 +33,7 @@ from core.redcf.review_cost import REVIEW_ITEMS, calc_送審共同負擔, load_r
 # verify 逐欄位容差：面積/金額用絕對值 0.5；比率用 1e-6
 _容差_絕對 = 0.5
 _容差_比率 = 1e-6
+最小車位樓板 = 30.0   # m²／個。實案約 50，機械車位較小；低於這個值多半是填錯
 _比率欄位 = {"efficiency_ratio", "shared_cost_ratio", "owner_return_ratio",
              "return_rate", "value_multiple"}
 
@@ -47,9 +48,51 @@ def _組p(params: dict) -> dict:
     return p
 
 
+def _check_inputs(P: dict) -> None:
+    """不可能的輸入直接說出來，不往下算。這裡只擋打錯的數字，不判斷設計好壞。"""
+    names = ("基地面積", "人行廣場", "容積率", "獎勵率", "容積移轉", "容積移轉費用", "公設比", "住宅單價", "店舖坪數", "店舖單價",
+             "車位數", "車位單價", "營造單價", "戶數", "權變戶數", "土融土地成本", "地價")
+    for name in names:
+        value = P.get(name)
+        if value is not None and not 0 <= value <= 1e12:   # NaN 與無限大也會被擋下
+            raise ValueError(f"{name}要是 0 以上的合理數字")
+    if not P["基地面積"] > 0:
+        raise ValueError("基地面積要大於 0")
+    if P.get("人行廣場", 0) >= P["基地面積"]:
+        raise ValueError("退縮／人行廣場不能比基地還大")
+    if P.get("公設比", 0) >= 1:
+        raise ValueError("公設比要小於 100%")
+
+
+def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
+    """輸入彼此對不起來時的提醒。照算不擋，但要讓使用者知道哪個數字可疑。"""
+    P, out = engine["params"], []
+    floors = [f for f in engine["floors"] if f.get("啟用", True)]
+    地下 = sum(f.get("樓板", 0) for f in floors if is_basement(f))
+    最大層 = max((f.get("樓板", 0) for f in floors if is_above_ground(f)), default=0)
+    銷售, 樓板 = 坪["銷售坪數"], 容["總樓地板面積"] + sum(f.get("陽台", 0) for f in floors)
+
+    def add(code, level, message, field):
+        out.append({"code": code, "level": level, "message": message, "field": field})
+
+    if 最大層 > P["基地面積"] + 0.5:
+        add("SLAB_OVER_SITE", "error", f"有一層樓板 {最大層:,.0f} m²，比基地 {P['基地面積']:,.0f} m² 還大，請檢查建蔽率或標準層樓板", "used_floor_area")
+    if P.get("店舖坪數", 0) > 銷售 + 0.5:
+        add("SHOP_OVER_SALEABLE", "error", f"店舖 {P['店舖坪數']:,.0f} 坪比全部銷售坪數 {銷售:,.0f} 坪還多，總銷會高估", "total_sales")
+    if 樓板 > 0 and 銷售 * 平方米換坪 > 樓板 * 1.001:
+        add("SALEABLE_OVER_FLOOR", "warn", f"銷售坪數換算 {銷售 * 平方米換坪:,.0f} m²，比總樓地板加陽台 {樓板:,.0f} m² 還多。公設比可能填太高，或樓板沒有畫完整", "saleable_area")
+    車位 = P.get("車位數", 0)
+    if 車位 > 0 and 地下 > 0 and 地下 / 車位 < 最小車位樓板:
+        add("PARKING_OVER_BASEMENT", "warn", f"{車位:,.0f} 個車位平均只有 {地下 / 車位:.0f} m² 地下樓板，看過的實案約 50 m²。車位可能填多了，總銷會高估", "total_sales")
+    if 投["模式"] == "合建" and not 投.get("G土地成本"):
+        add("DEVELOPER_SHARE_MISSING", "warn", "合建沒有扣掉建商要分的那一份，地主分回和投報率都偏高，不能拿來和權利變換比", "owner_return_value")
+    return out
+
+
 def _analysis(engine: dict):
     """Shared existing calculation chain for result and cost disbursement views."""
     P = dict(engine["params"])
+    _check_inputs(P)
     容 = calc_容積查核(P, engine["floors"])
     坪 = calc_坪效(容["允建容積"], 容["陽台免計面積"], P["公設比"], 計入容積=容["計入容積_修正後"])
     投 = calc_投報全案(坪["銷售坪數"], 容["總樓地板面積"] / 平方米換坪,
@@ -112,7 +155,8 @@ def recompute(engine: dict, computed_at: str = None) -> dict:
           if P.get("地價", 0) > 0 else None)
 
     result = build_result_json(容, 坪, 投, 前, 案件類型, 模式,
-                               engine.get("owners"), computed_at, P.get("獎勵率"))
+                               engine.get("owners"), computed_at, P.get("獎勵率"), P["基地面積"])
+    result["warnings"] += _input_warnings(engine, 容, 坪, 投)
 
     # ── M3（schema v2.1）：逐戶權利變換分配 ──
     # owners 帶更新前權利價值（pre_value）時，附上 §56 比例分配的逐戶分回表；

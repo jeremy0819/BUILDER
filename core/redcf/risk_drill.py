@@ -141,21 +141,29 @@ def _fit_allowed(engine: dict) -> dict:
     """由上往下縮小樓板，直到計入容積不超出允建容積。本來就沒超出則不動。
 
     只縮到剛好，不多縮：剛好等於允建容積時能賣的最多，再縮就是少蓋少賣。
+    每層占用的容積＝計容積＋梯廳與陽台超過免計的部分，縮樓板時三者一起變小。
+    有圖說面積表時沒有逐層的計容積，照樓板比例分攤（分攤是假設，合計仍是面積表的數字）。
     """
-    params, floors = engine["params"], engine["floors"]
-    before = sum(f.get("樓板", 0) for f in _above_ground(floors))
-    excess = max(0.0, -_measure(engine)["remaining_floor_area"])
-    if excess and params.get("面積表計入容積"):
-        params["面積表計入容積"] -= excess   # 有圖說面積表時，計入容積以它為準
-    for floor in sorted(_above_ground(floors), key=_level, reverse=True):
-        counted = floor.get("計容積", 0)
-        if excess <= 0 or counted <= 0:
+    params, floors = engine["params"], sorted(_above_ground(engine["floors"]), key=_level, reverse=True)
+    before = sum(f.get("樓板", 0) for f in floors)
+    left = max(0.0, -_measure(engine)["remaining_floor_area"])
+    sheet = params.get("面積表計入容積") or 0.0
+    used = []
+    for f in floors:
+        slab = f.get("樓板", 0)
+        counted = sheet * slab / before if sheet and before else f.get("計容積", 0)
+        used.append((f, counted, counted + max(0.0, f.get("梯廳", 0) - slab * params["梯廳免計基準"] / 100)
+                     + max(0.0, f.get("陽台", 0) - slab * params["陽台免計基準"] / 100)))
+    for floor, counted, total in used:
+        if left <= 0 or total <= 0:
             continue
-        cut = min(excess, counted)
+        cut = min(left, total)
         for part in ("樓板", "計容積", "梯廳", "安全梯", "陽台"):
-            floor[part] = floor.get(part, 0) * (1 - cut / counted)
-        excess -= cut
-    after = sum(f.get("樓板", 0) for f in _above_ground(floors))
+            floor[part] = floor.get(part, 0) * (1 - cut / total)
+        if sheet:
+            params["面積表計入容積"] -= counted * cut / total
+        left -= cut
+    after = sum(f.get("樓板", 0) for f in floors)
     return {"input": "地上樓板合計", "before": before, "after": round(after, 10)}
 
 

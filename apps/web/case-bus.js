@@ -155,7 +155,7 @@
     var route = o.consent_route || (before && before.consent_route) || self.ConsentRules.data.default_route;
     return {
       consent_route: route,
-      threshold: self.ConsentRules.rule(eng.case_type, route).threshold,
+      threshold: self.ConsentRules.rule(eng.case_type, route, eng.mode).threshold,
       consent_required: o.consent ? o.consent.required : null
     };
   }

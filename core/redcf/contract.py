@@ -24,7 +24,7 @@ v1.1（2026-07，回應 Urban-Renewal 介面對齊回覆）新增：
 
 from datetime import datetime, timezone
 
-from core.redcf.law_db import BONUS_TOTAL_CAP, COMMON_BURDEN_RANGES
+from core.redcf.law_db import COMMON_BURDEN_RANGES, bonus_total_cap
 from core.redcf._version import CORE_VERSION
 
 SCHEMA_VERSION = "1.1"
@@ -49,16 +49,19 @@ def _共負區間(案件類型: str, 投報模式: str) -> dict:
 # ===========================================================================
 # 健檢 warnings[]（Core 統一判斷，消費端只讀不重判 —— Urban-Renewal 對齊回覆建議#2）
 # ===========================================================================
+_參考線 = "這條線來自少數試算案，不是法規標準，房價高低會影響它"
+
+
 def _build_warnings(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
                     案件類型: str = "都更", 投報模式: str = "全案管理",
-                    獎勵率: float = None) -> list:
+                    獎勵率: float = None, 基地面積: float = None) -> list:
     warnings = []
 
-    上限 = BONUS_TOTAL_CAP.get(案件類型)
+    上限 = bonus_total_cap(案件類型, 基地面積)
     if 上限 and 獎勵率 is not None and round(獎勵率 - 上限["cap"], 6) > 0:
         warnings.append({
             "code": "BONUS_OVER_CAP", "level": "warn",
-            "message": f"獎勵率 {獎勵率 * 100:.4g}% 超過一般上限 {上限['cap']:.0%}（{上限['article']}；{上限['note']}）",
+            "message": f"獎勵率 {獎勵率 * 100:.4g}% 超過一般上限 {上限['cap'] * 100:.4g}%（{上限['article']}；{上限['note']}）",
             "field": "allow_floor_area",
         })
 
@@ -100,19 +103,19 @@ def _build_warnings(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
         if 共負比 > 區間["warn"]:
             warnings.append({
                 "code": "SHARED_COST_HIGH", "level": "error",
-                "message": f"共負比 {共負比:.1%} 超過警示線 {區間['warn']:.0%}，地主接受度明顯降低",
+                "message": f"共負比 {共負比:.1%} 超過本工具的警示線 {區間['warn']:.0%}，地主通常較難接受。{_參考線}",
                 "field": "shared_cost_ratio",
             })
         elif 共負比 > 區間["high"]:
             warnings.append({
                 "code": "SHARED_COST_HIGH", "level": "warn",
-                "message": f"共負比 {共負比:.1%} 高於合理區間上限 {區間['high']:.0%}",
+                "message": f"共負比 {共負比:.1%} 高於本工具的參考線 {區間['high']:.0%}。{_參考線}",
                 "field": "shared_cost_ratio",
             })
         elif 共負比 < 區間["low"]:
             warnings.append({
                 "code": "SHARED_COST_LOW", "level": "info",
-                "message": f"共負比 {共負比:.1%} 低於合理區間下限 {區間['low']:.0%}，建議覆核參數",
+                "message": f"共負比 {共負比:.1%} 低於本工具的參考線 {區間['low']:.0%}，建議覆核參數。{_參考線}",
                 "field": "shared_cost_ratio",
             })
 
@@ -161,7 +164,7 @@ def _validate_owners(owners: list, pre_renewal_value: float) -> list:
 def build_result_json(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
                       案件類型: str = "都更", 投報模式: str = "全案管理",
                       owners: list = None, computed_at: str = None,
-                      獎勵率: float = None) -> dict:
+                      獎勵率: float = None, 基地面積: float = None) -> dict:
     """把各 calc 層的中文輸出，映射成英文 key 的 result 區塊（對外合約）。
 
     參數：
@@ -173,6 +176,7 @@ def build_result_json(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
       owners：地主清冊（可選），供一致性自檢附加 warnings
       computed_at：ISO 8601 時間字串；None 時取當下 UTC 時間（供測試傳入固定值）
       獎勵率：供 warnings[] 檢查法定上限；None 時不檢查
+      基地面積：危老的規模獎勵看基地大小；None 時用最高的上限
     """
     result = {
         # ── 容積（L2–L4）──
@@ -202,7 +206,7 @@ def build_result_json(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
         if 投 is not None and 前["更新前總值"] > 0:
             result["value_multiple"] = round(投["地主分回價值"] / 前["更新前總值"], 2)
 
-    warnings = _build_warnings(容, 坪, 投, 前, 案件類型, 投報模式, 獎勵率)
+    warnings = _build_warnings(容, 坪, 投, 前, 案件類型, 投報模式, 獎勵率, 基地面積)
     warnings += _validate_owners(owners or [], result.get("pre_renewal_value", 0.0))
     result["warnings"] = warnings
 
@@ -252,5 +256,6 @@ def build_project_json(P: dict, 容: dict, 坪: dict, 投: dict = None,
             "parking_price":      P.get("車位單價", 0.0),
             "construction_price": P.get("營造單價", 0.0),
         },
-        "result": build_result_json(容, 坪, 投, 前, 案件類型, 投報模式, owners, computed_at, P.get("獎勵率")),
+        "result": build_result_json(容, 坪, 投, 前, 案件類型, 投報模式, owners, computed_at,
+                                    P.get("獎勵率"), P.get("基地面積")),
     }

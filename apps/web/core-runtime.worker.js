@@ -66,7 +66,7 @@ self.onmessage = (e) => {
         "_e = json.loads(_engine_json)\n" +
         "json.dumps({'result': _redcf.recompute(_e), " +
         "'cashflow': _redcf.recompute_cashflow(_e), 'review': _redcf.recompute_review(_e), " +
-        "'consent': _redcf.consent_requirement(_e['params'].get('戶數') or 0, _e.get('case_type', '都更'), _consent_route or None), " +
+        "'consent': _redcf.consent_requirement(_e['params'].get('戶數') or 0, _e.get('case_type', '都更'), _consent_route or None, _e.get('mode')), " +
         "'input_hash': _redcf.input_hash(_e)})"
       );
       post("result", Object.assign({ id: m.id }, JSON.parse(out)));

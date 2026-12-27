@@ -437,6 +437,12 @@
     "value_multiple": 2.12,
     "warnings": [
       {
+        "code": "BONUS_OVER_CAP",
+        "level": "warn",
+        "message": "獎勵率 40% 超過一般上限 38.5%（危老條例第 6 條；一般上限 30%，1,500 ㎡ 的規模獎勵 8.5%（時程獎勵已屆期）；原建築容積較高時另有規定）",
+        "field": "allow_floor_area"
+      },
+      {
         "code": "EFFICIENCY_OUT_OF_BAND",
         "level": "warn",
         "message": "銷坪比 1.704 不在正常帶 1.58–1.68",
@@ -451,15 +457,15 @@
       {
         "code": "SHARED_COST_HIGH",
         "level": "error",
-        "message": "共負比 66.0% 超過警示線 60%，地主接受度明顯降低",
+        "message": "共負比 66.0% 超過本工具的警示線 60%，地主通常較難接受。這條線來自少數試算案，不是法規標準，房價高低會影響它",
         "field": "shared_cost_ratio"
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",
-    "core_version": "0.2.0"
+    "core_version": "0.9.0"
   },
   "provenance": {
-    "core_version": "0.2.0",
+    "core_version": "0.9.0",
     "computed_at": "2026-07-01T00:00:00+00:00",
     "input_hash": "sha256:f29f364f8068e4948b39eb711bef3a1225e54652c741231e2025dcfba3764ac0",
     "law_db_version": "builtin-2026-07"

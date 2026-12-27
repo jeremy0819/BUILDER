@@ -3,7 +3,8 @@
 (function (root) {
   var RULES = {
  "law": "都市更新條例第 37 條（民國 113 年 11 月 13 日修正）",
- "source": "使用者 2026-12-26 提供的條文整理；同日對照全國法規資料庫的條文，內容一致。",
+ "source": "使用者 2026-12-26 提供的條文整理；2026-12-27 再對照全國法規資料庫的條文，內容一致。",
+ "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070008",
  "default_route": "undesignated",
  "routes": [
   {
@@ -57,21 +58,39 @@
  "danger_building": {
   "id": "all",
   "label": "危老重建",
-  "basis": "危老條例",
+  "basis": "危老條例第 5 條",
   "num": 1,
   "den": 1,
   "text": "全體同意",
+  "note": "danger",
+  "law": "都市危險及老舊建築物加速重建條例第 5 條",
+  "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070249",
+  "threshold": 1.0
+ },
+ "negotiated": {
+  "id": "negotiated",
+  "label": "都更合建",
+  "basis": "第 43 條",
+  "num": 1,
+  "den": 1,
+  "text": "全體同意",
+  "note": "negotiated",
+  "law": "都市更新條例第 43、44 條（民國 113 年 11 月 13 日修正）",
   "threshold": 1.0
  },
  "notes": {
-  "area": "土地面積和建物面積也要各自達到同一比率。這裡只算戶數。",
+  "area": "法律算的是所有權人的人數，不是戶數：一戶多人共有要逐人算，一人多戶只算一人。土地和建物的人數、面積共四個比率都要達到。這裡只算戶數，只能當粗估，正式要以謄本為準。",
+  "withdraw": "分回比率如果低於簽同意書時的約定，地主可以在公開展覽期滿前撤銷同意（第 37 條第 4 項）。",
+  "danger": "一戶多人共有時，每個人都要同意。重建計畫的申請期限是民國 116 年 5 月 31 日（第 5 條第 2 項，2026-12-27 查核）；期限如果修法延長，以最新條文為準。",
+  "negotiated": "協議合建要全體土地和建物所有權人同意。談不到全體時，同意的土地和建物面積都超過五分之四，談成的部分可以合建，其他人走權利變換（第 44 條）。",
   "exemption": "同意的土地和建物面積都超過十分之九時，不計人數。",
   "public": "公有土地超過單元一半時，免取得私有所有權人同意。",
   "disaster": "只剩一戶不同意時也符合。這是新北市的專案，地區劃定後第 37 條的法定門檻可能更低，兩個都要符合。"
  }
 };
-  function rule(caseType, route) {
+  function rule(caseType, route, mode) {
     if (caseType === "danger_building" || caseType === "危老") return RULES.danger_building;
+    if (mode === "合建") return RULES.negotiated;
     var id = route || RULES.default_route;
     return RULES.routes.filter(function (r) { return r.id === id; })[0] || rule(caseType, RULES.default_route);
   }

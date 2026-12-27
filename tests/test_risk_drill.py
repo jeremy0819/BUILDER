@@ -98,6 +98,35 @@ def test_容積超出時縮小樓層_縮到剛好_不會讓投報率變好(engin
         assert step["after_delta"]["return_rate"] < 0
 
 
+def _slab(engine):
+    return sum(f["樓板"] for f in engine["floors"] if f["樓層"].endswith("F") and f["樓層"][:-1].isdigit())
+
+
+def test_有圖說面積表時_縮小樓層要真的縮樓板():
+    """面積表的案件沒有逐層計容積。只扣帳面、樓板沒變，投報率就不會變，看起來像縮樓層沒有用。"""
+    engine = json.loads((ROOT / "schemas/examples/v2/v2_案例A_都更全案管理.json").read_text(encoding="utf-8"))["engine"]
+    before = _slab(engine)
+    change = run_risk_drill(engine, [{"event": "bonus_cut", "response": "trim"}])["steps"][0]
+    trim = [c for c in change["changes"] if c["input"] == "地上樓板合計"][0]
+    assert engine["params"]["面積表計入容積"] and trim["before"] == pytest.approx(before) and trim["after"] < before * .99
+    assert change["after"]["remaining_floor_area"] == pytest.approx(0, abs=.01)
+    assert change["after"]["return_rate"] > change["hit"]["return_rate"]
+
+
+def test_梯廳超過免計時_縮到剛好_不多縮(engine):
+    for f in engine["floors"]:
+        f["梯廳"] = f["樓板"] * .15
+    step = run_risk_drill(engine, [{"event": "bonus_cut", "size": 20, "response": "trim"}])["steps"][0]
+    assert step["hit"]["remaining_floor_area"] < 0
+    assert step["after"]["remaining_floor_area"] == pytest.approx(0, abs=.01)
+
+
+def test_買地的案子_延後也要多付土地貸款利息(engine):
+    engine["mode"], engine["params"]["土融土地成本"] = "合建", 100000
+    changes = run_risk_drill(engine, [{"event": "slow_sales", "size": 12}])["steps"][0]["changes"]
+    assert {c["input"]: round(c["after"] - c["before"], 6) for c in changes} == {"建融年期": 1, "土融年期": 1}
+
+
 def test_不改動傳入的案件(engine):
     before = copy.deepcopy(engine)
     run_risk_drill(engine, [{"event": e["id"], "response": e["responses"][-1]["id"]} for e in DECK["events"]])

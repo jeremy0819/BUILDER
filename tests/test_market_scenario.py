@@ -58,6 +58,48 @@ def test_一戶都賣不掉_月數算不出來():
     assert year["months"] is None and year["beyond_history"]
 
 
+def test_賣光之後_是沒房子可賣_不是賣不動():
+    """賣光後下一年賣出 0 戶。用實際賣出算月數，會把它當成歷史上最滯銷的一年。"""
+    for year in run(sales=5000, supply=0)["years"]:
+        assert year["stock"] == 0 and year["months"] == 0 and year["capped"] == "low" and year["change"] > 0
+
+
+@pytest.mark.parametrize("code", CITIES)
+@pytest.mark.parametrize("supply", [0, None])
+def test_推案固定時_賣得越多_三年後房價不會越低(code, supply):
+    entry = BASIS["counties"][code]
+    ends = [run_market_scenario({"area": code, "sales": round(entry["sales"] * k / 4), "supply": supply})["years"][-1]["index"]
+            for k in range(33)]
+    assert ends == sorted(ends)
+
+
+def test_碰到歷史邊界_要說出是哪一側算不出來():
+    assert run(sales=12)["open_side"] == ["high"]
+    assert run(sales=5000, supply=0)["open_side"] == ["low"]
+    assert run()["open_side"] == []
+
+
+def test_超出範圍_看的是這個縣市自己的歷史():
+    basis = json.loads(json.dumps(SMALL))
+    basis["counties"]["00001"]["history"] = {"months": [55, 70]}
+    result = run_market_scenario({"area": "00001"}, basis)
+    assert result["own_range"] == [55, 70]
+    first = result["years"][0]
+    assert 10 < first["months"] < 55 and first["beyond_history"] and first["capped"] is None
+
+
+def test_預設情境_和手算一致():
+    presets = {p["id"]: (p["sales"], p["supply"]) for p in run()["presets"]}
+    assert presets == {"same": (240, 340), "weaker": (168, 340), "half": (120, 340), "usual": (300, 340), "fewer": (240, 170), "more": (240, 510)}
+
+
+def test_一年只賣幾戶_要標出樣本太少():
+    basis = json.loads(json.dumps(SMALL))
+    assert not run_market_scenario({"area": "00001"}, basis)["few_sales"]
+    basis["counties"]["00002"]["sales"] = 3
+    assert run_market_scenario({"area": "00002"}, basis)["few_sales"]
+
+
 def test_沒有穩定關係的縣市_只有庫存沒有房價():
     result = run_market_scenario({"area": "00002", "price": 50}, SMALL)
     assert result["price_reason"] and all("index" not in y and "price" not in y for y in result["years"])
@@ -70,7 +112,7 @@ def test_行政區只給庫存事實_推算仍用縣市():
     assert town["years"] == run()["years"]
 
 
-@pytest.mark.parametrize("bad", [{"sales": -1}, {"stock": "多"}, {"supply": float("nan")}, {"sales": True}, {"area": "99999"}])
+@pytest.mark.parametrize("bad", [{"sales": -1}, {"stock": "多"}, {"supply": float("nan")}, {"sales": True}, {"stock": 1e308}, {"area": "99999"}])
 def test_不合理的輸入_直接報錯(bad):
     with pytest.raises(ValueError):
         run(**bad)
