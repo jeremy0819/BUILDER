@@ -101,6 +101,15 @@ self.onmessage = (e) => {
         "_dq = json.loads(_drill_json)\n" + call);
       post("result", Object.assign({ id: m.id }, JSON.parse(out)));
     } catch (err) { post("result", { id: m.id, error: String((err && err.message) || err) }); }
+  } else if (m.type === "market") {
+    // 市況模擬：庫存推算與房價關係都在 core/redcf/market_scenario.py，這裡只搬運。
+    if (!ready) { post("result", { id: m.id, error: "core-not-ready" }); return; }
+    try {
+      pyodide.globals.set("_market_json", JSON.stringify(m.query || {}));
+      const out = pyodide.runPython("from core.redcf.market_scenario import run_market_scenario\n" +
+        "json.dumps(run_market_scenario(json.loads(_market_json)))");
+      post("result", { id: m.id, market: JSON.parse(out) });
+    } catch (err) { post("result", { id: m.id, error: String((err && err.message) || err) }); }
   } else if (m.type === "today") {
     // M7.2 Watchtower：「今天要做什麼」——同一份 core/redcf.build_today（逾期/風險窗判準只有一套）
     if (!ready) { post("result", { id: m.id, error: "core-not-ready" }); return; }

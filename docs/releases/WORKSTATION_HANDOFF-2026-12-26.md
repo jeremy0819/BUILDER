@@ -15,10 +15,11 @@
 | `main` `f874f8b` | 土地策略儀表板首頁 | 2026-12-26 已部署到 https://jeremy0819.github.io/BUILDER/ 。GitHub 回報部署成功；**雲端環境連不到 `github.io`，正式網址的畫面還沒有人確認** |
 | `main` `d5e540e` | 工程審查、首頁風險演練、修正「從首頁改舊案件會清掉清冊」、可讀性檢查 | 2026-12-26 經使用者同意合併，網站部署成功 |
 | `main` `335adfd` | Core 0.7.0：銷售坪數口徑（E1）、同意門檻單一來源（E5）、首頁劃定方式、欄位說明在手機上消失的修正 | 2026-12-26 經使用者同意合併，網站部署成功 |
-| `main` `e7ef46d` | Core 0.7.1 與實地試玩修正（審查文件 E8–E15）：區名行情查錯、整句地址、路段行情、獎勵上限提醒、樓層用滿 | 2026-12-26 經使用者同意合併，網站部署成功。main 的 CI 有一項瀏覽器測試逾時（主機太忙，同一提交在分支上通過），修正在下一列 |
-| `claude/plan-boundaries` | Core 0.7.2 危老獎勵表、分區與計畫範圍自動判斷（E16、E17）、被守衛擋掉的路段行情、CI 逾時修正 | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/review-basis-cost` | Core 0.8.0：容積移轉費用、送審口徑的共同負擔、首頁預設量體、防災都更（E18–E20）。建在 `claude/plan-boundaries` 上，合併它就包含前一支 | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| `main` `e7ef46d` | Core 0.7.1 與實地試玩修正（審查文件 E8–E15）：區名行情查錯、整句地址、路段行情、獎勵上限提醒、樓層用滿 | 2026-12-26 經使用者同意合併，網站部署成功 |
+| `main` `43feb67` | Core 0.7.2 危老獎勵表、分區與計畫範圍自動判斷（E16、E17）、被守衛擋掉的路段行情、CI 逾時修正 | 2026-12-27 經使用者同意合併，main 的 CI 與網站部署都成功 |
+| 同上 | Core 0.8.0：容積移轉費用、送審口徑的共同負擔、首頁預設量體、防災都更（E18–E20） | 同上 |
+| `claude/market-scenario` | 首頁「市況模擬」：庫存、推案、銷售與房價的三年推算 | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；
@@ -55,6 +56,7 @@
 ## 5. 定期工作
 
 行情統計到 115 年 9 月。每季實價登錄開放資料更新後，下載季度檔重跑 `tools/build_price_index.py`，原始檔不進版控。
+市況模擬的依據到 115 年第 2 季。同一批季檔（110S3 起）加上每月更新的預售屋備查檔，重跑 `tools/build_market_basis.py`，再跑 `tools/build_core_bundle.py`。
 
 ## 6. 驗證
 

@@ -35,7 +35,8 @@ def 蒐集() -> dict:
     # 2) core 執行期資料檔
     for rel in ["core/redcf/stage_tree.json", "core/redcf/decision_config.json",
                 "core/redcf/strategy_config.json", "core/redcf/risk_deck.json",
-                "core/redcf/consent_rules.json", "core/redcf/review_cost_basis.json"]:
+                "core/redcf/consent_rules.json", "core/redcf/review_cost_basis.json",
+                "core/redcf/market_basis.json"]:
         files[rel] = (根 / rel).read_text(encoding="utf-8")
     # 3) valuation 讀的係數檔（置於 apps/web）
     files["apps/web/coefficients.json"] = (根 / "apps/web/coefficients.json").read_text(encoding="utf-8")

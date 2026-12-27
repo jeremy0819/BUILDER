@@ -722,6 +722,7 @@
     sync();
     if (spot.point) send({ type: "land-map-lookup", id: factsId, point: spot.point });
     if (move) fly(move);
+    document.dispatchEvent(new CustomEvent("home-place", { detail: { town: spot.town, county: spot.county } }));
   }
   // rough：只找到路、沒找到門牌，位置還不能拿來判斷分區。
   function pickPoint(point, town, move, name, rough) {
@@ -903,7 +904,9 @@
     return (c.key === "住宅單價" ? "房價" : "營造單價") + (c.percent < 0 ? "跌 " : "漲 ") + Math.abs(c.percent) + "%";
   }
   function compare(changes) {
-    var next = changed(changes);
+    return compareWith(changed(changes));
+  }
+  function compareWith(next) {
     return whenCore(function () {
       return Promise.all([W.run({}), W.run(next)]);
     }).then(function (two) {
@@ -1018,7 +1021,7 @@
       },
     );
   }
-  window.LandDesk = { fitFloors: fitFloors };
+  window.LandDesk = { fitFloors: fitFloors, compareWith: compareWith };
 
   var searches = {};
   // 位置的進度只寫在自己這一格，同一句話裡的行情、條件、圖層回答留著。
@@ -1183,7 +1186,7 @@
     if (q.actions.indexOf("help") >= 0) {
       answer(text, [
         "可以問七種事：去哪裡（縣市、鄉鎮市區、路名、座標）、那一區的行情、疊什麼圖層、" +
-          "改試算條件、市場情境、風險演練、房市與政策。要全部一起看就說「策略摘要」。一句話可以混著問。",
+          "改試算條件、市場情境、風險演練、市況模擬、房市與政策。要全部一起看就說「策略摘要」。一句話可以混著問。",
         chips(CHIPS),
       ]);
       return;
@@ -1385,12 +1388,26 @@
           "。",
       );
     }
-    var consenting = q.actions.indexOf("consent") >= 0;
+    var consenting = q.actions.indexOf("consent") >= 0,
+      outlook = q.actions.indexOf("market") >= 0;
+    if (outlook)
+      say.push(
+        '<div id="market-say"><p class="sbx-status">Core 計算中…</p></div>',
+        '<div class="sbx-btns"><button type="button" class="sbx-btn" data-to="market-sim">改假設、看完整模擬</button></div>',
+      );
     if (consenting) say.push('<div id="consent-say"><p class="sbx-status">Core 計算中…</p></div>');
     if (wantsDev) say.push('<div id="dev-say"><p class="sbx-status">Core 計算中…</p></div>');
     answer(text, say.filter(Boolean));
     fillArea();
     if (q.address && !q.coord) searchPlace(q.where ? q.where.search : q.address, q.where);
+    if (outlook)
+      window.HomeMarket.brief(spot.town || null)
+        .catch(function () {
+          return '<p class="sbx-warn">計算核心目前無法使用，或這個地區沒有預售資料。</p>';
+        })
+        .then(function (html) {
+          if (token === asked) $("market-say").innerHTML = html;
+        });
     if (consenting)
       consentHtml()
         .catch(function () {

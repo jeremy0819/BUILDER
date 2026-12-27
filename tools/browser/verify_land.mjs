@@ -167,6 +167,7 @@ try {
   // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
   await Promise.all([desktop(), offlinePhone(), riskDrill()]);
   await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
+  await marketScenario();
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
   await browser?.close();
@@ -687,6 +688,50 @@ async function consentRoute() {
     "a case last calculated by the old formula says so",
   );
   check(v.errors.length === 0, "no unhandled errors while choosing a consent route");
+  await v.context.close();
+}
+
+// 市況模擬：畫面上的數字要和直接呼叫 Core 的結果一樣。
+async function marketScenario() {
+  const v = await visit({ viewport: { width: 390, height: 844 } }),
+    { page } = v,
+    sim = page.locator("#market-sim");
+  const core = (q) => page.evaluate((q) => HomeCore.runtime().market(q).then((m) => m.market), q);
+  const shows = (stock) =>
+    page.waitForFunction((t) => document.querySelector("#sim-out").textContent.includes(t), stock.toLocaleString("en-US"), { timeout: 30000 });
+  const last = (r) => Math.round(r.years[2].stock);
+  await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+
+  await v.ask("桃園市 庫存多少");
+  const taoyuan = await core({ area: "68000" });
+  await page.waitForFunction(() => /戶預售屋沒賣掉/.test(document.getElementById("ask-out").textContent), null, { timeout: 30000 });
+  check((await v.said()).includes(taoyuan.actual.stock.toLocaleString("en-US") + " 戶"), "the ask box answers with the county's real unsold stock");
+  check(/不是預測/.test(await v.said()), "the short answer says it is an assumption, not a forecast");
+  await shows(last(taoyuan));
+  check((await page.locator("#sim-area").inputValue()) === "68000", "the simulator follows the place chosen on the map");
+
+  await page.locator("[data-preset=weaker]").click();
+  const weaker = await core({ area: "68000", sales: taoyuan.presets[1].sales, supply: taoyuan.presets[1].supply });
+  await shows(last(weaker));
+  check(weaker.years[2].index < taoyuan.years[2].index, "fewer sales end with a lower price index");
+  await page.locator("[data-sim=supply]").fill("0");
+  await page.locator("[data-sim=supply]").press("Tab");
+  const typed = await core({ area: "68000", sales: taoyuan.presets[1].sales, supply: 0 });
+  await shows(last(typed));
+  check((await sim.locator("[data-preset][aria-pressed=true]").count()) === 0, "typing a number leaves the presets");
+
+  const price = await page.evaluate(() => Number(HomeWork.form().住宅單價));
+  const priced = await core({ area: "68000", sales: taoyuan.presets[1].sales, supply: 0, price });
+  await page.locator("#sim-apply").click();
+  await page.locator("#sim-use").click({ timeout: 60000 });
+  await page.waitForFunction((p) => Number(HomeWork.form().住宅單價) === p, Number(priced.years[2].price.toFixed(1)), { timeout: 30000 });
+  check(true, "the simulated price reaches the development inputs only when asked");
+
+  await page.selectOption("#sim-area", "10002");
+  await page.waitForFunction(() => /只推庫存，不推房價/.test(document.getElementById("sim-out").textContent), null, { timeout: 30000 });
+  check(!(await sim.innerText()).includes("那年房價"), "a county without a stable relation gets no price");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the simulator fits a phone");
+  check(v.errors.length === 0, "no unhandled errors while simulating the market");
   await v.context.close();
 }
 

@@ -300,6 +300,16 @@ check("the ask box says it is not an AI, and the drawn outline says it is not a 
   assert.match(desk, /不是地籍測量成果/);
   assert.match(desk, /不是配置建議/);
 });
+check("the market simulator only shows Core output and says what it is", () => {
+  const sim = read("apps/web/market-scenario.js");
+  assert.match(sim, /這是假設推算，不是預測/);
+  assert.match(sim, /core\.market\(query\)/);
+  for (const re of [/Math\.(?:log|exp|pow)/, /slope|intercept|exit_rate/, /\b(?:stock|sales|supply|index|price)\s*[*/+-]\s*[\w(]/]) assert.ok(!re.test(sim), re);
+});
+check("questions about stock and future prices reach the market simulator", () => {
+  for (const q of ["市況模擬", "新店區 庫存", "桃園市 未來房價", "去化多久", "未來三年的房市", "台中 房市模擬"]) assert.ok(ask(q).actions.includes("market"), q);
+  for (const q of ["房價跌10%", "住宅供給", "試算", "台中市 房價"]) assert.ok(!ask(q).actions.includes("market"), q);
+});
 check("the map library is pinned and never committed", () => {
   const lock = JSON.parse(read("tools/land-map/maplibre.lock.json"));
   assert.match(lock.integrity, /^sha512-/); assert.equal(lock.license, "BSD-3-Clause");

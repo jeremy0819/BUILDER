@@ -266,3 +266,21 @@ body.sbx-home #sec-dev .wrap{display:flex;flex-direction:column;width:auto;max-w
   .sbx-pane h1,.sbx-pane .sbx-h1,.studio-home .hero h2{font-size:34px}
 }
 @media(max-width:380px){.sbx-seg button{font-size:14px}.sbx-pane h1,.sbx-pane .sbx-h1{font-size:25px}.sbx-cta{grid-template-columns:1fr}}
+/* 市況模擬 */
+.sim-in{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:15px}
+.sim-in span{color:var(--mute)}
+.sim-in input,.sim-in select{width:132px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;
+  background:var(--bg);color:var(--ink);font:600 17px/1.2 var(--num);text-align:right}
+.sim-in select{font-family:inherit;font-weight:500;text-align:left}
+.sim-presets{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+.sim-price{margin:18px 0 0;font-size:16px}
+.sim-price b{font:700 26px/1.2 var(--num);color:var(--ink)}
+.sim-price small{display:block;font-size:14px;color:var(--mute)}
+.sim-chart{margin:24px 0 0}
+.sim-chart svg{touch-action:pan-y}
+.sim-chart .next{stroke-dasharray:5 5}
+.sim-chart .band{fill:var(--accent);opacity:.16}
+.sim-chart .now{stroke:var(--mute);stroke-dasharray:2 4}
+.sim-chart .t.end{fill:var(--ink);font-size:15px}
+.sim-chart .dot{stroke:var(--panel);stroke-width:2}
+.sim-read{font-variant-numeric:tabular-nums}

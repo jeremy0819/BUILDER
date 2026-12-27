@@ -373,7 +373,7 @@
   }
   function renderMarket() {
     $("sec-market").innerHTML =
-      '<h2 class="sbx-h1">房市與政策</h2>' +
+      '<h2 class="sbx-h1">房市與政策</h2><div id="market-sim"></div><h3 class="sbx-h2">房市趨勢</h3>' +
       (M
         ? '<p class="sbx-note">全國統計，資料至 ' +
           esc(M.as_of) +
