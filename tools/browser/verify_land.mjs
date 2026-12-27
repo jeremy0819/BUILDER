@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -166,10 +166,15 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed 
   return { context, page, out, errors, map, until, ask, answered, said };
 }
 try {
+  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles };
+  const only = process.argv.slice(2); // 本機只想重跑幾組時，把組名接在後面
+  for (const name of only) await groups[name]();
   // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
-  await Promise.all([desktop(), offlinePhone(), riskDrill()]);
-  await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
-  await marketScenario();
+  if (!only.length) {
+    await Promise.all([desktop(), offlinePhone(), riskDrill()]);
+    await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
+    await Promise.all([marketScenario(), expertReview(), caseFiles()]);
+  }
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
   await Promise.all(browsers.map((b) => b.close()));
@@ -655,12 +660,16 @@ async function consentRoute() {
   );
   await page.selectOption("#f-consent_route", "renewal_area");
   await says("最少 23 戶同意");
+  check(
+    (await page.locator("#f-獎勵率").inputValue()) === "30" && /獎勵率改回 30%/.test(await page.locator("#premises").innerText()),
+    "leaving the disaster programme puts the earlier bonus back and says so",
+  );
 
   const rate = () => page.evaluate(() => HomeWork.latest().result.return_rate);
   const full = await rate();
   await page.locator("#f-地上樓層").fill("3");
   await page.waitForFunction(
-    () => /3,270 ㎡ 容積沒有畫進樓層/.test(document.getElementById("premises").textContent),
+    () => /2,670 ㎡ 容積沒有畫進樓層/.test(document.getElementById("premises").textContent),
     null,
     {
       timeout: 60000,
@@ -723,18 +732,119 @@ async function marketScenario() {
   await shows(last(typed));
   check((await sim.locator("[data-preset][aria-pressed=true]").count()) === 0, "typing a number leaves the presets");
 
-  const price = await page.evaluate(() => Number(HomeWork.form().住宅單價));
+  check((await page.locator("#sim-apply").count()) === 0, "a default price is not simulated as if it were the site's own");
+  const price = 66;
+  await page.evaluate((p) => HomeWork.set({ 住宅單價: p }), price);
+  await page.locator("#sim-apply").waitFor({ timeout: 60000 });
   const priced = await core({ area: "68000", sales: taoyuan.presets[1].sales, supply: 0, price });
   await page.locator("#sim-apply").click();
   await page.locator("#sim-use").click({ timeout: 60000 });
   await page.waitForFunction((p) => Number(HomeWork.form().住宅單價) === p, Number(priced.years[2].price.toFixed(1)), { timeout: 30000 });
   check(true, "the simulated price reaches the development inputs only when asked");
+  await page.locator("#sim-undo").waitFor({ timeout: 60000 });
+  check((await page.locator("#sim-apply").count()) === 0, "a simulated price is not simulated again on top of itself");
+  await page.locator("#sim-undo").click();
+  await page.waitForFunction((p) => Number(HomeWork.form().住宅單價) === p, price, { timeout: 30000 });
+  check(true, "the original price can be put back");
+
+  await v.ask("台南庫存");
+  const tainan = await core({ area: "67000" });
+  await page.waitForFunction((t) => document.getElementById("ask-out").textContent.includes(t), tainan.actual.stock.toLocaleString("en-US"), { timeout: 30000 });
+  check(/台南/.test(await v.said()), "a county named without its suffix is not answered with another county's numbers");
+  await v.ask("中正區 市況");
+  await page.waitForTimeout(500);
+  check(!/戶預售屋沒賣掉/.test(await v.said()), "a district name shared by two cities is asked about, not guessed");
 
   await page.selectOption("#sim-area", "10002");
   await page.waitForFunction(() => /只推庫存，不推房價/.test(document.getElementById("sim-out").textContent), null, { timeout: 30000 });
   check(!(await sim.innerText()).includes("那年房價"), "a county without a stable relation gets no price");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the simulator fits a phone");
   check(v.errors.length === 0, "no unhandled errors while simulating the market");
+  await v.context.browser().close();
+}
+
+// Findings from the expert review: each one gave a wrong number or lost work without saying so.
+async function expertReview() {
+  const v = await visit(),
+    { page } = v,
+    form = () => page.evaluate(() => HomeWork.form());
+  await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+  await v.ask("地主 48 戶");
+  await v.answered();
+  for (const q of ["已經有 36 戶同意", "還差 3 戶同意", "人行廣場 100 平方公尺", "獎勵率給滿 50% 對嗎"]) await v.ask(q);
+  const f = await form();
+  check(Number(f.戶數) === 48 && Number(f.獎勵率) === 30, "consent progress and questions do not change the inputs");
+  check(Number(f.基地面積) === 1000, "a plaza area is not taken as the site area");
+  await v.ask("合建要全部人同意嗎");
+  check((await v.said()).includes("第 43、44 條"), "a statute question is answered from the consent rules");
+  await v.ask("改成合建");
+  await page.waitForFunction(() => HomeWork.latest() && /全體/.test(document.getElementById("consent-need").textContent), null, { timeout: 60000 });
+  check(await page.locator("#f-consent_route").isDisabled(), "a joint build needs everyone, so no designation can be chosen");
+  await v.ask("改成全案管理");
+
+  await page.locator("#f-住宅單價").evaluate((n) => {
+    for (let d = n; d; d = d.parentElement) if (d.tagName === "DETAILS") d.open = true;
+  });
+  await page.locator("#f-住宅單價").fill("");
+  await page.waitForFunction(() => /還空著/.test(document.getElementById("prov").textContent), null, { timeout: 60000 });
+  check(await page.locator("#btn-go").isDisabled(), "an emptied field is not replaced by a default, and cannot be saved");
+  await page.locator("#f-住宅單價").fill("66");
+  await page.waitForFunction(() => HomeWork.latest() && !document.getElementById("btn-go").disabled, null, { timeout: 60000 });
+  check(/就緒/.test(await page.locator("body").innerText()), "the status recovers once the field is filled");
+  await page.locator("#f-基地面積").fill("-5");
+  await page.waitForFunction(() => /基地面積/.test(document.getElementById("prov").textContent), null, { timeout: 60000 });
+  check(!/Traceback|ValueError/.test(await page.locator("#prov").innerText()), "an impossible number is explained in plain words");
+  check(v.errors.length === 0, "no unhandled errors in the expert findings");
+  await v.context.browser().close();
+}
+
+// Files from other people: text stays text, and importing or deleting never loses or leaves data silently.
+async function caseFiles() {
+  const v = await visit(),
+    { page } = v,
+    asked = [];
+  page.on("dialog", (d) => {
+    asked.push(d.message());
+    d.accept();
+  });
+  const doc = JSON.parse(readFileSync(resolve(root, "schemas/examples/v2/v2_1_案例D_權變示範.json"), "utf8")),
+    file = (name, data) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) }),
+    bad = structuredClone(doc);
+  bad.input.site.site_area_sqm = '<img src=x onerror="window.pwned=1">';
+  await page.goto(origin + "/workspace.html");
+  await page.setInputFiles("#file", file("bad.json", bad));
+  await page.waitForFunction(() => /應該是數字/.test(document.getElementById("imp-err").textContent));
+  check((await page.locator("#cases .card").count()) === 0, "a case file with text in a number field is refused");
+
+  await page.setInputFiles("#file", file("case.json", doc));
+  await page.locator("#cases .card").waitFor();
+  const pid = await page.evaluate((img) => {
+    const s = JSON.parse(localStorage.getItem("uros.workflow.v1")),
+      id = s.order[0],
+      r = s.projects[id];
+    r.roster = [{ 土地編號: "T1" }];
+    r.snap.site.site_area_sqm = img; // 假設壞內容已經在裡面，畫面也只能當文字
+    r.cashflow = { 期別出資: [1], 累積: [1], 科目: { [img]: img }, 期數: img, 峰值資金: img };
+    localStorage.setItem("uros.workflow.v1", JSON.stringify(s));
+    localStorage.setItem("uros.milestones." + id, "[]");
+    localStorage.setItem("uros.land.v1", JSON.stringify({ cases: { [id]: { label: "x" } } }));
+    return id;
+  }, bad.input.site.site_area_sqm);
+  await page.goto(origin + "/dashboard.html#land-roster");
+  await page.locator("#land-roster summary").waitFor({ timeout: 60000 });
+  check(!(await page.evaluate(() => window.pwned)), "stored text is shown as text, never run");
+  check(await page.evaluate(() => fetch("https://example.invalid/").then(() => false, () => true)), "the page may not connect to other hosts");
+
+  await page.goto(origin + "/workspace.html");
+  await page.setInputFiles("#file", file("case.json", doc));
+  await page.waitForFunction(() => document.querySelector(".cases .card").style.outline);
+  const kept = await page.evaluate((id) => JSON.parse(localStorage.getItem("uros.workflow.v1")).projects[id].roster.length, pid);
+  check(asked.length === 1 && kept === 1, "importing the same case again asks first and keeps the roster");
+  await page.locator('[data-case-action="remove"]').click();
+  await page.waitForFunction(() => !document.querySelector("#cases .card"));
+  const left = await page.evaluate((id) => Object.entries(localStorage).filter((e) => e.join().includes(id)).length, pid);
+  check(left === 0, "deleting a case also clears its places, deadlines and drafts");
+  check(v.errors.length === 0, "no unhandled errors while handling case files");
   await v.context.browser().close();
 }
 

@@ -47,7 +47,7 @@
     function render(){
       var m=model(rec,activityAvailable?activity:null,stored(baseKey),$("meeting-agenda-input").value,bus.consentFacts(rec),bus.provenance(rec));
       $("meeting-name").textContent=m.name;$("meeting-generated").textContent="檢視時間："+when(new Date().toISOString());
-      $("meeting-stage").textContent=m.stage;$("meeting-consent").textContent=m.consent+(m.need?"，至少要 "+m.need+" 戶":"")+" · "+m.consentSource;
+      $("meeting-stage").textContent=m.stage;$("meeting-consent").textContent=m.consent+(m.need?"，最少要 "+m.need+" 戶同意":"")+" · "+m.consentSource;
       $("meeting-inputs").replaceChildren();
       m.inputs.forEach(function(row){
         var box=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");

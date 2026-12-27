@@ -487,6 +487,14 @@
     all(METRICS, out.metrics);
     all(ACTIONS, out.actions);
 
+    // 和其他條件一起說的「危老、都更、合建」也是條件；單獨說時只是想看說明。
+    if (Object.keys(out.params).length || /改成|換成|改用|改走|切到|切換/.test(out.text)) {
+      if (/危老/.test(out.text)) out.params.case_type = "danger_building";
+      else if (/都更|都市更新/.test(out.text.replace(/防災都更/g, ""))) out.params.case_type = "urban_renewal";
+      if (/合建/.test(out.text)) out.params.mode = "合建";
+      else if (/權變|權利變換|全案管理/.test(out.text)) out.params.mode = "全案管理";
+      state.text = state.text.replace(/改成|換成|改用|改走|切到|切換到?|合建|權變|權利變換|全案管理/g, " ");
+    }
     var rest = state.text
       .replace(/基地|土地|面積/g, " ")
       .replace(FILLER, " ")
@@ -511,13 +519,6 @@
       out.leftover = rest;
       var near = !out.places.length && !out.where && nearTown(rest, gazetteer || []);
       if (near) out.guess = near.town[1] + near.town[2];
-    }
-    // 和其他條件一起說的「危老、都更、合建」也是條件；單獨說時只是想看說明。
-    if (Object.keys(out.params).length || /改成|換成|改用|改走|切到|切換/.test(out.text)) {
-      if (/危老/.test(out.text)) out.params.case_type = "danger_building";
-      else if (/都更|都市更新/.test(out.text.replace(/防災都更/g, ""))) out.params.case_type = "urban_renewal";
-      if (/合建/.test(out.text)) out.params.mode = "合建";
-      else if (/權變|權利變換|全案管理/.test(out.text)) out.params.mode = "全案管理";
     }
     if (out.asking) {
       out.asking = Object.keys(out.params).length + out.changes.length > 0;

@@ -8,6 +8,7 @@ import copy
 import re
 
 from core.redcf.capacity import calc_容積查核
+from core.redcf.inputs import check_inputs
 
 MOST_FLOORS = 60
 
@@ -23,6 +24,7 @@ def is_above_ground(floor: dict) -> bool:
 
 def fit_typical_floors(engine: dict) -> dict:
     """回傳 {"floors": 最多幾層, "engine": 換成這個層數的輸入}。一層都放不下時 floors 為 0，engine 原樣。"""
+    check_inputs(engine["params"])
     above = [f for f in engine["floors"] if is_above_ground(f)]
     if not above or not (above[-1].get("計容積") or 0) > 0:
         raise ValueError("沒有標準層，或標準層沒有計容積，推不出層數")

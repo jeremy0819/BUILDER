@@ -10,6 +10,7 @@ Dashboard / Simulator / AI Copilot 一律消費此 package，不得自行重算�
   efficiency 銷售坪效 + 開發評效（L4.5–L5）
   finance    都更全案投報六大共負（L6）
   review_cost 送審口徑的共同負擔（主管機關提列基準）
+  inputs     輸入檢查，不可能的數字直接說明
   massing    依容積條件推標準層要蓋幾層
   valuation  更新前價值估算（L7）
   contract   對外 Project JSON 合約（中文 domain → 英文 key）

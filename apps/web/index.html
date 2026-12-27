@@ -403,7 +403,7 @@ details.adv .q input{font-size:14px}
   });
   function 畫同意門檻(need){
     $("consent-need").innerHTML = !need ? "" :
-      '<p class="sbx-note"><b>' + fmtNum(need.total) + " 戶要" + esc(need.text) + "，至少 " + fmtNum(need.required) + " 戶同意。</b> "
+      '<p class="sbx-note"><b>' + fmtNum(need.total) + " 戶要" + esc(need.text) + "，最少 " + fmtNum(need.required) + " 戶同意。</b> "
       + need.notes.map(esc).join("") + "</p>";
   }
 

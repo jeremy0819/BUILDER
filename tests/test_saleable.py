@@ -145,3 +145,13 @@ def test_剛好用滿容積不算超出():
     result = recompute(engine)
     assert result["remaining_floor_area"] == 0
     assert "VOLUME_EXCEEDED" not in [w["code"] for w in result["warnings"]]
+
+
+def test_推樓層也先檢查輸入():
+    """首頁先推樓層才試算；面積填錯時，說的要是面積，不是「推不出層數」。"""
+    from core.redcf import fit_typical_floors
+    for 值 in (-5, 0, 1e9):
+        engine = _engine(7)
+        engine["params"]["基地面積"] = 值
+        with pytest.raises(ValueError, match="基地面積"):
+            fit_typical_floors(engine)

@@ -438,12 +438,17 @@
   }
 
   // ── 畫面 ───────────────────────────────────────────────
+  var spoken = document.createElement("p");
+  spoken.className = "ask-label";
+  spoken.setAttribute("role", "status");
+  host.after(spoken);
   function render(notice) {
     var r = shown,
       open = host.querySelector("details") && host.querySelector("details").open,
       active = host.contains(document.activeElement) ? document.activeElement : null,
       field = active && active.getAttribute("data-sim"),
       pressed = active && active.getAttribute("data-preset"),
+      chose = active && active.id === "sim-area",
       writing = field && active.value;
     trial++;
     drawnWidth = host.clientWidth;
@@ -453,7 +458,7 @@
       (typeof notice === "string" ? '<p class="sbx-warn">' + notice + "</p>" : "") +
       facts(r) +
       controls(r) +
-      '<div id="sim-out" aria-live="polite">' +
+      '<div id="sim-out">' +
       outcome(r) +
       "</div>" +
       charts(r) +
@@ -466,6 +471,9 @@
       again.focus();
     }
     if (pressed) host.querySelector('[data-preset="' + pressed + '"]').focus();
+    if (chose) document.getElementById("sim-area").focus();
+    // 整塊重畫時讀屏軟體不會念新結果，所以另外放一行不重建的。
+    spoken.textContent = r.years ? "市況模擬已更新：" + (host.querySelector(".sim-price b") || { textContent: "只推庫存" }).textContent : "";
     bind(r);
   }
   function bindPicker() {

@@ -27,6 +27,7 @@ from core.redcf.valuation import calc_更新前價值
 from core.redcf.contract import build_result_json
 from core.redcf.rights import calc_權利變換, calc_找補
 from core.redcf.cashflow import calc_現金流分期
+from core.redcf.inputs import check_inputs
 from core.redcf.massing import is_above_ground, is_basement
 from core.redcf.review_cost import REVIEW_ITEMS, calc_送審共同負擔, load_review_basis
 
@@ -46,22 +47,6 @@ def _組p(params: dict) -> dict:
          "土地成本": params.get("土融土地成本", 0.0)}
     p.update(params.get("財務覆寫", {}))
     return p
-
-
-def _check_inputs(P: dict) -> None:
-    """不可能的輸入直接說出來，不往下算。這裡只擋打錯的數字，不判斷設計好壞。"""
-    names = ("基地面積", "人行廣場", "容積率", "獎勵率", "容積移轉", "容積移轉費用", "公設比", "住宅單價", "店舖坪數", "店舖單價",
-             "車位數", "車位單價", "營造單價", "戶數", "權變戶數", "土融土地成本", "地價")
-    for name in names:
-        value = P.get(name)
-        if value is not None and not 0 <= value <= 1e12:   # NaN 與無限大也會被擋下
-            raise ValueError(f"{name}要是 0 以上的合理數字")
-    if not P["基地面積"] > 0:
-        raise ValueError("基地面積要大於 0")
-    if P.get("人行廣場", 0) >= P["基地面積"]:
-        raise ValueError("退縮／人行廣場不能比基地還大")
-    if P.get("公設比", 0) >= 1:
-        raise ValueError("公設比要小於 100%")
 
 
 def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
@@ -92,7 +77,7 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
 def _analysis(engine: dict):
     """Shared existing calculation chain for result and cost disbursement views."""
     P = dict(engine["params"])
-    _check_inputs(P)
+    check_inputs(P)
     容 = calc_容積查核(P, engine["floors"])
     坪 = calc_坪效(容["允建容積"], 容["陽台免計面積"], P["公設比"], 計入容積=容["計入容積_修正後"])
     投 = calc_投報全案(坪["銷售坪數"], 容["總樓地板面積"] / 平方米換坪,

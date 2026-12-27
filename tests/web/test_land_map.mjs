@@ -273,6 +273,28 @@ check("only the map sub-page reaches the network, and only the hosts in its poli
   for (const h of used) assert.ok(allowed.has(h) || ["openfreemap.org", "www.openstreetmap.org"].includes(h), "undeclared host " + h);
   for (const h of allowed) assert.ok(used.has(h) || h === "tiles.openfreemap.org", "unused host " + h);
 });
+// 專家實測找到的誤讀：每一句以前都會給錯的數字，或改到不該改的條件。
+check("glued place names, consent progress, questions and other areas are read as meant", () => {
+  assert.deepEqual(ask("台南庫存").places.map((p) => p.county), ["台南市"]);
+  assert.ok(ask("中正區 市況").places.length > 1);
+  assert.equal(ask("地主 48 戶").params.戶數, 48);
+  for (const q of ["已經有 36 戶同意", "還差 3 戶同意"]) {
+    assert.deepEqual(ask(q).params, {}, q);
+    assert.ok(ask(q).progress, q);
+  }
+  assert.equal(ask("48 戶要幾戶同意").params.戶數, 48);
+  assert.deepEqual(ask("建商說容積獎勵都給滿 50% 對嗎").params, {});
+  for (const q of ["人行廣場 200 平方公尺", "容積移轉 100 坪", "標準層樓板 500 平方公尺"]) assert.equal(ask(q).params.基地面積, undefined, q);
+  assert.deepEqual(ask("危老 獎勵率45").params, { 獎勵率: 45, case_type: "danger_building" });
+  assert.equal(ask("車位價格 150 萬").params.車位單價, 150);
+  assert.ok(ask("不要危老").negated);
+  assert.deepEqual([ask("改成合建").params, ask("改成合建").unknown], [{ mode: "合建" }, null]);
+  assert.deepEqual(ask("合建要全部人同意嗎").laws, ["negotiated"]);
+  assert.deepEqual(ask("危老什麼時候到期").laws, ["danger"]);
+});
+check("only the road and house number are looked up, not the words before them", () => {
+  assert.equal(ask("幫地主測試甲看他在測試路5號的房子").address, "測試路5號");
+});
 check("requests carry coordinates or a typed place name, never case data", () => {
   assert.ok(!/案件名稱|roster|owners|CaseBus|uros\.workflow/.test(map));
   assert.match(map, /credentials: "omit"/);
