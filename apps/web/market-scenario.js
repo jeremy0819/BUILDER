@@ -106,10 +106,18 @@
       '<p class="sbx-note">先假設接下來一年賣幾戶、推幾戶，再推算庫存和房價。這是假設推算，不是預測。</p>'
     );
   }
+  // 由北到南、再到東部與離島，找起來比照代碼排快。
+  var ORDER = (
+    "基隆市 台北市 新北市 桃園市 新竹市 新竹縣 苗栗縣 台中市 彰化縣 南投縣 雲林縣 嘉義市 嘉義縣 " +
+    "台南市 高雄市 屏東縣 宜蘭縣 花蓮縣 台東縣 澎湖縣 金門縣 連江縣"
+  ).split(" ");
   function picker() {
     return (
       '<label class="sim-in"><span>縣市</span><select id="sim-area">' +
       Object.keys(COUNTIES)
+        .sort(function (a, b) {
+          return ORDER.indexOf(a) - ORDER.indexOf(b);
+        })
         .map(function (name) {
           var code = COUNTIES[name];
           return '<option value="' + code + '"' + (code === area.slice(0, 5) ? " selected" : "") + ">" + esc(name) + "</option>";
@@ -189,7 +197,7 @@
             " 年</th><td>" +
             num(y.stock) +
             " 戶</td><td>" +
-            (y.months == null ? "—" : num(y.months) + " 月") +
+            (y.months == null ? "—" : num(y.months) + " 個月") +
             "</td>" +
             (priced ? "<td>" + signed(y.change) + "</td>" : "") +
             "</tr>"

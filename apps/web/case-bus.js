@@ -234,7 +234,7 @@
                       tdr_transfer_sqm: eng.params.容積移轉 },
               public_ratio: eng.params.公設比 },
       engine: eng, decision: null, roster: [], view: view, cashflow: boundCashflow(o.cashflow,ih,R.core_version),
-      demo: false, dirty: true
+      defaults: o.defaults || [], demo: false, dirty: true
     };
   }
 
@@ -250,6 +250,7 @@
     var pid = rec.pid || (rec.wf && rec.wf.project && rec.wf.project.project_id) || projectId(ih);
     next.pid = pid;
     next.engine = eng;
+    if (o.defaults) next.defaults = o.defaults;   // 哪些輸入還是預設值，會議摘要要講得出來
     next.view = next.view || {};
     VIEW_KEYS.forEach(function (k) { next.view[k] = (k in R) ? R[k] : null; });
     next.view.warnings = (R.warnings || []).map(function (w) {

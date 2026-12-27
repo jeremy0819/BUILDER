@@ -280,8 +280,11 @@ function renderTasks(pid){
   </div>`;
   $("taddbtn").onclick=()=>{const t=$("ttitle").value.trim(); if(!t)return; addTask(pid,$("tstage").value,t,$("towner").value.trim(),$("tdue").value); renderTasks(pid);};
   const seed=$("tseed"); if(seed) seed.onclick=()=>{seedTasks(pid); renderTasks(pid);};
+  // 重畫會蓋掉還沒存的輸入，所以按任何一列的「儲存」都把所有改過的列一起存；沒改的列不會留下紀錄。
   $("pane").querySelectorAll(".task-save").forEach(b=>b.onclick=()=>{
-    const row=b.closest(".task-row"); updateTask(pid,row.dataset.tid,row.querySelector(".task-owner").value.trim(),row.querySelector(".task-due").value,row.querySelector(".task-status").value);renderTasks(pid);
+    $("pane").querySelectorAll(".task-row").forEach(row=>updateTask(pid,row.dataset.tid,
+      row.querySelector(".task-owner").value.trim(),row.querySelector(".task-due").value,row.querySelector(".task-status").value));
+    renderTasks(pid);
   });
 }
 function taskEvent(pid,task,field,before,after){

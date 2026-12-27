@@ -343,7 +343,7 @@ function cashflowView(id){
       <div style="display:flex;gap:13px;flex-wrap:wrap;margin-top:11px">${legend}</div>
     </div>
     <div>
-      <div style="font-size:12.5px;font-weight:700;margin-bottom:9px">累積出資曲線（8 期均勻・示意）<span style="color:var(--mute);font-weight:600">峰值資金 ${n0(cf.peak)} 萬</span></div>
+      <div style="font-size:12.5px;font-weight:700;margin-bottom:9px">累積出資曲線（8 期均勻・示意）<span style="color:var(--mute);font-weight:600">累計支出合計 ${n0(cf.peak)} 萬</span></div>
       <div style="display:flex;align-items:flex-end;gap:3px;height:${maxH+34}px;border-bottom:1px solid var(--line)">${bars}</div>
     </div>
   </div>
@@ -620,6 +620,8 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
     const caseOpts=(s.order||[]).filter(p=>s.projects[p]).map(p=>{
       const r=s.projects[p], nm=(r.snap&&r.snap.code_name)||p;
       return `<option value="${esc(p)}"${p===pid?" selected":""}>${esc(nm)}${r.demo?"（示範）":""}</option>`;}).join("");
+    // 登打清冊會重畫整塊，先記住哪些區塊開著，不然每改一筆就收起來。
+    const opened=[...host.querySelectorAll("details[open][id]")].map(d=>d.id);
     host.innerHTML=`<div class="cw">
       <div class="cw-head">
         <div><div class="cw-name">🗂️ ${esc(snap.code_name)}
@@ -683,6 +685,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
     const sw=document.getElementById("cw-switch");
     if(sw) sw.onchange=()=>{ try{localStorage.setItem("uros.active_case",sw.value);}catch(e){} render(); };
     const ah=document.getElementById("cw-assets");
+    opened.forEach(id=>{ const d=document.getElementById(id); if(d) d.open=true; });
     ah.innerHTML=SLOTS.map(([k,l])=>`<div class="cw-slot" data-k="${k}">
         ${assets[k]?`<img alt="${l}" data-ak="${k}"><button class="del" data-k="${k}">✕</button>`:`<span style="font-size:20px">${l.split(" ")[0]}</span><span>${l.split(" ")[1]}<br>點擊附圖（本機）</span>`}
       </div>`).join("");
@@ -1139,7 +1142,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
           <td class="tnum">—</td><td class="tnum">—</td>
           <td>${s.min_unit_eligible?"符合最小單元":"—"}</td>
           <td>${OC_ZH[s.ownership_complexity]||"—"}</td></tr>`).join("");
-    return `<details class="cw-roster" id="land-roster"><summary>地籍與產權清冊（謄本欄位）· ${sts.length||rows.length} 筆
+    return `<details class="cw-roster" id="land-roster"><summary>地籍與產權清冊（謄本欄位）· 已登打 ${sts.length||rows.length} 筆${rec.snap&&rec.snap.total?`，案件共 ${esc(rec.snap.total)} 戶`:""}
         ${blocked?`<b style="color:var(--err)">· ${blocked} 筆產權待清理</b>`:""}
         <span class="src">可直接登打：改「同意」與「限制登記」即時存檔</span></summary>
       <div style="overflow-x:auto;max-height:340px"><table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px">
@@ -1177,7 +1180,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
       }
       if(field==="同意與否"&&rec.snap&&rec.roster){
         rec.snap.agreed=rec.roster.filter(r=>r["同意與否"]==="同意").length;
-        rec.snap.total=rec.roster.length;
+        rec.snap.total=Math.max(rec.snap.total||0,rec.roster.length);   // 清冊還沒登打完，不能拿已登打的筆數當總戶數
       }
       rec.dirty=true;                       // 標記已由使用者編輯（與原始示範資料區分）
       save(s);
@@ -1198,7 +1201,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
       rec.wf=rec.wf||{stakeholders:[]}; rec.wf.stakeholders=rec.wf.stakeholders||[];
       rec.wf.stakeholders.push({stakeholder_id:id,role:"owner",land_share:0,pre_value:0,
         min_unit_eligible:false,ownership_complexity:"clean",signability:"signable"});
-      if(rec.snap){ rec.snap.total=rec.roster.length; rec.snap.stakeholders_n=rec.wf.stakeholders.length; }
+      if(rec.snap){ rec.snap.total=Math.max(rec.snap.total||0,rec.roster.length); rec.snap.stakeholders_n=rec.wf.stakeholders.length; }
       rec.dirty=true; save(s);
       logAct(pid, ACTLOGIC.rosterAddEvent(id, n-1, n));
       render();
@@ -1284,5 +1287,13 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
   self.reloadDemoCases=reloadDemoCases;
   seedDemoIfEmpty();
   render();
+  /* 從別頁連到收合區塊裡的項目時，把外層打開，不然點過來什麼都看不到。 */
+  function openTarget(){
+    let el=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if(!el) return;
+    for(let at=el;at;at=at.parentElement) if(at.tagName==="DETAILS") at.open=true;
+    el.scrollIntoView();
+  }
+  openTarget(); window.addEventListener("hashchange",openTarget);
 })();
 </script>

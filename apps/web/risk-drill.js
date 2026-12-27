@@ -215,6 +215,10 @@
   function bindEvent() {
     host.querySelectorAll("[data-response]").forEach(function (b) {
       b.addEventListener("click", function () {
+        // 重算要一點時間，先鎖住，連點兩下才不會一次跳過兩關。
+        host.querySelectorAll("[data-response]").forEach(function (x) {
+          x.disabled = true;
+        });
         choose(b.getAttribute("data-response"));
       });
     });

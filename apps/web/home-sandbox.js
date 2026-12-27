@@ -40,6 +40,14 @@
   var CONSENT_ROWS = CONSENT.routes.map(function (r) {
     return [r.label, r.text + "同意"];
   });
+  // 寫在頁面上的期限會過期，所以每次都跟今天比。
+  function until(date) {
+    return today() > date ? date + " 已過" : date;
+  }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
   var PATHS = [
     { id: "now", name: "現況", say: "六棟 2–5 層老屋，都沒有電梯，三棟有頂樓加蓋。", facts: [] },
     {
@@ -57,7 +65,7 @@
       facts: [
         ["同意門檻", CONSENT.danger_building.text],
         ["容積上限", "基準 1.3 倍或原容積 1.15 倍"],
-        ["申請期限", "2027-05-31（草案擬刪除，未三讀）"],
+        ["申請期限", until("2027-05-31") + "（資料日時草案擬刪除期限，未三讀）"],
       ],
     },
     {
@@ -406,7 +414,15 @@
     });
   }
   function dated() {
-    return '<p class="sbx-prov">來源：' + link("房市儀表板", M.source) + "，資料至 " + esc(M.as_of) + "。</p>";
+    var days = Math.floor((Date.parse(today()) - Date.parse(M.as_of)) / 86400000);
+    return (
+      (days > 60 ? '<p class="sbx-warn">這份資料是 ' + num(days) + " 天前整理的，之後的政策與數字沒有更新，使用前請再查一次。</p>" : "") +
+      '<p class="sbx-prov">來源：' +
+      link("房市儀表板", M.source) +
+      "，資料至 " +
+      esc(M.as_of) +
+      "。</p>"
+    );
   }
   function supplyBody() {
     return (
@@ -532,7 +548,9 @@
       );
     };
     return (
-      '<p class="sbx-lead">質性判斷，不是統計。模型上的橘線是走到捷運的路。</p>' +
+      '<p class="sbx-lead">這是使用者提供的報告整理出來的看法（' +
+      esc(String(M.datasets.trends.updated).slice(0, 10)) +
+      "），不是統計，本站沒有驗證。模型上的橘線是走到捷運的路。</p>" +
       '<h2 class="sbx-h3">產品</h2>' +
       list("product") +
       '<h2 class="sbx-h3">較強的區域</h2>' +
@@ -551,6 +569,7 @@
           esc(u.date) +
           "</span>" +
           esc(u.event) +
+          (ahead(u) && u.date <= today() ? "（這是資料日之前的預告，日期已到，是否施行請查來源）" : "") +
           "（" +
           link(u.source, u.url) +
           "）</li>"

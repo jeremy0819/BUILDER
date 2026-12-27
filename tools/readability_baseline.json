@@ -155,7 +155,7 @@
   "long_lines": 7
  },
  "apps/web/workflow-panels.js": {
-  "long_lines": 7
+  "long_lines": 6
  },
  "apps/web/workspace.html": {
   "long_lines": 3,

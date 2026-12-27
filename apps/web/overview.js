@@ -26,7 +26,8 @@
     $("overview-projects").replaceChildren();
     (store.order||[]).filter(function(pid){return store.projects&&store.projects[pid]&&(!rec||pid!==rec.pid);}).forEach(function(pid){
       var item=store.projects[pid],a=document.createElement("a"),name=document.createElement("strong"),stage=document.createElement("span");
-      name.textContent=(item.snap&&item.snap.code_name)||pid;stage.textContent=(item.wf&&item.wf.project&&item.wf.project.stage)||"階段未設定";
+      name.textContent=(item.snap&&item.snap.code_name)||pid;
+      stage.textContent=[root.PMWorkflow.stageText(item.wf&&item.wf.project&&item.wf.project.stage),root.PMWorkflow.siteText(item)].filter(Boolean).join(" · ");
       a.href="overview.html";a.addEventListener("click",function(event){event.preventDefault();bus.setActive(pid);location.reload();});a.append(name,stage);$("overview-projects").appendChild(a);
     });
   }
@@ -110,11 +111,11 @@
       var shown=(pulse.reviewedAt?pulse.changes:pulse.recent).slice(0,6);
       shown.forEach(function(ev){item(feed,ev.text,date(ev.ts)+" · "+ev.source);});
       if(!shown.length)item(feed,pulse.reviewedAt?"自上次確認後沒有已登錄的變更。":"尚無有時間戳記的變更紀錄。","");
-      pulse.blocked.forEach(function(t){item(blocks,t.title||"未命名任務",(t.owner_role||"未指定負責人")+" · "+(t.due||"未設定期限"),"os-simulator.html#workflow-task");});
+      pulse.blocked.forEach(function(t){item(blocks,t.title||"未命名任務",(t.owner_role||"未指定負責人")+" · "+root.PMWorkflow.dueText(t),"os-simulator.html#workflow-task");});
       if(!pulse.blocked.length)item(blocks,"目前沒有標記為卡住的任務。","此處只反映人工登錄的任務狀態。");
       var active=(rec.wf&&Array.isArray(rec.wf.tasks)?rec.wf.tasks:[]).filter(function(t){return t&&t.status!=="done";});
       active.sort(function(a,b){return (a.due||"9999").localeCompare(b.due||"9999");});
-      active.slice(0,5).forEach(function(t){item(actions,t.title||"未命名任務",(root.ProjectPulse.status[t.status]||"狀態未設定")+" · "+(t.owner_role||"未指定負責人")+" · "+(t.due||"未設定期限"),"os-simulator.html#workflow-task");});
+      active.slice(0,5).forEach(function(t){item(actions,t.title||"未命名任務",(root.ProjectPulse.status[t.status]||"狀態未設定")+" · "+(t.owner_role||"未指定負責人")+" · "+root.PMWorkflow.dueText(t),"os-simulator.html#workflow-task");});
       if(!active.length)item(actions,"尚無待處理任務。","請在地主整合的時程任務中新增或帶入範本。");
     }
     $("pulse-review").addEventListener("click",function(){

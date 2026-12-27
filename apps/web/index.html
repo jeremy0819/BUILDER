@@ -289,6 +289,7 @@ details.adv .q input{font-size:14px}
 <script src="browser-backup.js"></script>
 <script src="consent-rules.js"></script>
 <script src="case-bus.js"></script>
+<script src="workflow-logic.js"></script>
 <script src="pm-workflow.js"></script>
 <script src="home-onboarding.js"></script>
 <script src="core-runtime.js"></script>
@@ -315,7 +316,7 @@ details.adv .q input{font-size:14px}
 
   var 表單 = B.defaults();
   /* 原輸入＝既有案件的完整計算輸入；動過＝使用者這次改過的欄位。沒動過的不得改寫。 */
-  var 原輸入 = null, 動過 = {};
+  var 原輸入 = null, 動過 = {}, 舊預設 = [];   // 舊預設＝存檔時還沒改過的欄位
   function 記動過(fields){ Object.keys(fields).forEach(function(k){ 動過[k] = true; }); }
   function 組輸入(fields){
     var form = Object.assign({}, 表單, fields), keys = Object.keys(Object.assign({}, 動過, fields));
@@ -426,7 +427,7 @@ details.adv .q input{font-size:14px}
 
   /* ── 數字的前提：預設值不能看起來像這塊地的資料 ── */
   function 沒填的欄位(){
-    if(原輸入) return [];
+    if(原輸入) return B.FIELDS.filter(function(f){ return 舊預設.indexOf(f.k) >= 0 && !動過[f.k]; });
     return B.FIELDS.filter(function(f){ return f.def > 0 && !動過[f.k]; });
   }
   function 畫前提(R){
@@ -590,6 +591,7 @@ details.adv .q input{font-size:14px}
     最新 = 最新或空;
     var store = 目前pid ? B.readStore() : null;
     var existing = store && store.projects ? store.projects[目前pid] : null;
+    最新.defaults = 沒填的欄位().map(function(f){ return f.k; });
     最新.name = $("case-name").value.trim() || $("case-name").placeholder;
     var rec = existing ? B.applyResult(existing, 最新) : B.buildRecord(最新);
     建案步驟("save");
@@ -635,7 +637,7 @@ details.adv .q input{font-size:14px}
     var rec = B.activeRecord();
     if(!rec || !rec.engine) return false;
     目前pid = rec.pid;
-    原輸入 = rec.engine; 動過 = {};
+    原輸入 = rec.engine; 動過 = {}; 舊預設 = rec.defaults || [];
     表單 = B.formOf(rec);
     $("start-title").textContent = "調整：" + ((rec.snap && rec.snap.code_name) || "你的案件");
     $("case-name").value = $("case-name").placeholder = (rec.snap && rec.snap.code_name) || "我的案件";
@@ -662,7 +664,7 @@ details.adv .q input{font-size:14px}
   }
   $("edit-case").addEventListener("click",function(){ $("entry").hidden=false;$("entry").scrollIntoView(); });
   $("new-case").addEventListener("click",function(){
-    history.replaceState(null,"","index.html?new=1#entry");$("pm-resume").hidden=true;目前pid=null;原輸入=null;動過={};表單=B.defaults();快速已看=false;
+    history.replaceState(null,"","index.html?new=1#entry");$("pm-resume").hidden=true;目前pid=null;原輸入=null;動過={};舊預設=[];表單=B.defaults();快速已看=false;
     $("case-name").value="";$("case-name").placeholder="我的案件";輸入失效();畫表單();$("start-title").textContent="先快速判斷這塊地值不值得研究";
     $("start-sub").textContent="先看初步結果，再決定是否儲存為案件。";$("entry").hidden=false;$("entry").scrollIntoView();試算();
   });

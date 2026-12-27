@@ -206,7 +206,7 @@
     });
   }
   function renderBrief() {
-    var d=analysis.decision,s=analysis.strategy,brief=$("decision-brief"),verdict={GO:"可繼續推進",CAUTION:"先處理資料與整合風險",STOP:"暫停並重新檢查方案"};
+    var d=analysis.decision,s=analysis.strategy,brief=$("decision-brief"),verdict={GO:"目前資料沒有擋下來的理由",CAUTION:"先處理資料與整合風險",STOP:"暫停並重新檢查方案"};
     $("brief-verdict").textContent=(verdict[d.verdict]||"需要人工判讀")+" · "+(d.verdict||"未判定");
     $("brief-limits").textContent=(d.insufficient_fields||[]).length?"資料不足："+d.insufficient_fields.join("、")+"。判定僅供方向性參考。":"判定僅供方向性參考；完工機率尚未校準。";
     var actions=[].concat(s.persuasion_queue||[],s.administrative_queue||[]).sort(function(a,b){return (a.rank||999)-(b.rank||999);}).slice(0,3),list=$("brief-actions");list.replaceChildren();

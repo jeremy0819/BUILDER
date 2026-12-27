@@ -148,7 +148,7 @@
     }
     q(".sm-generate").addEventListener("submit",generateDraft);
     q(".sm-generate").addEventListener("input",generateDraft);
-    [["基地面積","基地面積（㎡）",0.01,10000000],["容積率","容積率（倍數）",0,20],["獎勵率","獎勵率（倍數）",0,20],["容積移轉","容積移轉（㎡）",0,10000000]].forEach(function (field) {
+    [["基地面積","基地面積（㎡）",0.01,10000000],["容積率","容積率（填倍數，3 代表 300%）",0,20],["獎勵率","獎勵率（填倍數，0.3 代表 30%）",0,20],["容積移轉","容積移轉（㎡）",0,10000000]].forEach(function (field) {
       var label = document.createElement("label"); label.textContent = field[1]; var input = document.createElement("input");
       input.type="number"; input.min=field[2]; input.max=field[3]; input.step="any"; input.required=true; input.value=draft.params[field[0]] == null ? "" : draft.params[field[0]];
       input.dataset.param=field[0]; input.addEventListener("input",function () { if(input.validity.valid) draft.params[field[0]]=input.valueAsNumber; changed(valid()); });

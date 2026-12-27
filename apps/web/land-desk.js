@@ -63,13 +63,14 @@
     );
   }
   function saveSpot(pid) {
-    if (!pid || !spot.point) return;
+    if (!pid || !(spot.point || spot.town || spot.county)) return;
     var d = readSaved();
     d.cases[pid] = {
       point: spot.point,
       outline: spot.outline,
       area: spot.area,
       town: spot.town,
+      county: spot.county,
       label: spot.label,
       rough: !!spot.rough,
     };
@@ -209,7 +210,9 @@
       esc(S.officialMap(spot.point)) +
       '" target="_blank" rel="noopener noreferrer">在官方圖台打開這一點 ↗<small>國土測繪圖資服務雲，可勾選逐筆地籍圖與都市計畫分區</small></a></li></ul>' +
       (facts && facts.failed ? '<p class="sbx-note">國土測繪中心沒有回應。地段可到下方的官方系統查。</p>' : "") +
-      (spot.area ? '<p class="sbx-note">範圍是你自己描的，不是地籍測量成果；面積以謄本為準。</p>' : "")
+      (spot.area
+        ? '<p class="sbx-note">範圍是你自己描的，不是地籍測量成果；面積以謄本為準。</p>'
+        : '<p class="sbx-note">還沒描範圍，地圖上的量體是同面積的正方形，只是示意，不是這塊地的形狀或配置。</p>')
     );
   }
   function renderPlace() {
@@ -909,7 +912,10 @@
     });
   }
   function welcome() {
-    answer("", ['<p class="ask-tip">可以這樣問</p>', chips(CHIPS)]);
+    answer("", [
+      '<p class="ask-tip">點地圖選一塊地，或打地名。這裡查行情、試算能蓋多少、看市況。可以這樣問：</p>',
+      '<div class="start-chips">' + chips(CHIPS) + "</div>",
+    ]);
   }
 
   function whenCore(run) {
@@ -1822,7 +1828,12 @@
   function arrive() {
     var pid = W.pid(),
       saved = pid && readSaved().cases[pid];
-    if (!spot.point && saved && validPoint(saved.point))
+    if (spot.point || spot.town || spot.county || !saved) return;
+    // 只選到行政區、沒有點位置的案件，也要回到那個區，不然市況會變成別的縣市。
+    if (!validPoint(saved.point)) {
+      var p = A.placeOf(saved.town, saved.county, G);
+      if (p) goPlace(p);
+    } else
       setSpot(Object.assign(blank(), saved, { county: byCode[saved.town] ? byCode[saved.town][1] : null }), {
         centre: saved.point,
         zoom: 16.5,

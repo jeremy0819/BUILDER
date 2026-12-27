@@ -1,13 +1,32 @@
 /* Printable meeting projection of recorded facts and an explicitly entered agenda. */
 (function(root){
   "use strict";
+  /* 會議上看得到投報率，也要看得到它是用什麼條件算的。只讀已存的輸入，不換算也不推論。 */
+  var ASSUMED=["基地面積","容積率","獎勵率","住宅單價","營造單價","地上樓層","戶數","車位數","車位單價"];
+  function fields(){return root.CaseBus&&root.CaseBus.FIELDS||[];}
+  function inputs(rec){
+    if(!rec.engine||!fields().length)return [];
+    var form=root.CaseBus.formOf(rec)||{};
+    var rows=[["案件類型",(rec.engine.case_type==="危老"?"危老重建":"都市更新")+(rec.engine.mode?"，"+rec.engine.mode:"")]];
+    fields().filter(function(f){return ASSUMED.indexOf(f.k)>=0;}).forEach(function(f){
+      var value=form[f.k];
+      if(value!=null&&value!=="")rows.push([f.k,Number(value).toLocaleString("zh-TW")+(f.unit==="%"?"%":" "+f.unit)]);
+    });
+    return rows;
+  }
+  function defaults(rec){
+    var known=fields().map(function(f){return f.k;});
+    return (rec.defaults||[]).filter(function(key){return known.indexOf(key)>=0;});
+  }
   function model(rec,activity,baseline,agenda,facts,provenance){
     if(!rec)return null;
     var wf=rec.wf||{},snap=rec.snap||{},view=rec.view||{},pulse=root.ProjectPulse.model(rec,activity,baseline);
     var tasks=Array.isArray(wf.tasks)?wf.tasks:[];
     var actions=tasks.filter(function(t){return t&&t.status!=="done";}).slice().sort(function(a,b){return String(a.due||"9999").localeCompare(String(b.due||"9999"));});
     var topics=String(agenda||"").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0,8);
-    return {name:String(snap.code_name||(wf.project||{}).code_name||"未命名案件"),stage:String((wf.project||{}).stage||"未設定"),
+    return {name:String(snap.code_name||(wf.project||{}).code_name||"未命名案件"),stage:root.PMWorkflow.stageText((wf.project||{}).stage),
+      inputs:inputs(rec),defaults:defaults(rec),warnings:view.warnings||[],
+      need:snap.consent_required||null,
       consent:facts&&facts.agreed!=null&&facts.total!=null?facts.agreed+" / "+facts.total+" 戶":"未記錄",
       consentSource:facts&&facts.source==="recorded-events"?"逐戶事件":"案件快照，需核對",
       returnRate:root.PMWorkflow.percent(view.return_rate??snap.return_rate),costRatio:root.PMWorkflow.percent(view.shared_cost_ratio??snap.shared_cost_ratio),
@@ -28,14 +47,22 @@
     function render(){
       var m=model(rec,activityAvailable?activity:null,stored(baseKey),$("meeting-agenda-input").value,bus.consentFacts(rec),bus.provenance(rec));
       $("meeting-name").textContent=m.name;$("meeting-generated").textContent="檢視時間："+when(new Date().toISOString());
-      $("meeting-stage").textContent=m.stage;$("meeting-consent").textContent=m.consent+" · "+m.consentSource;
+      $("meeting-stage").textContent=m.stage;$("meeting-consent").textContent=m.consent+(m.need?"，至少要 "+m.need+" 戶":"")+" · "+m.consentSource;
+      $("meeting-inputs").replaceChildren();
+      m.inputs.forEach(function(row){
+        var box=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
+        dt.textContent=row[0];dd.textContent=row[1];box.append(dt,dd);$("meeting-inputs").appendChild(box);
+      });
+      $("meeting-defaults").textContent=!m.inputs.length?"這個案件沒有可重算的輸入。":
+        m.defaults.length?"還是預設值、不是這塊地的資料："+m.defaults.join("、")+"。":"案件沒有留下哪些欄位是預設值的紀錄，或都已改過。";
+      list("meeting-warnings",m.warnings,"Core 沒有提出提醒。",function(li,text){li.textContent="Core 提醒："+text;});
       $("meeting-return").textContent=m.returnRate;$("meeting-cost").textContent=m.costRatio;$("meeting-core-note").textContent=m.coreNote;
       $("meeting-baseline").textContent=!activityReady?"正在讀取 Activity…":!activityAvailable?"Activity 無法讀取；變更清單可能不完整。":m.baseline?"上次會議基準："+when(m.baseline)+" · 其後 "+m.changeCount+" 項已登錄變更":"尚未設定上次會議基準；以下是最近六筆已登錄紀錄。";
       $("meeting-mark").disabled=!activityReady||!activityAvailable;
       list("meeting-changes",m.changes.slice(0,12),m.baseline?"基準之後沒有已登錄的變更。":"尚無可顯示的變更紀錄。",function(li,row){li.textContent=row.text+" · "+when(row.ts)+" · "+row.source;});
-      list("meeting-blockers",m.blocked,"目前沒有人工標記為卡住的任務。",function(li,t){li.textContent=(t.title||"未命名任務")+" · "+(t.owner_role||"未指定負責人")+" · "+(t.due||"未設定期限");});
+      list("meeting-blockers",m.blocked,"目前沒有人工標記為卡住的任務。",function(li,t){li.textContent=(t.title||"未命名任務")+" · "+(t.owner_role||"未指定負責人")+" · "+root.PMWorkflow.dueText(t);});
       list("meeting-topics",m.topics,"尚未填寫本次待決策議題。",function(li,s){li.textContent=s;});
-      list("meeting-actions",m.actions.slice(0,12),"尚無未完成任務。",function(li,t){li.textContent=(t.title||"未命名任務")+" · "+(root.ProjectPulse.status[t.status]||"狀態未設定")+" · "+(t.owner_role||"未指定負責人")+" · "+(t.due||"未設定期限");});
+      list("meeting-actions",m.actions.slice(0,12),"尚無未完成任務。",function(li,t){li.textContent=(t.title||"未命名任務")+" · "+(root.ProjectPulse.status[t.status]||"狀態未設定")+" · "+(t.owner_role||"未指定負責人")+" · "+root.PMWorkflow.dueText(t);});
     }
     $("meeting-mark").onclick=function(){try{localStorage.setItem(baseKey,new Date().toISOString());render();}catch(e){$("meeting-baseline").textContent="無法儲存會議基準；請檢查瀏覽器本機儲存。";}};
     $("meeting-agenda-input").addEventListener("input",function(){try{localStorage.setItem(agendaKey,this.value);}catch(e){$("meeting-agenda-status").textContent="本機草稿未能儲存。";}render();});

@@ -526,7 +526,14 @@
     }
     return out;
   }
-  var api = { parse: parse, clean: clean, PING_SQM: PING_SQM };
+  // 用代碼或縣市名稱找回地點（案件只存了行政區時用）。
+  function placeOf(code, county, gazetteer) {
+    var towns = gazetteer.filter(function (t) {
+      return code ? t[0] === code : t[1] === county;
+    });
+    return !towns.length ? null : code ? townPlace(towns[0]) : countyPlace(county, towns);
+  }
+  var api = { placeOf: placeOf, parse: parse, clean: clean, PING_SQM: PING_SQM };
   root.LandAssistant = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof self !== "undefined" ? self : this);
