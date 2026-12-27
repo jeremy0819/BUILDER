@@ -23,8 +23,8 @@ await new Promise((ok, no) => {
   server.stdout.once("data", ok);
   server.once("exit", () => no(new Error("preview server did not start")));
 });
-let browser,
-  passed = 0;
+const browsers = [];
+let passed = 0;
 const check = (value, label) => {
   assert.ok(value, label);
   passed++;
@@ -59,6 +59,13 @@ const cors = { "access-control-allow-origin": "*" },
   FLAT = tile([128, 40, 0, 255]),
   RED = tile([200, 60, 40, 255]);
 async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed } = {}) {
+  // 每組用自己的瀏覽器：同一個瀏覽器的 3D 頁面共用一個繪圖程序，會互相排隊，慢的主機上一次點擊等過 30 秒。
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
+  });
+  browsers.push(browser);
   const context = await browser.newContext({ viewport }),
     page = await context.newPage(),
     out = [],
@@ -159,18 +166,13 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed 
   return { context, page, out, errors, map, until, ask, answered, said };
 }
 try {
-  browser = await chromium.launch({
-    headless: true,
-    args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-    ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
-  });
   // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
   await Promise.all([desktop(), offlinePhone(), riskDrill()]);
   await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
   await marketScenario();
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
-  await browser?.close();
+  await Promise.all(browsers.map((b) => b.close()));
   server.kill();
 }
 
@@ -451,7 +453,7 @@ async function desktop() {
     "a returning user starts at the case, on its site",
   );
   check(v.errors.length === 0, "no unhandled errors");
-  await v.context.close();
+  await v.context.browser().close();
 }
 // 2026-12-26 實地試玩找到的問題：一句話裡同時有門牌、行情、面積、容積率，以前只回答門牌。
 async function siteQuestions() {
@@ -555,7 +557,7 @@ async function siteQuestions() {
   await page.waitForFunction(() => !document.getElementById("drill-fit"), null, { timeout: 120000 });
   check((await page.locator("#drill .drill-choice").count()) > 0, "fixing the floors keeps the same round going");
   check(v.errors.length === 0, "no unhandled errors in the site questions");
-  await v.context.close();
+  await v.context.browser().close();
 }
 async function offlinePhone() {
   const phone = await visit({
@@ -592,6 +594,7 @@ async function offlinePhone() {
   );
   await phone.page.screenshot({ path: resolve(artifacts, "land-mobile.png") });
   check(phone.errors.length === 0, "no unhandled errors while offline");
+  await phone.context.browser().close();
 }
 
 // Consent route: Article 37 depends on how the area was designated; the choice must follow the case.
@@ -688,7 +691,7 @@ async function consentRoute() {
     "a case last calculated by the old formula says so",
   );
   check(v.errors.length === 0, "no unhandled errors while choosing a consent route");
-  await v.context.close();
+  await v.context.browser().close();
 }
 
 // 市況模擬：畫面上的數字要和直接呼叫 Core 的結果一樣。
@@ -732,7 +735,7 @@ async function marketScenario() {
   check(!(await sim.innerText()).includes("那年房價"), "a county without a stable relation gets no price");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the simulator fits a phone");
   check(v.errors.length === 0, "no unhandled errors while simulating the market");
-  await v.context.close();
+  await v.context.browser().close();
 }
 
 // Risk drill: every figure on screen must equal a direct Core call with the same inputs.
@@ -856,7 +859,7 @@ async function riskDrill() {
   await atStage(0);
   check(true, "the same risks can be played again");
   check(v.errors.length === 0, "no unhandled errors in the drill");
-  await v.context.close();
+  await v.context.browser().close();
 }
 
 // Editing a saved case from the homepage used to rebuild it from the short form, dropping its roster and finance settings.
@@ -873,6 +876,7 @@ async function savedCase() {
   });
   assert.ok(before.engine.owners.length > 0);
   await page.goto(origin + "/index.html");
+  await v.until((d) => d.ready); // 地圖第一次繪製會卡住頁面，等它好了再點
   await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
   check(
     (await page.evaluate(() => JSON.stringify(HomeWork.latest().engine))) === JSON.stringify(before.engine),
@@ -895,5 +899,5 @@ async function savedCase() {
   assert.deepEqual(after, before.engine);
   check(true, "saving one changed price keeps the roster, floors and finance settings");
   check(v.errors.length === 0, "no unhandled errors while editing a saved case");
-  await v.context.close();
+  await v.context.browser().close();
 }
