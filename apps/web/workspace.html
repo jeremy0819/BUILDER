@@ -1,4 +1,7 @@
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';
+  frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <script src="studio-theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>URBAN RENEWAL OS · WORKSPACE 案件工作區</title>
@@ -161,6 +164,8 @@ function addProject(v21){
   const pid = incoming.project.project_id;
   const s = loadStore();
   const existing = s.projects[pid];
+  if(existing && !confirm("這台裝置已經有「" + ((existing.snap||{}).code_name || pid) + "」。\n匯入會換成檔案裡的試算條件與結果；清冊、附圖、同意與任務紀錄會保留。要繼續嗎？"))
+    throw new Error("已取消，現在的案件沒有變動");
   if(existing){ // 多快照重評：保留既有 workflow（事件/任務/決策/階段），新增或切換作準快照
     const wf = existing.wf, ns = incoming.project.snapshots[0];
     wf.project.snapshots = wf.project.snapshots || [];
@@ -168,7 +173,10 @@ function addProject(v21){
     if(!m){ ns.id = "snap-" + String(wf.project.snapshots.length + 1).padStart(2,"0"); ns.label = "重評 " + ns.id;
       wf.project.snapshots.push(ns); m = ns; }
     wf.project.active_snapshot = m.id;
-    s.projects[pid] = {wf, snap, engine: v21.engine || existing.engine || null};   // 重評：更新 engine
+    // 重評只換試算；清冊、附圖、判定留著。舊的結果與分期對不上新的輸入，才拿掉。
+    const next = {...existing, wf, snap, engine: v21.engine || existing.engine || null};
+    if(ns.input_hash !== (existing.snap||{}).input_hash){ delete next.view; delete next.cashflow; }
+    s.projects[pid] = next;
     saveStore(s); return pid;
   }
   s.order.unshift(pid);
@@ -199,12 +207,24 @@ function importWfBundle(wf){
     input_hash:sn.input_hash||"", core_version:sn.core_version||"", computed_at:sn.computed_at||"",
     shared_cost_ratio:null, return_rate:null, warnings_n:0, agreed:0, total:owners.length,
     threshold:WORKLOGIC.門檻(p.case_type), detached:true};
-  const s = loadStore(); if(!s.projects[p.project_id]) s.order.unshift(p.project_id);
+  const s = loadStore(), existing = s.projects[p.project_id];
+  if(existing){   // 匯回自己匯出的檔：只換流程紀錄，試算、清冊、附圖、判定都留著
+    if(!confirm("這台裝置已經有「" + ((existing.snap||{}).code_name || p.project_id) + "」。\n匯入會用檔案裡的同意、任務與決策紀錄取代現在的；試算結果、清冊與附圖會保留。要繼續嗎？"))
+      throw new Error("已取消，現在的案件沒有變動");
+    // 作準的快照跟著現在的試算結果走，不跟檔案走，不然畫面的數字會對不上快照。
+    const now = existing.wf.project || {}, kept = (now.snapshots||[]).find(x => x.id === now.active_snapshot);
+    if(kept && kept.input_hash !== sn.input_hash){
+      p.snapshots = (p.snapshots||[]).filter(x => x.id !== kept.id).concat([kept]); p.active_snapshot = kept.id;
+    }
+    s.projects[p.project_id] = {...existing, wf}; saveStore(s); return p.project_id;
+  }
+  s.order.unshift(p.project_id);
   s.projects[p.project_id] = {wf, snap}; saveStore(s); return p.project_id;
 }
 function delProject(pid){
   const s = loadStore();
   delete s.projects[pid]; s.order = s.order.filter(x=>x!==pid); saveStore(s);
+  CaseBus.forget(pid);
 }
 
 // 決策槽：有 decision JSON＝逐欄呈現（引擎權威）；無＝空槽待判讀。本層零推導。
@@ -280,7 +300,7 @@ function toSandbox(pid){
   localStorage.setItem("uros.bridge.case", JSON.stringify(bridge));
   location.href="os-simulator.html";
 }
-function removeCase(pid){ if(confirm("刪除此案件？（僅移除本機紀錄，不影響匯入的原始 JSON）")){ delProject(pid); renderList(); } }
+function removeCase(pid){ if(confirm("刪除此案件？\n會一併刪掉這台瀏覽器裡的清冊、地點、期限與草稿。操作紀錄只能新增不能刪，會留著；你電腦裡的原始檔案不受影響。")){ delProject(pid); renderList(); } }
 function exportCase(pid){
   const rec=loadStore().projects[pid]; if(!rec) return;
   const blob=new Blob([JSON.stringify(rec.wf,null,2)],{type:"application/json"});

@@ -276,7 +276,7 @@ check("only the map sub-page reaches the network, and only the hosts in its poli
 check("requests carry coordinates or a typed place name, never case data", () => {
   assert.ok(!/案件名稱|roster|owners|CaseBus|uros\.workflow/.test(map));
   assert.match(map, /credentials: "omit"/);
-  assert.match(desk, /if \(!allowSearch\)/, "a place search needs an explicit press the first time");
+  assert.match(desk, /if \(!\(allowSearch && plain\) && allowed !== address\)/, "a place search needs an explicit press");
   assert.match(desk, /座標會送到國土測繪中心/);
 });
 check("messages are same-origin and checked on both sides", () => {

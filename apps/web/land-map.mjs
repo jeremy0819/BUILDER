@@ -79,7 +79,9 @@ try {
   /* 讀不到偏好時用深色 */
 }
 root.dataset.theme = state.theme;
+let told = null; // 已經告訴首頁的狀態：好了，或不能用
 const toParent = (msg) => {
+  if (/-(?:ready|unavailable)$/.test(msg.type)) told = msg.type;
   if (parent !== window) parent.postMessage(msg, location.origin);
 };
 
@@ -832,6 +834,8 @@ addEventListener("message", (e) => {
     apply(before);
   }
   if (d.type === "land-map-fly" && map) d.home ? goHome() : fly(d);
+  // 地圖可能比首頁的程式先好，那則通知就漏掉了；首頁準備好時會再問一次。
+  if (d.type === "land-map-hello" && told) toParent({ type: told });
   if (d.type === "land-map-lookup") lookup(d);
   if (d.type === "land-map-search") search(d);
 });

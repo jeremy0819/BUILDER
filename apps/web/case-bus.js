@@ -601,8 +601,24 @@
     }
   }
 
+  /* 刪案時，跟這個案件有關的本機資料一起清掉。每種資料的鍵都以「.案件編號」結尾，另有兩處用對照表存。 */
+  function forget(pid) {
+    var keys = [];
+    for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    keys.filter(function (k) { return k.indexOf("uros.") === 0 && k.slice(-pid.length - 1) === "." + pid; })
+      .forEach(function (k) { localStorage.removeItem(k); });
+    var read = function (k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+    var land = read("uros.land.v1"), bridge = read("uros.bridge.case");
+    if (land && land.cases && land.cases[pid]) { delete land.cases[pid]; localStorage.setItem("uros.land.v1", JSON.stringify(land)); }
+    if (bridge && bridge.project_id === pid) localStorage.removeItem("uros.bridge.case");
+    if (localStorage.getItem("uros.active_case") === pid) localStorage.removeItem("uros.active_case");
+    var store = typeof self !== "undefined" && self.CaseStore;
+    return store ? store.deleteCase(pid) : Promise.resolve();
+  }
+
   var api = {
     withoutStore: withoutStore,
+    forget: forget,
     BASIC: BASIC, ADVANCED: ADVANCED, FIELDS: FIELDS, STEP_ORDER: STEP_ORDER,
     VIEW_KEYS: VIEW_KEYS, DERIVED_OUTPUTS: DERIVED_OUTPUTS,
     defaults: defaults, buildEngine: buildEngine, formOf: formOf, editEngine: editEngine, buildRecord: buildRecord,

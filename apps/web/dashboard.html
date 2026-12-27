@@ -1,4 +1,7 @@
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';
+  frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <script src="studio-theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BUILDER · 基地與量體工作區</title>
@@ -492,7 +495,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
   document.head.appendChild(css);
 
   const KEY="uros.workflow.v1", host=document.getElementById("casews");
-  const fmt=x=>x==null?"—":(typeof x==="number"?x.toLocaleString():x);
+  const fmt=x=>x==null?"—":(typeof x==="number"?x.toLocaleString():esc(x));   // 匯入的案件可能在數字欄位放文字，一律當文字顯示
   const pc=x=>x==null?"—":(x*100).toFixed(1)+"%";
   const VC={GO:"var(--ok)",CAUTION:"var(--warn)",STOP:"var(--err)"};
   const SLOTS=[["site_plan","🗺️ 基地圖說"],["cadastral","📐 地籍圖"],["zoning","🏙️ 都市計畫圖"],["street","📷 街景照片"]];
@@ -1027,7 +1030,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
             : (p.before==null&&p.after==null ? "—"
                : a.kind==="create" ? `<b>${esc(vstr(p.after))}</b>`      // 建案沒有 before
                : `${esc(vstr(p.before))} → <b>${esc(vstr(p.after))}</b>`);
-          return `<tr><td class="hi-ts">${何時}</td><td><span class="hist-kind">${kind}</span></td>
+          return `<tr><td class="hi-ts">${何時}</td><td><span class="hist-kind">${esc(kind)}</span></td>
             <td>${誰}</td><td class="hi-v">${值}</td><td class="hi-i">${esc(p.intent||"")}</td></tr>`;
         }).join("");
         box.innerHTML=histShell(`<table class="hist-t">
@@ -1101,13 +1104,13 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
         <div style="width:70%;height:${h}px;background:var(--accent);border-radius:3px 3px 0 0"></div>
         <span style="font-size:9px;color:var(--mute)">${i+1}</span></div>`;}).join("");
     const items=Object.entries(c.科目||{}).map(([k,v])=>
-      `<div class="cw-row"><span>${k}</span><b>${fmt(v)} 萬</b></div>`).join("");
+      `<div class="cw-row"><span>${esc(k)}</span><b>${fmt(v)} 萬</b></div>`).join("");
     return `<details class="cw-roster"><summary>現金流結構（共同負擔 A–G → 分期出資）</summary>
       <div class="cw-grid" style="margin-top:10px">
         <div class="cw-card"><h4>科目</h4>${items}</div>
-        <div class="cw-card"><h4>累積出資曲線（${c.期數} 期）</h4>
+        <div class="cw-card"><h4>累積出資曲線（${esc(c.期數)} 期）</h4>
           <div style="display:flex;gap:3px;align-items:flex-end;height:62px;margin-top:6px">${bars}</div>
-          <div class="cw-row" style="margin-top:8px"><span>峰值資金需求</span><b>${fmt(c.峰值資金)} 萬</b></div></div>
+          <div class="cw-row" style="margin-top:8px"><span>累計支出合計（沒有扣掉收入）</span><b>${fmt(c.峰值資金)} 萬</b></div></div>
       </div>
       <div class="src">${c.structural?"分期為<b>均勻結構示意</b>（實務 S 曲線待校準）":"依權重分期"}；金額守恆至分。</div></details>`;
   }

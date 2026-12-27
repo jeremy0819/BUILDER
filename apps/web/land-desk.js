@@ -37,6 +37,7 @@
     asked = 0,
     outlook = 0, // 正在等市況短答的那一次提問
     lost = false, // 位置查不到縣市（海上、地名找不到、圖台沒回應）
+    allowed = null, // 剛剛按下同意、要送去查的那一串字
     allowSearch = false;
   var spot = blank(),
     facts = null,
@@ -1091,7 +1092,13 @@
   }
   window.LandDesk = { fitFloors: fitFloors, compareWith: compareWith };
 
-  var searches = {};
+  var searches = {},
+    waiting = null; // 地圖還沒好時先問的地名
+  function resume() {
+    var w = waiting;
+    waiting = null;
+    if (w && w.token === asked) searchPlace(w.address, w.where);
+  }
   // 位置的進度只寫在自己這一格，同一句話裡的行情、條件、圖層回答留著。
   function whereSay(parts) {
     $("where-say").innerHTML = parts
@@ -1102,17 +1109,25 @@
   }
   function searchPlace(address, where) {
     var token = asked;
+    if (mapState === "loading") {
+      whereSay(["地圖還在載入，好了就接著查。"]);
+      waiting = { token: asked, address: address, where: where };
+      return;
+    }
     if (mapState !== "ready") {
       whereSay(["地圖沒有載入，現在不能查地名。可以改用行政區，例如「台北市大安區」。"]);
       return;
     }
-    if (!allowSearch) {
+    // 同意過之後，只有「縣市＋行政區＋路名」的地址才直接查；其他說法可能夾帶別的字，每次都先給使用者看。
+    var plain = where && where.road && /^.{2,6}(?:路|街|大道)/.test(where.road) && !/[^\u4e00-\u9fff\d]/.test(address);
+    if (!(allowSearch && plain) && allowed !== address) {
       whereSay([
-        "要查「" + esc(address) + "」在哪裡嗎？這幾個字會送到 OpenStreetMap 的地名服務，其他資料不會送出。",
+        "要查「" + esc(address) + "」在哪裡嗎？只有引號裡的字會送到 OpenStreetMap 的地名服務，其他資料不會送出。",
         '<div class="sbx-btns"><button type="button" class="sbx-go" id="allow-search">查位置</button></div>',
       ]);
       $("allow-search").addEventListener("click", function () {
         allowSearch = true;
+        allowed = address;
         searchPlace(address, where);
       });
       return;
@@ -1705,14 +1720,16 @@
   window.addEventListener("message", function (e) {
     if (e.source !== frame.contentWindow || e.origin !== location.origin || !e.data) return;
     var d = e.data;
-    if (d.type === "land-map-ready") {
+    if (d.type === "land-map-ready" && mapState !== "ready") {
       mapState = "ready";
       sync();
       arrive();
+      resume();
     }
     if (d.type === "land-map-unavailable") {
       mapState = "off";
       renderLayerNotes();
+      resume();
     }
     if (d.type === "land-map-status") {
       status = d.status || {};
@@ -1835,4 +1852,5 @@
   renderScenarios();
   renderPlace();
   welcome();
+  if (mapState === "loading") send({ type: "land-map-hello" });
 })();

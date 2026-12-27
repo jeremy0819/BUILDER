@@ -212,6 +212,14 @@
 
   /* 門牌拆成 縣市、行政區、里、路。行政區在這個縣市裡只差一個字時改成正確的名稱，並記下改了什麼。
      里名不拿去查（地名服務查不到「區＋里＋路」），留著和找到的位置比對。 */
+  // 「幫某某看他在測試路5號」：路名前面的話不是地址，可能有人名，不能跟著送去查。
+  function onlyRoad(text, gazetteer) {
+    var from = 0;
+    gazetteer.forEach(function (t) {
+      from = Math.max(from, text.indexOf(t[1]), text.indexOf(t[2]));
+    });
+    return text.slice(from).replace(/^.*[在到看的住找於](?=[\u4e00-\u9fff\d]{2,})/, "");
+  }
   function locate(text, gazetteer) {
     var found = null;
     gazetteer.forEach(function (t) {
@@ -445,6 +453,7 @@
       );
       out.where = locate(out.address, gazetteer || []);
       if (out.where) out.address = out.where.address;
+      else out.address = onlyRoad(out.address, gazetteer || []);
       state.text = state.text.slice(0, road.index) + " " + state.text.slice(road.index + road[0].length);
     }
     // 「未來房價」問的是市況模擬；先收走，不然「房價」會被當成要疊行情圖層。

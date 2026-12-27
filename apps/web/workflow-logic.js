@@ -26,9 +26,21 @@ const WORKLOGIC = (() => {
     const h = (v21.provenance && v21.provenance.input_hash || "").replace(/^sha256:/,"");
     return "prj-" + (h.slice(0,8) || "unknown");
   }
+  /* 別人給的檔案不可信：這些欄位照規格只能是數字，放文字就整份拒收。 */
+  function assertNumbers(v21){
+    const parts = {"input.site":(v21.input||{}).site, "input.building":(v21.input||{}).building, "result":v21.result};
+    const only = {"input.building":["public_ratio"], "result":["shared_cost_ratio","return_rate"]};
+    Object.keys(parts).forEach(name => {
+      const part = parts[name] || {};
+      (only[name] || Object.keys(part)).forEach(k => {
+        if(part[k] != null && typeof part[k] !== "number") throw new Error(name + "." + k + " 應該是數字，這份檔案不收");
+      });
+    });
+  }
   function importV21ToWorkflow(v21){
     if(!v21 || v21.schema_version !== "2.1") throw new Error("需要 schema v2.1 的案件 JSON（本檔非 v2.1）");
     if(!v21.provenance || !v21.provenance.input_hash) throw new Error("缺 provenance.input_hash，無法建立快照引用");
+    assertNumbers(v21);
     const proj = v21.project || {};
     const snap = snapshotRef(v21);
     return {
