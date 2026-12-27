@@ -1,5 +1,5 @@
-{"version":"0.1.0","as_of":"115Q2","source":{"text":"內政部實價登錄與預售屋建案備查開放資料，由 tools/build_market_basis.py 彙整","url":"https://plvr.land.moi.gov.tw/DownloadOpenData"},
-"model":{"slope":-0.0908,"r2":0.82,"observed_months":[9,104],"error_by_year":[0.036,0.05,0.127],"quarters":16,"cities":6},
+{"version":"0.2.0","as_of":"115Q2","source":{"text":"內政部實價登錄與預售屋建案備查開放資料，由 tools/build_market_basis.py 彙整","url":"https://plvr.land.moi.gov.tw/DownloadOpenData"},
+"model":{"slope":-0.0908,"local_share":0.51,"r2":0.82,"observed_months":[9,104],"error_by_year":[0.035,0.062,0.118],"tests":[{"error":0.035,"starts":9,"hit_known":0.69,"hit_same":0.24,"error_if_flat":0.078},{"error":0.062,"starts":5,"hit_known":0.7,"hit_same":0.33,"error_if_flat":0.091},{"error":0.118,"starts":1,"hit_known":0.67,"hit_same":0.67,"error_if_flat":0.128}],"matched":0.81,"quarters":16,"cities":6},
 "counties":{
 "09020":{"name":"金門縣","stock":456,"sales":58,"supply":252,"exit_rate":0.154,"yearly_sales":[41,35,106,45,58]},
 "10002":{"name":"宜蘭縣","stock":3674,"sales":1240,"supply":2243,"exit_rate":0.138,"yearly_sales":[2265,2388,2940,1704,1240]},

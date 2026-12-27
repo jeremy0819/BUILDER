@@ -35,6 +35,8 @@
     mapState = "loading",
     quakes = null,
     asked = 0,
+    outlook = 0, // 正在等市況短答的那一次提問
+    lost = false, // 位置查不到縣市（海上、地名找不到、圖台沒回應）
     allowSearch = false;
   var spot = blank(),
     facts = null,
@@ -349,6 +351,12 @@
     var town = s.road && roadPrices && roadPrices[s.roadTown];
     return (town && town[s.road]) || null;
   }
+  // 只打路名沒打段：列出這條路有統計的各段。
+  function partsOf(s) {
+    return Object.keys((s.road && roadPrices && roadPrices[s.roadTown]) || {}).filter(function (name) {
+      return name !== s.road && name.indexOf(s.road) === 0;
+    });
+  }
   function onRoad(where) {
     if (!where || !where.road) return;
     spot.road = where.road;
@@ -395,12 +403,21 @@
         ? "正在讀取路段行情…"
         : roadPrices === false
           ? "路段行情讀不到，以下是全區的統計。"
-          : "本站沒有「" +
-            esc(s.road) +
-            "」的統計：一年內成交不到 " +
-            P.min +
-            " 筆，或這個路名沒有收錄。以下是全區。") +
-      "</p>"
+          : partsOf(s).length
+            ? "「" + esc(s.road) + "」是分段統計的，要看哪一段？以下先列全區。"
+            : "本站沒有「" +
+              esc(s.road) +
+              "」的統計：一年內成交不到 " +
+              P.min +
+              " 筆，或這個路名沒有收錄。以下是全區。") +
+      "</p>" +
+      (partsOf(s).length
+        ? chips(
+            partsOf(s).map(function (name) {
+              return townLabel(s.town || s.roadTown) + name + " 行情";
+            }),
+          )
+        : "")
     );
   }
   // 一區的中位數常常只代表一個重劃區：路段差很多時講清楚，免得拿去當這塊地的售價。
@@ -715,6 +732,7 @@
   }
   function setSpot(next, move) {
     spot = next;
+    lost = false;
     facts = null;
     factsId++;
     needZones();
@@ -722,7 +740,7 @@
     sync();
     if (spot.point) send({ type: "land-map-lookup", id: factsId, point: spot.point });
     if (move) fly(move);
-    document.dispatchEvent(new CustomEvent("home-place", { detail: { town: spot.town, county: spot.county } }));
+    placed();
   }
   // rough：只找到路、沒找到門牌，位置還不能拿來判斷分區。
   function pickPoint(point, town, move, name, rough) {
@@ -752,6 +770,33 @@
       },
       { bbox: p.bbox, pitch: p.town ? 45 : 30 },
     );
+  }
+
+  // 縣市或行政區確定、或改變時，告訴市況模擬。只有座標時要等圖台回答，所以會晚一步。
+  function placed() {
+    document.dispatchEvent(new CustomEvent("home-place", { detail: { town: spot.town, county: spot.county } }));
+    fillMarket();
+  }
+  function fillMarket() {
+    var host = $("market-say"),
+      token = asked;
+    if (!host || outlook !== token) return;
+    if (!spot.town && (spot.point || (area && area.waiting))) {
+      host.innerHTML = lost
+        ? '<p class="sbx-warn">查不到這個位置在哪個縣市，所以不給市況。請直接打縣市名稱，例如「高雄市 庫存」。</p>'
+        : '<p class="sbx-status">正在確認位置在哪個縣市…</p>';
+      return;
+    }
+    var at = spot;
+    window.HomeMarket.brief(spot.town || countyCode(spot.county)).then(function (html) {
+      if (token === asked && at === spot) host.innerHTML = html;
+    });
+  }
+  function countyCode(name) {
+    var t = G.filter(function (x) {
+      return x[1] === name;
+    })[0];
+    return t ? t[0].slice(0, 5) : null;
   }
 
   // ── 對話框 ───────────────────────────────────────────────
@@ -896,12 +941,13 @@
       next = {};
     changes.forEach(function (c) {
       var base = next[c.key] != null ? next[c.key] : f[c.key] != null ? Number(f[c.key]) : FIELD[c.key].def;
-      next[c.key] = Math.round(base * (100 + c.percent)) / 100;
+      next[c.key] = Math.max(0, Math.round(c.amount == null ? base * (100 + c.percent) : (base + c.amount) * 100) / 100);
     });
     return next;
   }
   function changeText(c) {
-    return (c.key === "住宅單價" ? "房價" : "營造單價") + (c.percent < 0 ? "跌 " : "漲 ") + Math.abs(c.percent) + "%";
+    var by = c.amount == null ? c.percent : c.amount;
+    return (c.key === "住宅單價" ? "房價" : "營造單價") + (by < 0 ? "跌 " : "漲 ") + Math.abs(by) + (c.amount == null ? "%" : " 萬");
   }
   function compare(changes) {
     return compareWith(changed(changes));
@@ -1057,6 +1103,8 @@
     var s = searches[d.id];
     delete searches[d.id];
     if (!s || d.id !== asked) return;
+    lost = d.failed || !d.items.length;
+    if (lost) fillMarket();
     if (d.failed) {
       whereSay(["地名服務沒有回應，稍後再試，或直接在地圖上點位置。"]);
       return;
@@ -1162,6 +1210,9 @@
     );
   }
 
+  function isPrice(id) {
+    return S.layer(id).kind === "price";
+  }
   function ask(text) {
     var q = A.parse(text, G, S),
       say = [],
@@ -1183,6 +1234,20 @@
       ]);
       return;
     }
+    if (q.negated) {
+      answer(text, ["這裡看不懂「不要、不是、取消」這類否定句，所以什麼都沒有改。請直接說要改成什麼，例如「房價 65 萬」。"]);
+      return;
+    }
+    // 有一段字認不出來、又沒有認出地方時，不能拿上一個地方或全台的數字來回答。
+    var nowhere = !q.places.length && !q.where && !q.address && !q.coord,
+      numbers = q.layersOn.some(isPrice) || q.actions.indexOf("market") >= 0;
+    if (q.leftover && nowhere && numbers) {
+      answer(text, [
+        "認不出「" + esc(q.leftover) + "」是哪裡，先不給數字，免得答成別的地方。請打縣市加行政區，例如「台中市西屯區 房價」。",
+        q.guess ? chips([text.replace(q.leftover, q.guess)]) : "",
+      ]);
+      return;
+    }
     if (q.actions.indexOf("help") >= 0) {
       answer(text, [
         "可以問七種事：去哪裡（縣市、鄉鎮市區、路名、座標）、那一區的行情、疊什麼圖層、" +
@@ -1193,6 +1258,7 @@
     }
 
     // 1 位置
+    var missing = false;
     if (q.coord) {
       pickPoint([q.coord.lng, q.coord.lat], null, { centre: [q.coord.lng, q.coord.lat], zoom: 17, pitch: 55 });
       say.push("已移到座標 " + q.coord.lat + ", " + q.coord.lng + "。");
@@ -1202,7 +1268,8 @@
       if (q.where.typed) say.push(typoSay(q.where.typed, q.where.place));
     } else if (q.places.length === 1) {
       var one = q.places[0],
-        missing = !one.town && /^[\u4e00-\u9fff]{1,3}[鄉鎮市區]$/.test(q.leftover || "");
+        townless = !one.town && /^[\u4e00-\u9fff]{1,3}[鄉鎮市區]$/.test(q.leftover || "");
+      missing = townless;
       goPlace(one);
       if (one.typed) say.push(typoSay(one.typed, one));
       say.push(
@@ -1243,6 +1310,10 @@
 
     if (q.address && !q.coord) say.push('<div id="where-say"></div>');
 
+    if (q.skipped.length) say.push("「" + esc(q.skipped.join("」「")) + "」不是基地面積，沒有套用。這一項請到試算的「其他條件」填。");
+    if (q.leftover && (q.places.length === 1 || q.where) && !missing)
+      say.push("「" + esc(q.leftover) + "」看不懂，或本站沒有這項資料，以下只回答看得懂的部分。");
+
     // 2 圖層
     if (q.clearLayers) {
       layers.slice().forEach(function (id) {
@@ -1254,9 +1325,7 @@
       toggle(id, false);
       say.push("已關掉" + S.layer(id).name + "。");
     });
-    var prices = q.layersOn.filter(function (id) {
-        return S.layer(id).kind === "price";
-      }),
+    var prices = q.layersOn.filter(isPrice),
       ranking = q.actions.indexOf("rank") >= 0,
       summing = q.actions.indexOf("summary") >= 0;
     if (ranking && !prices.length) {
@@ -1388,8 +1457,8 @@
           "。",
       );
     }
-    var consenting = q.actions.indexOf("consent") >= 0,
-      outlook = q.actions.indexOf("market") >= 0;
+    var consenting = q.actions.indexOf("consent") >= 0;
+    outlook = q.actions.indexOf("market") >= 0 && !unsure ? token : 0;
     if (outlook)
       say.push(
         '<div id="market-say"><p class="sbx-status">Core 計算中…</p></div>',
@@ -1400,14 +1469,7 @@
     answer(text, say.filter(Boolean));
     fillArea();
     if (q.address && !q.coord) searchPlace(q.where ? q.where.search : q.address, q.where);
-    if (outlook)
-      window.HomeMarket.brief(spot.town || null)
-        .catch(function () {
-          return '<p class="sbx-warn">計算核心目前無法使用，或這個地區沒有預售資料。</p>';
-        })
-        .then(function (html) {
-          if (token === asked) $("market-say").innerHTML = html;
-        });
+    fillMarket();
     if (consenting)
       consentHtml()
         .catch(function () {
@@ -1640,14 +1702,18 @@
         if (spot.label === townLabel(spot.town) || spot.label === "臺灣外海") spot.label = official[1] + official[2];
         spot.town = official[0];
         spot.county = official[1];
+        placed();
         sync();
       }
       if (!spot.town && d.town) {
         spot.town = d.town;
         spot.county = byCode[d.town] ? byCode[d.town][1] : null;
         if (!spot.label || spot.label === "臺灣外海") spot.label = townLabel(d.town);
+        placed();
         sync();
       }
+      lost = !spot.town;
+      if (lost) fillMarket();
       needZones();
       renderPlace();
       fillArea();

@@ -7,7 +7,7 @@
 
   var TOPICS = [
     ["credit", /房貸|貸款|利率|成數|央行|升息|信用管制|限貸/],
-    ["supply", /供給|建照|開工|使照|餘屋|交屋/],
+    ["supply", /供給|建照|開工|使照|交屋/],
     ["renew", /老屋|老宅|屋齡|延壽|補助|電梯/],
     ["household", /家戶|人口|一人戶|單身|戶量/],
     ["trend", /趨勢|產品走向|小宅|區域與產品/],
@@ -30,7 +30,7 @@
       "consent",
       /同意(?:門檻|比率|比例|戶數)?(?:至少|最少)?(?:要|需要)?(?:幾|多少)戶|(?:要|需要|至少|最少)?(?:幾|多少)戶(?:才)?(?:要|能)?同意|同意(?:門檻|比率|比例|戶數)/,
     ],
-    ["market", /市況(?:模擬)?|(?:房市|市場)(?:模擬|情境)|庫存(?:量|月數)?|去化(?:量|速度|時間)?(?:多久|多少)?/],
+    ["market", /市況(?:模擬)?|(?:房市|市場)(?:模擬|情境)|庫存(?:量|月數)?|餘屋|賣得掉|好賣|去化(?:量|速度|時間)?(?:多久|多少)?/],
     ["fit", /容積(?:用滿|用足|蓋滿)(?:的?樓層數?)?|(?:可以|能|最多|要)蓋幾[層樓]|幾層樓?/],
     ["zoning", /容積率|建蔽率|土管要點|分區管制|(?:相關)?法規/],
     ["summary", /策略(?:摘要|分析|儀表板|整理)?|摘要|總整理|分析|評估/],
@@ -45,9 +45,23 @@
     ["sources", /官方系統|官方網站|去哪(裡)?查|謄本|實價登錄|實價查詢|使用分區|都市計畫/],
     ["calc", /試算|算算看|算一下|開發|模擬/],
   ];
-  var OUTLOOK = /(?:未來|之後|以後)(?:[幾一二三]年)?的?(?:房價|行情|房市|市場)|(?:房價|行情|房市)的?(?:未來|之後|以後|走勢)/;
+  var OUTLOOK = new RegExp(
+    "(?:未來|之後|以後|明年|後年)(?:[幾一二三]年)?的?(?:房價|行情|房市|市場)(?:會不會|會|還會)?(?:再|繼續)?(?:跌|漲|崩)?|" +
+      "(?:房價|行情|房市)的?(?:未來|之後|以後|走勢|明年)|(?:房價|行情|房市)(?:會不會|會|還會)(?:再|繼續)?(?:跌|漲|崩)",
+  );
+  // 「不要危老」「房價不是 70 萬」：這裡的規則看不懂否定句，所以整句都不執行。「要不要」「是不是」是問句，不算。
+  var NEGATED = /(?:^|[^要是])(?:不要|不是|不用|不想|不考慮|取消)|關掉|關閉|隱藏|移除/;
+  // 面積前面寫的是這些東西時，講的不是基地面積。
+  var OTHER_AREA = new RegExp(
+    "(人行廣場|人行步道|廣場|退縮|地下室|標準層|每層|樓板|總?樓地板|陽台|梯廳|建築|建蔽|法定空地|空地|" +
+      "每戶|一戶|室內|公設|店舖|店面|銷售|可售|車位|車道|機房|屋突)(?:面積)?[^\\d，,。；;]{0,4}$",
+  );
+  // 地名簡稱後面直接接這些詞，也算說完地名（「台南庫存」）。
+  var SUBJECT =
+    "新?成屋|中古|二手|預售|新案|建案|公寓|華廈|大樓|房價|房市|房子|房屋|行情|實價|市況|市場|庫存|去化|餘屋|成交|車位|未來|明年|後年|" +
+    "都更|危老|合建|防災|容積|建蔽|分區|同意|土地|基地|公有|段籍|地震|液化|策略|分析|評估|風險|試算|法規|哪[個一]?區|各區";
   var FILLER = new RegExp(
-    "我想要?|想要?|請問?|幫我|給我|看一下|看看|顯示|打開|開啟|切換到?|告訴我|" +
+    "要不要做?|是不是|我想要?|想要?|房子|房屋|一坪|每坪|請問?|幫我|給我|看一下|看看|顯示|打開|開啟|切換到?|告訴我|" +
       "帶我|查詢|查|移到|前往|去|到|在|附近|那邊|這裡|裡面|" +
       "有沒有|怎麼樣|如何|多少|什麼|情況|資訊|資料|圖層|地圖|的|了|" +
       "嗎|呢|吧|跟|和|與|及|並|再|也|看|有|" +
@@ -105,7 +119,7 @@
 
   /* 地名：縣市與鄉鎮市區全名先比，再比省略「區」的簡稱；同名的全部列出來讓使用者選。
      簡稱前後必須是語句邊界，免得「成功機率」被當成成功鎮。 */
-  var EDGE = "$|[^\\u4e00-\\u9fff]|" + FILLER.source;
+  var EDGE = "$|[^\\u4e00-\\u9fff]|" + SUBJECT + "|" + FILLER.source;
   function cut(state, word, tail) {
     var m = new RegExp(
       "(^|[^\\u4e00-\\u9fff]|" + FILLER.source + ")" + word + "(?=" + (tail ? tail + "|" : "") + EDGE + ")",
@@ -246,24 +260,32 @@
     return /^[1-9]$/.test(n) ? "一二三四五六七八九"[n - 1] : n;
   }
 
+  function blank() {
+    return {
+    text: "",
+    places: [],
+    coord: null,
+    address: null,
+    where: null,
+    layersOn: [],
+    layersOff: [],
+    clearLayers: false,
+    params: {},
+    changes: [],
+    topics: [],
+    metrics: [],
+    actions: [],
+    skipped: [],
+    negated: false,
+    unknown: null,
+  };
+  }
+  function squareMetres(v, unit) {
+    return unit === "坪" ? Math.round(v * PING_SQM * 100) / 100 : unit === "公頃" ? v * 10000 : v;
+  }
   function parse(input, gazetteer, sources) {
     var state = { text: clean(input) },
-      out = {
-        text: state.text,
-        places: [],
-        coord: null,
-        address: null,
-        where: null,
-        layersOn: [],
-        layersOff: [],
-        clearLayers: false,
-        params: {},
-        changes: [],
-        topics: [],
-        metrics: [],
-        actions: [],
-        unknown: null,
-      };
+      out = Object.assign(blank(), { text: state.text });
     if (!state.text) return out;
     function take(re, use) {
       var m = re.exec(state.text);
@@ -292,45 +314,73 @@
         out.changes.push({ key: key, percent: (down ? -1 : 1) * n(m[3]) * (/成/.test(m[4]) ? 10 : 1) });
       };
     };
+    // 「打 9 折」「打 85 折」「-10%」「跌 5 萬」都是相對現在的房價，不能當成新的房價。
+    var other = function (key) {
+      return function (m) {
+        if (m[2]) out.changes.push({ key: key, percent: Math.round((n(m[2]) * (n(m[2]) < 10 ? 10 : 1) - 100) * 10) / 10 });
+        else if (m[4]) out.changes.push({ key: key, percent: (m[3] === "+" ? 1 : -1) * n(m[4]) });
+        else out.changes.push({ key: key, amount: (/跌|降|減|少/.test(m[5]) ? -1 : 1) * n(m[6]) });
+      };
+    };
+    var COST = "營造(?:單價|成本|費)?|造價",
+      SALE = "房價|單價|售價",
+      relative = function (names) {
+        return new RegExp(
+          "(" + names + ")[^\\d]{0,2}?(?:打\\s*(\\d(?:\\.\\d)?|\\d\\d)\\s*折|([-+−–])\\s*([\\d.]+)\\s*%|(跌|降|減少?|少|漲|升|增加?|加)[^\\d]{0,2}([\\d.]+)\\s*萬)",
+        );
+      };
     var set = function (key, i) {
       return function (m) {
         var v = n(m[i || 1]);
         if (!isFinite(v) || v < 0) return false;
-        out.params[key] = v;
+        out.params[key] = /成\s*$/.test(m[0]) ? v * 10 : v;
       };
     };
-    take(
-      /(房價|單價|售價)[^\d跌降減漲升增]{0,4}(跌|降|減|下修|漲|升|增)[^\d]{0,3}([\d.]+)\s*(%|成)/,
-      change("住宅單價"),
-    );
-    take(
-      /(營造(?:單價|成本|費)?|造價)[^\d跌降減漲升增]{0,4}(跌|降|減|下修|漲|升|增)[^\d]{0,3}([\d.]+)\s*(%|成)/,
-      change("營造單價"),
-    );
+    // 先看營造：「營造單價漲 15%」裡也有「單價」，順序反了會變成改房價。
+    var percent = "[^\\d跌降減漲升增]{0,4}(跌|降|減|下修|漲|升|增)[^\\d]{0,3}([\\d.]+)\\s*(%|成)";
+    take(new RegExp("(" + COST + ")" + percent), change("營造單價"));
+    take(relative(COST), other("營造單價"));
+    take(new RegExp("(" + SALE + ")" + percent), change("住宅單價"));
+    take(relative(SALE), other("住宅單價"));
+    out.changes.sort(function (a, b) {
+      return (a.key === "住宅單價" ? 0 : 1) - (b.key === "住宅單價" ? 0 : 1);
+    });
     take(/(?:營造(?:單價|成本|費)?|造價)[^\d]{0,4}([\d.]+)\s*(?:萬)?(?:\s*(?:\/|每|一)\s*坪)?/, set("營造單價"));
     take(/(?:房價|單價|售價|賣|開價)[^\d]{0,4}([\d.]+)\s*(?:萬)?(?:\s*(?:\/|每|一)\s*坪)?/, set("住宅單價")) ||
       take(/([\d.]+)\s*萬\s*(?:\/|每|一)\s*坪/, set("住宅單價"));
-    take(/(?:容積)?獎勵率?[^\d]{0,4}([\d.]+)\s*%?/, set("獎勵率"));
-    take(/(?:容積移轉|容移)(?:的)?(?:費用|費|代金|成本)[^\d]{0,4}([\d.]+)\s*(億|萬)/, function (m) {
+    take(/(?:容積)?獎勵率?[^\d]{0,4}([\d.]+)\s*(?:%|成)?/, set("獎勵率"));
+    take(/(?:容積移轉|容移)(?:的)?(?:費用|費|代金|成本)[^\d]{0,4}([\d.]+)\s*(億|萬)?/, function (m) {
       out.params.容積移轉費用 = Math.round(n(m[1]) * (m[2] === "億" ? 10000 : 1));
     });
-    take(/(?:容積移轉|容移)[^\d]{0,4}([\d.]+)\s*(?:㎡|平方公尺|平方米|m2|m²)?/, set("容積移轉"));
+    take(/(?:容積移轉|容移)[^\d]{0,4}([\d.]+)\s*(坪|㎡|平方公尺|平方米|m2|m²)?/, function (m) {
+      out.params.容積移轉 = squareMetres(n(m[1]), m[2]);
+    });
     // 「容積率建蔽率 60%」的 60 是建蔽率：中間隔著別的欄位名稱就不收。
     take(/(?:法定)?容積率?[^\d建獎]{0,4}([\d.]+)\s*%?/, set("容積率"));
-    take(/建蔽率?[^\d]{0,4}([\d.]+)\s*%?/, set("建蔽率"));
-    take(/公設比?[^\d]{0,4}([\d.]+)\s*%?/, set("公設比"));
-    take(/([\d.]+)\s*(坪|㎡|平方公尺|平方米|m2|m²)/i, function (m) {
-      var v = n(m[1]);
-      if (!(v > 0)) return false;
-      out.params.基地面積 = m[2] === "坪" ? Math.round(v * PING_SQM * 100) / 100 : v;
-      if (m[2] === "坪") out.ping = v;
-    }) || take(/(?:基地|土地面積|面積)[^\d]{0,4}([\d.]+)/, set("基地面積"));
-    take(/([\d]+)\s*戶/, set("戶數"));
+    take(/建蔽(?!面積)率?[^\d]{0,4}([\d.]+)\s*(?:%|成)?/, set("建蔽率"));
+    take(/公設(?!面積)比?[^\d]{0,4}([\d.]+)\s*(?:%|成)?/, set("公設比"));
+    // 一句話可能有好幾個面積：前面寫明是廣場、地下室這類的不能當基地，留著告訴使用者沒有套用。
+    while (
+      take(/([\d.]+)\s*(坪|㎡|平方公尺|平方米|m2|m²|公頃)/i, function (m) {
+        var v = n(m[1]),
+          what = OTHER_AREA.exec(state.text.slice(0, m.index));
+        if (what) {
+          out.skipped.push(what[1] + " " + m[1] + " " + m[2]);
+          state.text = state.text.slice(0, what.index) + " ".repeat(m.index - what.index) + state.text.slice(m.index);
+          return true;
+        }
+        if (!(v > 0) || out.params.基地面積) return false;
+        out.params.基地面積 = squareMetres(v, m[2]);
+        if (m[2] === "坪") out.ping = v;
+      })
+    );
+    if (!out.params.基地面積) take(/(?:基地|土地面積|(?:^|[^\u4e00-\u9fff])面積)[^\d]{0,4}([\d.]+)/, set("基地面積"));
+    take(/([1-9]\d*)\s*戶/, set("戶數"));
     take(/地下(?:室)?\s*(\d+)\s*[層樓]/, set("地下樓層"));
     take(/(?:車位|停車位)[^\d]{0,4}(\d+)\s*[個位部]?|(\d+)\s*個?(?:車位|停車位)/, function (m) {
       out.params.車位數 = n(m[1] || m[2]);
     });
-    take(/(?:蓋|地上|樓層)\s*(\d+)\s*(?:層|樓)?|(\d+)\s*層/, function (m) {
+    take(/(?:蓋|地上|樓層)\s*([1-9]\d*)\s*(?:層|樓)?|([1-9]\d*)\s*層/, function (m) {
       out.params.地上樓層 = n(m[1] || m[2]);
     });
 
@@ -377,7 +427,8 @@
       )
         (off ? out.layersOff : out.layersOn).push(l.id);
     });
-    state.text = state.text.replace(/關掉|關閉|隱藏|取消|移除|不要/g, " ");
+    if (NEGATED.test(out.text) && !out.layersOff.length && !out.clearLayers) return Object.assign(blank(), { text: out.text, negated: true });
+    state.text = state.text.replace(/要不要做?|關掉|關閉|隱藏|取消|移除|不要/g, " ");
     if (!out.address) out.places = places(state, gazetteer || []);
 
     var all = function (list, hits) {
@@ -410,9 +461,14 @@
       out.changes.length ||
       out.topics.length ||
       out.metrics.length ||
+      out.skipped.length ||
       out.actions.length;
     if (!understood) out.unknown = rest || state.text || out.text;
-    else if (rest.length >= 2) out.leftover = rest;
+    else if (rest.length >= 2) {
+      out.leftover = rest;
+      var near = !out.places.length && !out.where && nearTown(rest, gazetteer || []);
+      if (near) out.guess = near.town[1] + near.town[2];
+    }
     return out;
   }
   var api = { parse: parse, clean: clean, PING_SQM: PING_SQM };

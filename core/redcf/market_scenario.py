@@ -18,6 +18,8 @@ import pathlib
 
 _BASIS = pathlib.Path(__file__).with_name("market_basis.json")
 YEARS = 3
+MOST = 10_000_000   # 輸入上限，只用來擋打錯的數字；全台一年的買賣移轉約三十萬棟
+FEW = 30            # 一年賣不到這個戶數，月數沒有參考價值
 
 
 def load_market_basis(path=None) -> dict:
@@ -38,18 +40,19 @@ def advance_stock(stock: float, sales: float, supply: float, exit_rate: float) -
 
 
 def yearly_growth(months, intercept: float, slope: float, observed) -> tuple:
-    """回傳（對數年變動, 是否超出歷史範圍）。超出時只算到歷史範圍的邊界，不往外推。"""
+    """回傳（對數年變動, 截斷方向）。只算到六都合併的歷史邊界，不往外推；"high"＝賣得比歷史上都慢。"""
     low, high = observed
     capped = high if months is None else min(max(months, low), high)
-    return intercept + slope * math.log(capped), months is None or not low <= months <= high
+    side = "high" if months is None or months > high else "low" if months < low else None
+    return intercept + slope * math.log(capped), side
 
 
 def _number(request: dict, key: str, default: float) -> float:
     value = request.get(key)
     if value is None:
         return default
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
-        raise ValueError(f"{key} 必須是 0 以上的數字")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= MOST:   # NaN 也會被擋下
+        raise ValueError(f"{key} 必須是 0 到 {MOST:,} 的數字")
     return float(value)
 
 
@@ -59,8 +62,10 @@ def _presets(area: dict) -> list:
     return [
         {"id": "same", "label": "維持近一年", "sales": sales, "supply": supply},
         {"id": "weaker", "label": "買氣再少三成", "sales": round(sales * 0.7), "supply": supply},
+        {"id": "half", "label": "買氣再少一半", "sales": round(sales * 0.5), "supply": supply},
         {"id": "usual", "label": "買氣回到近五年中位數", "sales": usual, "supply": supply},
         {"id": "fewer", "label": "推案減半", "sales": sales, "supply": round(supply * 0.5)},
+        {"id": "more", "label": "推案增加五成", "sales": sales, "supply": round(supply * 1.5)},
     ]
 
 
@@ -82,7 +87,7 @@ def run_market_scenario(request: dict, basis: dict = None) -> dict:
 
     town = basis["towns"].get(code) if len(code) == 8 else None
     result = {
-        "schema": "market-scenario-0.1", "basis_version": basis["version"], "as_of": basis["as_of"],
+        "schema": "market-scenario-0.2", "basis_version": basis["version"], "as_of": basis["as_of"],
         "area": {"code": code[:5], "name": area["name"]},
         "start": {"stock": stock, "sales": sales, "supply": supply, "months": months_of_stock(stock, sales), "price": price},
         "actual": {"stock": area["stock"], "sales": area["sales"], "supply": area["supply"],
@@ -90,17 +95,22 @@ def run_market_scenario(request: dict, basis: dict = None) -> dict:
         "town": town and {"stock": town[0], "sales": town[1], "supply": town[2], "months": months_of_stock(town[0], town[1])},
         "presets": _presets(area), "history": area.get("history"),
         "model": basis["model"], "source": basis["source"],
+        "few_sales": area["sales"] < FEW,
         "price_reason": None if "intercept" in area else "這個縣市的庫存和房價沒有穩定的關係，所以只推庫存，不推房價",
     }
+    own = area.get("history", {}).get("months")
+    result["own_range"] = [min(own), max(own)] if own else None   # 這個縣市自己走過的範圍，不借用別的縣市
     years, total = [], 0.0
     for n in range(1, YEARS + 1):
         step = advance_stock(stock, sales, supply, area["exit_rate"])
         stock = step["stock"]
-        months = months_of_stock(stock, step["sold"])
+        # 用假設的銷售速度，不用實際賣出的戶數：賣光之後賣出是 0，那是沒房子可賣，不是賣不動。
+        months = months_of_stock(stock, sales)
         year = {"year": n, "stock": stock, "sold": step["sold"], "exits": step["exits"], "months": months,
                 "sold_out": step["sold"] < sales}
         if "intercept" in area:
-            growth, year["beyond_history"] = yearly_growth(months, area["intercept"], basis["model"]["slope"], basis["model"]["observed_months"])
+            growth, year["capped"] = yearly_growth(months, area["intercept"], basis["model"]["slope"], basis["model"]["observed_months"])
+            year["beyond_history"] = bool(year["capped"]) or not own or not min(own) <= months <= max(own)
             total += growth
             error = basis["model"]["error_by_year"][n - 1] * area["error_scale"]
             year.update(change=math.expm1(growth), index=math.exp(total), index_low=math.exp(total - error), index_high=math.exp(total + error))
@@ -108,5 +118,7 @@ def run_market_scenario(request: dict, basis: dict = None) -> dict:
                 year.update(price=price * year["index"], price_low=price * year["index_low"], price_high=price * year["index_high"])
         years.append(year)
     result["years"] = years
+    # 有任何一年碰到邊界，實際只會更偏：那一側的界線算不出來，不能給一個看起來確定的數字。
+    result["open_side"] = sorted({y["capped"] for y in years if y.get("capped")})
     result["unsold_completed"] = sum(y["exits"] for y in years)
     return result

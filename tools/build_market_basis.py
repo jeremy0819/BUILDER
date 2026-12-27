@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from build_price_index import HOMES, ODD, PING, gazetteer, number  # noqa: E402
-from core.redcf.market_scenario import advance_stock, months_of_stock, yearly_growth  # noqa: E402
+from core.redcf.market_scenario import YEARS, advance_stock, months_of_stock, yearly_growth  # noqa: E402
 
 OUT = ROOT / "core/redcf/market_basis.json"
 FIRST = 110 * 4 + 2                     # 備查制度 110 年 7 月開始
@@ -189,28 +189,58 @@ def fit(samples: dict[str, list]) -> tuple[float, dict[str, float]]:
     return slope, {c: my - slope * mx for c, (mx, my) in means.items()}
 
 
+def local_slope(samples: dict[str, list]) -> float:
+    """再扣掉每一季六都共同的變動：只有一個縣市賣得比較差時，房價的反應。各縣市的季數要一樣。"""
+    rows, width = list(samples.values()), len(next(iter(samples.values())))
+    whole = [statistics.fmean(p[k] for r in rows for p in r) for k in (0, 1)]
+    quarter = [[statistics.fmean(r[i][k] for r in rows) for k in (0, 1)] for i in range(width)]
+    top = low = 0.0
+    for r in rows:
+        own = [statistics.fmean(p[k] for p in r) for k in (0, 1)]
+        for i, point in enumerate(r):
+            x, y = (point[k] - own[k] - quarter[i][k] + whole[k] for k in (0, 1))
+            top, low = top + x * y, low + x * x
+    return top / low
+
+
 def quality(sample, intercept, slope):
     errors = [y - intercept - slope * x for x, y in sample]
     spread = statistics.pvariance([y for _, y in sample])
     return math.sqrt(statistics.fmean(e * e for e in errors)), 1 - statistics.fmean(e * e for e in errors) / spread
 
 
-def backtest(markets, last, years) -> float:
-    """站在 years 年前，只用當時已有的資料估係數，再代入之後真實的銷售與推案；回傳累計誤差的均方根。"""
-    start = last - 4 * years
-    samples = {c: markets[c].points(start) for c in CITIES}
-    slope, intercepts = fit(samples)
-    seen = [math.exp(x) for s in samples.values() for x, _ in s]
-    errors = []
-    for c in CITIES:
-        market, stock, total = markets[c], markets[c].stock(start), 0.0
-        rate = market.exit_rate(start)
-        for n in range(1, years + 1):
-            step = advance_stock(stock, market.sales(start + 4 * n), market.supply(start + 4 * n), rate)
-            stock = step["stock"]
-            total += yearly_growth(months_of_stock(stock, step["sold"]), intercepts[c], slope, (min(seen), 1e9))[0]
-        errors.append(total - (market.index[last] - market.index[start]))
-    return math.sqrt(statistics.fmean(e * e for e in errors))
+def backtest(markets, last, years) -> list[dict]:
+    """每一個起點都只用當時已有的資料估係數，再往後推 years 年。
+
+    known：代入後來真實的銷售與推案；same：假設銷售與推案都維持起點那一年。回傳各縣市的累計對數誤差。
+    """
+    out = []
+    for start in range(FIRST + 7, last - 4 * years + 1):   # 起點至少要有四季可以估係數
+        samples = {c: markets[c].points(start) for c in CITIES}
+        slope, intercepts = fit(samples)
+        seen = [math.exp(x) for s in samples.values() for x, _ in s]
+        for c in CITIES:
+            market = markets[c]
+            actual = market.index[start + 4 * years] - market.index[start]
+            errors = {}
+            for name in ("known", "same"):
+                stock, total, rate = market.stock(start), 0.0, market.exit_rate(start)
+                for n in range(1, years + 1):
+                    at = start + 4 * n if name == "known" else start
+                    stock = advance_stock(stock, market.sales(at), market.supply(at), rate)["stock"]
+                    total += yearly_growth(months_of_stock(stock, market.sales(at)), intercepts[c], slope, (min(seen), max(seen)))[0]
+                errors[name] = total - actual
+            out.append({"start": start, "unchanged": actual, **errors})
+    return out
+
+
+def score(tests: list[dict]) -> dict:
+    """均方根誤差，以及落在這個範圍內的比例：銷售與推案都猜對時、只假設維持不變時。"""
+    error = math.sqrt(statistics.fmean(t["known"] ** 2 for t in tests))
+    return {"error": round(error, 3), "starts": len({t["start"] for t in tests}),
+            "hit_known": round(statistics.fmean(abs(t["known"]) <= error for t in tests), 2),
+            "hit_same": round(statistics.fmean(abs(t["same"]) <= error for t in tests), 2),
+            "error_if_flat": round(math.sqrt(statistics.fmean(t["unchanged"] ** 2 for t in tests)), 3)}
 
 
 def main() -> None:
@@ -287,16 +317,17 @@ def main() -> None:
         if len(active) >= MIN_PROJECTS:
             towns[code] = [sum(left(p, last) for p in active), town_sales[c, town], sum(p["units"] for p in here if p["filed"] > last - 4)]
     seen = [math.exp(x) for s in samples.values() for x, _ in s]
+    kept = sum(when <= last and not gone for _, _, _, when, gone in contracts.values())
+    tests = [score(backtest(markets, last, n)) for n in range(1, YEARS + 1)]
     data = {
-        "version": "0.1.0", "as_of": args.as_of,
+        "version": "0.2.0", "as_of": args.as_of,
         "source": {"text": "內政部實價登錄與預售屋建案備查開放資料，由 tools/build_market_basis.py 彙整", "url": "https://plvr.land.moi.gov.tw/DownloadOpenData"},
-        "model": {"slope": round(slope, 4), "r2": round(r2, 2), "observed_months": [round(min(seen)), round(max(seen))],
-                  "error_by_year": [round(backtest(markets, last, n), 3) for n in (1, 2, 3)],
+        "model": {"slope": round(slope, 4), "local_share": round(local_slope(samples) / slope, 2), "r2": round(r2, 2), "observed_months": [round(min(seen)), round(max(seen))],
+                  "error_by_year": [t["error"] for t in tests], "tests": tests, "matched": round(matched / kept, 2),
                   "quarters": last - FIRST - 3, "cities": len(CITIES)},
         "counties": result, "towns": towns,
     }
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace('"counties":{', '"counties":{\n').replace("},\"", "},\n\"") + "\n", encoding="utf-8")
-    kept = sum(when <= last and not gone for _, _, _, when, gone in contracts.values())
     print(f"建案 {len(projects)}、契約 {kept}（對上 {matched / kept:.0%}）、成屋 {len(homes)}；推房價的縣市：{'、'.join(e['name'] for e in result.values() if 'intercept' in e)}")
     print(json.dumps(data["model"], ensure_ascii=False))
 

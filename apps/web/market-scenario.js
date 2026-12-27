@@ -24,7 +24,10 @@
     typed = {},
     preset = "same",
     shown = null,
-    request = 0;
+    request = 0,
+    trial = 0,
+    drawnWidth = 0,
+    carried = null; // 已經把模擬後的房價放進試算：{from: 原本的房價, to: 放進去的}
 
   // ── 計算 ───────────────────────────────────────────────
   function ask(query) {
@@ -36,26 +39,42 @@
         return got.market;
       });
   }
-  function query() {
-    return Object.assign({ area: area, price: Number(W.form().住宅單價) || null }, typed);
+  // 試算房價只有使用者填過才拿來套用。已經套用過的，要從原本的房價重新算，不然每按一次就再跌一次。
+  function basePrice() {
+    var now = Number(W.form().住宅單價);
+    if (carried && now !== carried.to) carried = null;
+    if (carried) return carried.from;
+    return W.unset().indexOf("住宅單價") < 0 && now > 0 && isFinite(now) ? now : null;
   }
-  function refresh() {
+  function query() {
+    return Object.assign({ area: area, price: basePrice() }, typed);
+  }
+  function why(error) {
+    if (window.HomeCore.failed()) return "計算核心目前無法使用，模擬不能進行。";
+    var text = String((error && error.message) || error);
+    if (/沒有這個縣市/.test(text)) return "這個縣市沒有預售資料，換一個試試。";
+    if (/必須是/.test(text)) return "數字超出可以計算的範圍，已改回實際值。";
+    return "這次沒有算成功，請再試一次。";
+  }
+  function refresh(notice) {
     var mine = ++request;
     return ask(query()).then(
       function (got) {
         if (mine !== request) return;
         shown = got;
-        render();
+        render(notice);
       },
-      function () {
+      function (error) {
         if (mine !== request) return;
+        var text = why(error);
+        if (Object.keys(typed).length) {
+          typed = {};
+          preset = "same";
+          refresh(text);
+          return;
+        }
         shown = null;
-        host.innerHTML =
-          head() +
-          '<p class="sbx-warn">' +
-          (window.HomeCore.failed() ? "計算核心目前無法使用，模擬不能進行。" : "這個地區沒有預售資料，換一個縣市試試。") +
-          "</p>" +
-          picker();
+        host.innerHTML = head() + '<p class="sbx-warn">' + text + "</p>" + picker();
         bindPicker();
       },
     );
@@ -70,7 +89,7 @@
 
   // ── 文字 ───────────────────────────────────────────────
   var months = function (v) {
-    return v == null ? "賣不動，算不出月數" : num(v) + " 個月";
+    return v == null ? "一戶都沒賣，算不出來" : v > 240 ? "超過 20 年" : num(v) + " 個月";
   };
   var signed = function (v) {
     return (v >= 0 ? "+" : "−") + pct(Math.abs(v));
@@ -103,12 +122,13 @@
     var a = r.actual;
     return (
       '<div class="sbx-rows">' +
-      row("還沒賣掉的預售屋", num(a.stock) + " 戶", "含地主保留戶") +
+      row("還沒賣掉的預售屋", num(a.stock) + " 戶", season(r.as_of) + "，含地主保留戶") +
       row("照近一年速度，賣完要", months(a.months), "一年賣 " + num(a.sales) + " 戶、新推 " + num(a.supply) + " 戶") +
       (r.town
         ? row(esc(townName()), num(r.town.stock) + " 戶", "賣完要 " + months(r.town.months) + "，近一年賣 " + num(r.town.sales) + " 戶")
         : "") +
-      "</div>"
+      "</div>" +
+      (r.few_sales ? '<p class="sbx-warn">這裡近一年只賣 ' + num(a.sales) + " 戶，樣本太少，月數沒有參考價值。</p>" : "")
     );
   }
   function townName() {
@@ -122,7 +142,19 @@
       '<div class="sbx-seg sim-presets" role="group" aria-label="市況假設">' +
       r.presets
         .map(function (p) {
-          return '<button type="button" data-preset="' + p.id + '" aria-pressed="' + (preset === p.id) + '">' + esc(p.label) + "</button>";
+          return (
+            '<button type="button" data-preset="' +
+            p.id +
+            '" aria-pressed="' +
+            (preset === p.id) +
+            '">' +
+            esc(p.label) +
+            "<small>賣 " +
+            num(p.sales) +
+            "・推 " +
+            num(p.supply) +
+            "</small></button>"
+          );
         })
         .join("") +
       '</div><div class="sim-fields">' +
@@ -178,57 +210,76 @@
       }),
       out = r.years.some(function (y) {
         return y.sold_out;
-      }),
-      seen = r.model.observed_months;
+      });
     return (
       (beyond
-        ? '<p class="sbx-warn">賣完的時間超出歷史範圍（' + seen[0] + "–" + seen[1] + " 個月），房價只算到範圍邊界，實際變動可能更大。</p>"
+        ? '<p class="sbx-warn">' +
+          esc(r.area.name) +
+          "自己的歷史是 " +
+          r.own_range.map(num).join("–") +
+          " 個月賣完。這個假設超出範圍，房價的推算更不可靠。</p>"
         : "") + (out ? '<p class="sbx-warn">假設的銷售量比手上的房子還多，只能賣到賣完為止。</p>' : "")
     );
   }
+  // 碰到歷史邊界的那一側，實際只會更偏，所以寫「或更低／或更高」，那一側的界線寫算不出來。
+  function result(r, end) {
+    var low = r.open_side.indexOf("high") >= 0,
+      high = r.open_side.indexOf("low") >= 0;
+    return {
+      value: pct(end.index) + (low ? " 或更低" : high ? " 或更高" : ""),
+      span: (low ? "下限算不出來" : "低 " + pct(end.index_low)) + "，" + (high ? "上限算不出來" : "高 " + pct(end.index_high)),
+      low: low,
+      high: high,
+    };
+  }
   function priceLine(r, end) {
     var one = function (v) {
-      return num(v, 1);
-    };
+        return num(v, 1);
+      },
+      got = result(r, end);
     return (
-      '<p class="sim-price">三年後的房價是現在的 <b>' +
-      pct(end.index) +
-      "</b><small>歷史誤差範圍 " +
-      pct(end.index_low) +
-      "–" +
-      pct(end.index_high) +
-      "</small></p>" +
-      (end.price
-        ? "<p>你的試算房價 " +
-          one(r.start.price) +
-          " 萬／坪，套用後是 " +
-          one(end.price) +
-          " 萬（" +
-          one(end.price_low) +
-          "–" +
-          one(end.price_high) +
-          ' 萬）。模型算的是成屋，這裡假設新案跟著同幅度變動。</p><div class="sbx-btns"><button type="button" class="sbx-go" id="sim-apply">用這個房價重算開發試算</button></div><div id="sim-dev" aria-live="polite"></div>'
-        : "")
+      '<p class="sim-price">三年後的房價約是現在的 <b>' +
+      got.value +
+      "</b><small>" +
+      got.span +
+      "。就算銷售和推案都猜對，過去也只有約三分之二落在這個範圍。</small></p>" +
+      (carried
+        ? '<p class="sbx-note">試算現在用的是模擬後的 ' + one(carried.to) + " 萬／坪，原本是 " + one(carried.from) + " 萬。</p>" +
+          '<div class="sbx-btns"><button type="button" class="sbx-btn" id="sim-undo">改回原本的房價</button></div>'
+        : end.price
+          ? "<p>你填的房價 " +
+            one(r.start.price) +
+            " 萬／坪，套用後是 <b>" +
+            one(end.price) +
+            " 萬</b>。這個關係來自成屋，套到新案是假設兩者同幅度變動。</p>" +
+            '<div class="sbx-btns"><button type="button" class="sbx-go" id="sim-apply">用這個房價重算開發試算</button></div><div id="sim-dev" aria-live="polite"></div>'
+          : '<p class="sbx-note">開發試算的房價還是預設值。先在上面填這塊地的房價，才能把模擬結果套進去。</p>')
     );
   }
   function method(r) {
     var m = r.model;
     return (
       '<details class="sbx-more"><summary>怎麼算的，可以信多少</summary><ul class="todo">' +
-      "<li>庫存＝備查的預售戶數，減掉已簽約的。完工後還沒賣掉的新成屋由內政部另外公布，這裡還沒收錄，實際賣壓會更大。</li>" +
-      "<li>房價用的是歷史關係：六都過去 " +
+      "<li>庫存＝備查的預售戶數，減掉已簽約的。契約有 " +
+      pct(m.matched, 0) +
+      " 對得上建案，對不上的不猜，所以庫存會略為高估。完工後還沒賣掉的新成屋沒有收錄。</li>" +
+      "<li>房價用的是六都過去 " +
       m.quarters +
-      " 季，賣完要的時間越長，同一年的成屋價格越弱（解釋力 R² " +
+      " 季的關係：賣完要的時間越長，同一年的成屋價格越弱（解釋力 R² " +
       m.r2 +
-      "）。預售價和庫存的關係比較弱。</li>" +
-      "<li>回測：只用當時的資料，再代入後來真實的銷售和推案，累計誤差約 " +
-      m.error_by_year
-        .map(function (v, i) {
-          return i + 1 + " 年 " + pct(v);
+      "）。其中一大半是全國一起漲跌；只有一個縣市賣得比較差時，反應約是這裡算的 " +
+      pct(m.local_share, 0) +
+      "。</li>" +
+      "<li>回測：" +
+      m.tests
+        .map(function (x, i) {
+          return i + 1 + " 年誤差 " + pct(x.error) + "（" + x.starts + " 個起點；直接猜房價不變是 " + pct(x.error_if_flat) + "）";
         })
         .join("、") +
-      "。</li>" +
-      "<li>只拿現在的庫存去猜明年房價，歷史上沒有解釋力。所以結果好不好，取決於你假設的銷售量。</li>" +
+      "。三年的驗證很薄弱，只能看方向。</li>" +
+      "<li>上面的誤差，前提是銷售和推案都猜對。如果只假設「維持近一年」，一年後只有 " +
+      pct(m.tests[0].hit_same, 0) +
+      " 落在範圍內。</li>" +
       "<li>資料只涵蓋 110 年 7 月以後一次上漲和一次量縮。利率、貸款管制、地震都沒有單獨計算。</li>" +
       '</ul><p class="sbx-note">' +
       esc(r.source.text) +
@@ -266,7 +317,7 @@
         names.concat(later),
         r.history.index,
         of("index").map(hundred),
-        [of("index_low").map(hundred), of("index_high").map(hundred)],
+        r.open_side.length ? null : [of("index_low").map(hundred), of("index_high").map(hundred)],
         null,
         "",
       )
@@ -326,7 +377,7 @@
     var end = next[next.length - 1];
     return (
       '<figure class="sbx-chart sim-chart" data-names="' + esc(JSON.stringify(names)) + '" data-values="' + esc(JSON.stringify(points)) + '" data-unit="' + unit + '">' +
-      '<figcaption class="sbx-chart-h"><b>' + title + '</b><span class="sim-read">實線是歷史，虛線是模擬' + (band ? "，色塊是歷史誤差" : "") + "</span></figcaption>" +
+      '<figcaption class="sbx-chart-h"><b>' + title + '</b><span class="sim-read">實線是歷史，虛線是模擬' + (band ? "，色塊是過去的誤差" : "") + "</span></figcaption>" +
       '<svg viewBox="0 0 ' + w + " " + h + '" width="100%" role="img" aria-label="' + title + "，現在 " + num(past[last]) + (end == null ? "" : "，三年後 " + num(end)) + '">' +
       grid + shade +
       '<line class="now" x1="' + x(last) + '" x2="' + x(last) + '" y1="' + box.t + '" y2="' + (h - box.b) + '"/>' +
@@ -379,13 +430,34 @@
   }
 
   // ── 畫面 ───────────────────────────────────────────────
-  function render() {
+  function render(notice) {
     var r = shown,
-      open = host.querySelector("details") && host.querySelector("details").open;
-    var focus = document.activeElement && host.contains(document.activeElement) && document.activeElement.getAttribute("data-sim");
-    host.innerHTML = head() + picker() + facts(r) + controls(r) + '<div id="sim-out" aria-live="polite">' + outcome(r) + "</div>" + charts(r) + method(r);
+      open = host.querySelector("details") && host.querySelector("details").open,
+      active = host.contains(document.activeElement) ? document.activeElement : null,
+      field = active && active.getAttribute("data-sim"),
+      pressed = active && active.getAttribute("data-preset"),
+      writing = field && active.value;
+    trial++;
+    drawnWidth = host.clientWidth;
+    host.innerHTML =
+      head() +
+      picker() +
+      (typeof notice === "string" ? '<p class="sbx-warn">' + notice + "</p>" : "") +
+      facts(r) +
+      controls(r) +
+      '<div id="sim-out" aria-live="polite">' +
+      outcome(r) +
+      "</div>" +
+      charts(r) +
+      method(r);
     host.querySelector("details").open = !!open;
-    if (focus) host.querySelector('[data-sim="' + focus + '"]').focus();
+    if (field) {
+      // 正在打字的欄位留著打到一半的內容。
+      var again = host.querySelector('[data-sim="' + field + '"]');
+      again.value = writing;
+      again.focus();
+    }
+    if (pressed) host.querySelector('[data-preset="' + pressed + '"]').focus();
     bind(r);
   }
   function bindPicker() {
@@ -417,62 +489,113 @@
     host.querySelectorAll(".sim-chart").forEach(bindChart);
     var apply = document.getElementById("sim-apply");
     if (apply) apply.addEventListener("click", develop);
+    var undo = document.getElementById("sim-undo");
+    if (undo)
+      undo.addEventListener("click", function () {
+        var from = carried.from;
+        carried = null;
+        W.set({ 住宅單價: from });
+      });
   }
   // 房價改變後的試算由 Core 重算；使用者按了才放進表單。
+  // 賣得慢的市況通常不只跌價，所以用風險演練現成的牌，再算一次同時晚賣、漲價、升息。
+  var TOGETHER = [
+    { event: "slow_sales", size: 12 },
+    { event: "cost_up", size: 10 },
+    { event: "rate_up", size: 1 },
+  ];
   function develop() {
     var end = shown.years[shown.years.length - 1],
       out = document.getElementById("sim-dev"),
-      next = { 住宅單價: Number(end.price.toFixed(1)) };
+      from = shown.start.price,
+      next = { 住宅單價: Number(end.price.toFixed(1)) },
+      mine = ++trial,
+      engine = JSON.parse(JSON.stringify(W.latest().engine));
+    engine.params.住宅單價 = next.住宅單價;
     out.innerHTML = '<p class="sbx-status">Core 計算中…</p>';
-    window.LandDesk.compareWith(next).then(
-      function (c) {
-        out.innerHTML = c.html + c.warns.join("") + '<div class="sbx-btns"><button type="button" class="sbx-btn" id="sim-use">把這個房價放進試算</button></div>';
+    Promise.all([
+      window.LandDesk.compareWith(next),
+      window.HomeCore.whenReady().then(function (core) {
+        return core.drill(engine, TOGETHER);
+      }),
+    ]).then(
+      function (both) {
+        if (mine !== trial || !out.isConnected) return;
+        var c = both[0],
+          worse = both[1].drill.final;
+        out.innerHTML =
+          c.html +
+          c.warns.join("") +
+          "<p>這張表只改了房價。如果同時晚賣 12 個月、營造漲 10%、利率升 1 個百分點，投報率是 <b>" +
+          pct(worse.return_rate) +
+          "</b>、共同負擔比 " +
+          pct(worse.shared_cost_ratio) +
+          '。這三個幅度是演練假設，可以在「風險演練」調整。</p><div class="sbx-btns"><button type="button" class="sbx-btn" id="sim-use">把這個房價放進試算</button></div>';
         document.getElementById("sim-use").addEventListener("click", function () {
+          carried = { from: from, to: next.住宅單價 };
           W.set(next);
           document.getElementById("sec-dev").scrollIntoView({ block: "start", behavior: "smooth" });
         });
       },
       function () {
-        out.innerHTML = '<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。</p>';
+        if (mine === trial && out.isConnected) out.innerHTML = '<p class="sbx-warn">計算核心目前無法使用，這裡不顯示估算值。</p>';
       },
     );
   }
 
-  // 對話框的短答：庫存事實和目前假設的結果，細節到模擬區看。
+  // 對話框的短答：庫存事實和「維持近一年」的結果，細節到模擬區看。code 是行政區或縣市代碼；沒有選地方就說是舉例。
   function brief(code) {
     goto(code);
-    return ask({ area: area }).then(function (r) {
-      var end = r.years[r.years.length - 1];
-      return (
-        "<p>" +
-        esc(r.area.name) +
-        "還有 <b>" +
-        num(r.actual.stock) +
-        " 戶</b>預售屋沒賣掉，照近一年的速度，賣完要 " +
-        months(r.actual.months) +
-        "。</p>" +
-        (end.index == null
-          ? "<p>" + esc(r.price_reason) + "。</p>"
-          : "<p>如果買氣和推案都維持近一年的樣子，三年後房價約是現在的 " +
-            pct(end.index) +
-            "（歷史誤差 " +
-            pct(end.index_low) +
-            "–" +
-            pct(end.index_high) +
-            "）。這是假設推算，不是預測。</p>")
-      );
-    });
+    return ask({ area: area }).then(
+      function (r) {
+        var end = r.years[r.years.length - 1];
+        return (
+          "<p>" +
+          (code ? "" : "還沒選地方，先用" + esc(r.area.name) + "舉例。") +
+          esc(r.area.name) +
+          "還有 <b>" +
+          num(r.actual.stock) +
+          " 戶</b>預售屋沒賣掉（" +
+          season(r.as_of) +
+          "，含地主保留戶，不含完工後待售的新成屋）。照近一年的速度，賣完要 " +
+          months(r.actual.months) +
+          "。" +
+          (r.few_sales ? "近一年只賣 " + num(r.actual.sales) + " 戶，樣本太少，這個月數沒有參考價值。" : "") +
+          "</p>" +
+          (end.index == null
+            ? "<p>" + esc(r.price_reason) + "。</p>"
+            : "<p>如果買氣和推案都維持近一年的樣子，三年後的成屋價格約是現在的 " +
+              result(r, end).value +
+              "（" +
+              result(r, end).span +
+              "）。這是假設推算，不是預測。</p>")
+        );
+      },
+      function (error) {
+        return '<p class="sbx-warn">' + why(error) + "</p>";
+      },
+    );
   }
 
   document.addEventListener("home-place", function (e) {
     var place = e.detail || {};
     goto(place.town || COUNTIES[place.county]);
   });
-  // 試算房價改了，模擬裡的「你的試算房價」要跟著改。
-  document.addEventListener("home-result", function () {
-    if (shown && shown.start.price !== (Number(W.form().住宅單價) || null)) refresh();
+  // 試算條件一改，舊的比較表就不算數；房價改了，模擬裡的房價也要跟著改。
+  document.addEventListener("home-input", function () {
+    trial++;
+    var out = document.getElementById("sim-dev");
+    if (out) out.textContent = "";
   });
-  window.HomeMarket = { brief: brief, area: function () { return area; } };
+  document.addEventListener("home-result", function () {
+    var before = carried;
+    if (!shown || shown.start.price !== basePrice() || before !== carried || !!carried !== !!document.getElementById("sim-undo")) refresh();
+  });
+  // 手機轉向後照新的寬度重畫，不然圖上的字會被放大。
+  window.addEventListener("resize", function () {
+    if (shown && Math.abs(host.clientWidth - drawnWidth) > 40) render();
+  });
+  window.HomeMarket = { brief: brief };
   host.innerHTML = head() + '<p class="sbx-status">計算核心啟動中…</p>';
   refresh();
 })();
