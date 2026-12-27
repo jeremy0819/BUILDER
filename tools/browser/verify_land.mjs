@@ -833,7 +833,17 @@ async function caseFiles() {
   await page.goto(origin + "/dashboard.html#land-roster");
   await page.locator("#land-roster summary").waitFor({ timeout: 60000 });
   check(!(await page.evaluate(() => window.pwned)), "stored text is shown as text, never run");
-  check(await page.evaluate(() => fetch("https://example.invalid/").then(() => false, () => true)), "the page may not connect to other hosts");
+  for (const name of ["index", "evaluator", "guide", "os-simulator", "workspace", "dashboard"]) {
+    await page.goto(origin + "/" + name + ".html");
+    const blocked = await page.evaluate(
+      () =>
+        new Promise((done) => {
+          document.addEventListener("securitypolicyviolation", (e) => done(e.effectiveDirective));
+          fetch("https://example.invalid/").then(() => done("sent"), () => setTimeout(done, 2000, "failed without a policy"));
+        }),
+    );
+    check(blocked === "connect-src", "the page may not connect to other hosts: " + name);
+  }
 
   await page.goto(origin + "/workspace.html");
   await page.setInputFiles("#file", file("case.json", doc));

@@ -1,7 +1,11 @@
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline';
-  style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';
-  frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<script>/* 連線限制：只准用自己的檔案。寫成固定標籤，瀏覽器會改成一支一支下載，頁面慢好幾秒，所以由程式放上。 */
+(function (m) {
+  m.httpEquiv = "Content-Security-Policy";
+  m.content = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  document.head.append(m);
+})(document.createElement("meta"));</script>
 <script src="studio-theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>URBAN RENEWAL OS · WORKSPACE 案件工作區</title>

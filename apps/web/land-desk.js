@@ -1863,5 +1863,5 @@
   renderScenarios();
   renderPlace();
   welcome();
-  if (mapState === "loading") send({ type: "land-map-hello" });
+  frame.src = frame.dataset.src; // 接收訊息的程式都掛好了才啟動，地圖的「準備好了」不會漏掉
 })();

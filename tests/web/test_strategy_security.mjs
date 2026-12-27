@@ -67,7 +67,12 @@ for (const type of ["fatal","error","messageerror","terminate"]) {
 check("report CSP excludes inline scripts", () => {const html=source("report.html");assert.ok(html.includes("script-src 'self';"));assert.ok(!/<script(?![^>]*src=)[^>]*>\s*\S/.test(html));});
 // 專家審查的資安問題：匯入的案件檔只能是資料，每一頁都不准連到外站，也不准執行外來程式。
 for (const page of ["index","dashboard","evaluator","guide","os-simulator","workspace"]) check("policy on " + page, () => {
-  const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(source(page + ".html"))[1].replace(/\s+/g, " ");
+  const html = source(page + ".html"), first = /<script>([\s\S]*?)<\/script>/.exec(html), added = [];
+  assert.ok(first.index < html.search(/<script src|<link|<style|<body/), "放在所有程式與樣式之前");
+  assert.ok(!/<meta http-equiv="Content-Security-Policy"/.test(html), "固定標籤會讓瀏覽器停止平行下載");
+  new Function("document", first[1])({ createElement: () => ({}), head: { append: (m) => added.push(m) } });
+  assert.equal(added[0].httpEquiv, "Content-Security-Policy");
+  const policy = added[0].content;
   assert.ok(policy.startsWith("default-src 'none'"));
   for (const rule of ["connect-src 'self'","object-src 'none'","base-uri 'none'","form-action 'none'"]) assert.ok(policy.includes(rule), rule);
   assert.ok(!/https?:|\*|unsafe-eval/.test(policy));

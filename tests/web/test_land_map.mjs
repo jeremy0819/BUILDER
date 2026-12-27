@@ -292,6 +292,13 @@ check("glued place names, consent progress, questions and other areas are read a
   assert.deepEqual(ask("合建要全部人同意嗎").laws, ["negotiated"]);
   assert.deepEqual(ask("危老什麼時候到期").laws, ["danger"]);
 });
+check("the map starts only after every homepage script has loaded", () => {
+  // 地圖繪製會佔住同一條執行緒：先啟動的話，後面的程式要等它畫完，開頁從一秒變成八秒。
+  const html = readFileSync(resolve(root, "apps/web/index.html"), "utf8"), desk = readFileSync(resolve(root, "apps/web/land-desk.js"), "utf8");
+  assert.match(html, /<iframe id="map-frame" data-src="land-map\.html"/);
+  assert.equal([...html.matchAll(/<script src="([^"]+)"/g)].at(-1)[1], "land-desk.js");
+  assert.ok(desk.indexOf("frame.src = frame.dataset.src") > desk.lastIndexOf('addEventListener("message"'));
+});
 check("only the road and house number are looked up, not the words before them", () => {
   const house = "測試路" + 5 + "號";
   assert.equal(ask("幫地主測試甲看他在" + house + "的房子").address, house);

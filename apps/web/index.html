@@ -1,8 +1,12 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline';
-  style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';
-  frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<script>/* 連線限制：只准用自己的檔案。寫成固定標籤，瀏覽器會改成一支一支下載，頁面慢好幾秒，所以由程式放上。 */
+(function (m) {
+  m.httpEquiv = "Content-Security-Policy";
+  m.content = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  document.head.append(m);
+})(document.createElement("meta"));</script>
 <script src="studio-theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BUILDER · 都市更新決策工作台</title>
@@ -139,7 +143,8 @@ details.adv .q input{font-size:14px}
 <div class="sbx-shell" data-stage="map">
 <!-- 全台土地地圖與示範街廓都是同源子頁：對外連線只發生在 land-map.html，本頁不對外連線。示範街廓按下才載入。 -->
 <section class="sbx-stage" aria-label="3D 地圖">
-  <iframe id="map-frame" src="land-map.html" title="全台灣 3D 土地地圖"></iframe>
+  <!-- 地圖最吃效能，等首頁的程式都載入後才由 land-desk.js 啟動 -->
+  <iframe id="map-frame" data-src="land-map.html" title="全台灣 3D 土地地圖"></iframe>
   <iframe id="sbx-frame" data-src="city-stage.html" title="合成街廓 3D 模型（非真實基地或案件量體）" hidden></iframe>
 </section>
 <header class="sbx-bar">

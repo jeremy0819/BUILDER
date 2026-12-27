@@ -2,9 +2,13 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline';
-  style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';
-  frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<script>/* 連線限制：只准用自己的檔案。寫成固定標籤，瀏覽器會改成一支一支下載，頁面慢好幾秒，所以由程式放上。 */
+(function (m) {
+  m.httpEquiv = "Content-Security-Policy";
+  m.content = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  document.head.append(m);
+})(document.createElement("meta"));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>都更／危老 開發儀表板 · Urban-Renewal</title>
 <meta name="description" content="都市更新與危老重建的全生命週期開發評估互動儀表板：流程跑道、兩層引擎、Agents 戰隊、4D 循環、踩坑健檢、階段定位器。通用方法論，不含真實案件資料。">
