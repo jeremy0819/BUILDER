@@ -56,35 +56,9 @@ h1{font-size:23px;margin:0;letter-spacing:-.02em;font-weight:800}
 .slab{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);font-weight:700;margin:28px 2px 13px}
 
 /* 示範案例庫：單一收摺面板（初始登入版面收斂；次要分析再收一層） */
-.pack{margin:22px 0 8px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
-.pack>summary{cursor:pointer;padding:13px 18px;font-size:13px;list-style:none;display:flex;flex-wrap:wrap;
-  align-items:baseline;gap:9px;user-select:none}
-.pack>summary::-webkit-details-marker{display:none}
-.pack>summary::before{content:"▸";color:var(--accent);font-weight:800;margin-right:2px}
-.pack[open]>summary::before{content:"▾"}
-.pack>summary:hover{background:var(--accent-soft)}
-.pack .pack-hint{font-size:11px;color:var(--mute);font-weight:500}
-.pack .pack-body{padding:0 16px 16px}
-.pack .sub{margin-top:12px;border:1px solid var(--line);border-radius:11px;overflow:hidden}
-.pack .sub>summary{cursor:pointer;padding:9px 14px;font-size:12.5px;font-weight:650;color:var(--mute);user-select:none}
-.pack .sub>summary:hover{background:var(--accent-soft);color:var(--ink)}
-.pack .sub[open]>summary{color:var(--ink);border-bottom:1px solid var(--line)}
-.cases{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-@media(max-width:760px){.cases{grid-template-columns:1fr}}
-.case{cursor:pointer;background:var(--panel);border:1.5px solid var(--line);border-radius:var(--r);padding:17px;
-  box-shadow:var(--shadow);transition:border-color .15s,transform .15s;position:relative}
-.case:hover{transform:translateY(-2px)}
-.case.active{border-color:var(--accent)}
-.case.active::after{content:"";position:absolute;inset:-1.5px;border-radius:var(--r);border:1.5px solid var(--accent);pointer-events:none}
-.case .ct{font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--accent);text-transform:uppercase}
-.case .cn{font-size:17px;font-weight:750;margin:3px 0 13px;letter-spacing:-.01em}
-.case .row{display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;color:var(--mute)}
-.case .row b{color:var(--ink);font-weight:700}
-.case .flags{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--mute)}
 .dot{width:9px;height:9px;border-radius:50%}
 .dot.err{background:var(--err)} .dot.warn{background:var(--warn)} .dot.info{background:var(--info)}
 
-.detail{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:24px;margin-top:16px}
 .dhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:15px;margin-bottom:8px;border-bottom:1px solid var(--line)}
 .dhead h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
 .dhead h2 small{font-size:13px;font-weight:500;color:var(--mute);margin-left:8px}
@@ -114,14 +88,10 @@ h1{font-size:23px;margin:0;letter-spacing:-.02em;font-weight:800}
 .barlab{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
 .barlab b{color:var(--ink)}
 .donut{display:flex;align-items:center;gap:17px}
-.ring{width:98px;height:98px;border-radius:50%;flex:none;display:grid;place-items:center;position:relative}
-.ring::before{content:"";position:absolute;inset:13px;background:var(--panel);border-radius:50%}
-.ring .rv{position:relative;font-size:20px;font-weight:800}
 .band{font-size:12px;color:var(--mute);line-height:1.85}
 .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-weight:700;font-size:11px}
 
 /* 逐層樓板表 —— v2.0 floors[] */
-.floors{margin-top:22px}
 .fbtn{cursor:pointer;font-size:12.5px;font-weight:650;color:var(--accent);background:none;border:none;padding:0}
 .ftbl{width:100%;border-collapse:collapse;margin-top:11px;font-size:12px;display:none}
 .ftbl.show{display:table}
@@ -143,14 +113,6 @@ h1{font-size:23px;margin:0;letter-spacing:-.02em;font-weight:800}
 .pbar>span{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--ok),#5cd6aa)}
 .pbar .thr{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55}
 
-.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
-@media(max-width:760px){.nav{grid-template-columns:1fr 1fr}}
-@media(max-width:460px){.nav{grid-template-columns:1fr}}
-.nav a{display:block;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px 16px;box-shadow:var(--shadow)}
-.nav a:hover{text-decoration:none;border-color:var(--accent)}
-.nav .t{font-weight:750;color:var(--ink);font-size:14px}
-.nav .d{font-size:12px;color:var(--mute);margin-top:2px}
-.nav .ext{font-size:11px;color:var(--accent);font-weight:650}
 
 footer{margin-top:36px;padding-top:17px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 </style>
@@ -175,45 +137,13 @@ footer{margin-top:36px;padding-top:17px;border-top:1px solid var(--line);font-si
     </div>
   </header>
 
-  <div class="ssot"><span>🔒</span><div>所有數字皆由 <b>RE-DCF Core</b> 計算（Result JSON）；草案呼叫<b>同一 Core 重算</b>；未採用不落盤，採用後才更新案件（SSOT）。
-  v2.0 合約含<b>逐層樓板</b>與<b>可重算驗證</b>：給 Core 這份輸入即可回放出同一組 result。
-  主畫面＝上方<b>作用中案件</b>（Case Workspace）。沒有案件時請先到 <a href="index.html">起始頁</a>填四個數字建案；
-  下方「三案對照」是 Core 0.2.0 時期的靜態快照，供型態比較，零真實資料。</div></div>
+  <div class="ssot"><div>數字都由計算核心 RE-DCF Core 算出。改樓層只是草案，按採用才會更新案件。</div></div>
 
   <!-- M5-P1 Case Workspace（單案容器；純呈現，資料全部 verbatim 自 store）-->
   <div id="casews"></div>
   <div id="newcase" style="display:none"></div>
 
-  <!-- 示範案例庫已併入上方 Case Workspace（容積坪效／現金流／逐戶權變／產權清冊皆掛在作用中案件）。
-       保留三案對照做為跨案比較，其餘不再重複一份。 -->
-  <details class="pack" id="demo-pack">
-    <summary><b>三案對照</b> · 跨案比較（合成 Baked Core <b>0.2.0</b> 靜態快照）
-      <span class="pack-hint">當時算出的數字，不隨現行 Core <span data-uros-ver="core">—</span> 重算——只作型態對照，不是可選的起手範本</span></summary>
-    <div class="pack-body">
-      <div class="cases" id="cases"></div>
-      <div class="detail" id="detail"></div>
-      <div class="detail" style="padding:16px 20px;overflow-x:auto" id="compare"></div>
-      <div style="display:none" id="alloc"></div><div style="display:none" id="cashflow"></div>
-    </div>
-  </details>
-
-  <!-- 舊模組收摺：主動線＝上方四步；這些是延伸工具/讀物，不該與主流程爭版面 -->
-  <details class="pack" id="tools-pack">
-    <summary><b>延伸工具與讀物</b> · 沙盤經典版／試算／指南／總論
-      <span class="pack-hint">主動線是上方四步，這些收在這裡備查</span></summary>
-    <div class="pack-body">
-      <div class="nav">
-        <a href="simulator.html"><div class="t">🎮 整合策略沙盤（V4 經典版）</div><div class="d">賽局理論模擬地主整合談判</div></a>
-        <a href="guide.html"><div class="t">📖 都更 11 關指南</div><div class="d">S1–S11 流程與名詞小幫手</div></a>
-        <a href="whitepaper.html"><div class="t">📈 整合開發總論</div><div class="d">開發評估方法論白皮書</div></a>
-        <a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener"><div class="t">📦 程式庫 <span class="ext">↗ GitHub</span></div><div class="d">Urban Renewal OS monorepo</div></a>
-      </div>
-      <div class="src" style="margin-top:8px">「坪效×投報試算」已併入 <b>② Product 產品</b>（承接①基地條件）；
-        「RE-DCF 精確計算」的權威計算已由瀏覽器內 Core（傳動軸即時運算）取代，不再需要外部 Streamlit。</div>
-    </div>
-  </details>
-
-  <footer><span>數字來源：core/redcf Result JSON（schema v2.0／v2.1 合成範例）</span><span>Urban Renewal OS · <a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener">BUILDER</a></span></footer>
+  <footer><span>數字來源：core/redcf Result JSON</span><span>Urban Renewal OS · <a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener">BUILDER</a></span></footer>
 </div>
 
 <script src="demo-case.js"></script>
@@ -244,169 +174,6 @@ footer{margin-top:36px;padding-top:17px;border-top:1px solid var(--line);font-si
 <script src="land-information.js"></script>
 <script src="version.js"></script>
 <script>
-const CASES = [{"id":"A","name":"都更・全案管理","type":"都更全案管理","allow":7616.0,"used":7616.2,"remaining":-0.2,"saleable":3825.99,"eff":1.661,"total_sales":270471.0,"scr":0.5592,"return_rate":0.7882,"owner_ratio":0.4408,"pre_value":62920.0,"vmult":1.89,"owners":0,"agreed":0,"threshold":0.8,"warnings":[{"code":"VOLUME_EXCEEDED","level":"err","msg":"容積超出允建 0.20 m²，需調整設計"},{"code":"SHARED_COST_HIGH","level":"warn","msg":"共負比 55.9% 高於合理區間上限 50%"}],"floors_n":26,"floors":[{"lv":"21F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":29.0},{"lv":"20F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":29.0},{"lv":"19F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":29.0},{"lv":"18F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":29.0},{"lv":"17F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":29.0},{"lv":"16F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"15F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"14F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"13F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"12F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"11F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"10F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"9F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"8F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"7F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"6F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"5F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"4F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"3F","fa":440.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.0},{"lv":"2F","fa":444.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":32.5},{"lv":"1F+1MF","fa":880.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":23.5},{"lv":"B1F","fa":1000.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0},{"lv":"B2F","fa":1000.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0},{"lv":"B3F","fa":1000.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0},{"lv":"B4F","fa":1000.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0},{"lv":"B5F","fa":1000.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0}],"core_version":"0.2.0","computed_at":"2026-07-01","input_hash":"80c3f9984a96","law_db":"builtin-2026-07","verified":true},{"id":"C","name":"防災都更","type":"防災都更","allow":4017.6,"used":4049.52,"remaining":-31.92,"saleable":2054.85,"eff":1.691,"total_sales":293500.0,"scr":0.2972,"return_rate":2.3646,"owner_ratio":0.7028,"pre_value":null,"vmult":null,"owners":0,"agreed":0,"threshold":0.8,"warnings":[{"code":"EFFICIENCY_OUT_OF_BAND","level":"warn","msg":"銷坪比 1.691 不在正常帶 1.58–1.68"},{"code":"VOLUME_EXCEEDED","level":"err","msg":"容積超出允建 31.92 m²，需調整設計"},{"code":"SHARED_COST_LOW","level":"info","msg":"共負比 29.7% 低於合理區間下限 30%，建議覆核參數"}],"floors_n":15,"floors":[{"lv":"1F","fa":336.0,"cf":0.0,"st":29.0,"ss":41.0,"bc":21.0},{"lv":"2F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"3F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"4F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"5F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"6F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"7F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"8F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"9F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"10F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"11F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"12F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"13F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"14F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5},{"lv":"15F","fa":334.0,"cf":0.0,"st":14.5,"ss":41.0,"bc":35.5}],"core_version":"0.2.0","computed_at":"2026-07-01","input_hash":"f7d00c5585fd","law_db":"builtin-2026-07","verified":true},{"id":"D","name":"危老・合建","type":"危老合建（owners 示範）","allow":6120.0,"used":6157.5,"remaining":-37.5,"saleable":3153.84,"eff":1.704,"total_sales":226089.0,"scr":0.66,"return_rate":0.515,"owner_ratio":0.34,"pre_value":36300.0,"vmult":2.12,"owners":48,"agreed":34,"threshold":1.0,"warnings":[{"code":"EFFICIENCY_OUT_OF_BAND","level":"warn","msg":"銷坪比 1.704 不在正常帶 1.58–1.68"},{"code":"VOLUME_EXCEEDED","level":"err","msg":"容積超出允建 37.50 m²，需調整設計"},{"code":"SHARED_COST_HIGH","level":"err","msg":"共負比 66.0% 超過警示線 60%，地主接受度明顯降低"},{"code":"OWNERS_VALUE_MISMATCH","level":"warn","msg":"Σ pre_value = 0，與 result.pre_renewal_value 36,300 偏離 100.0%（容差 3%）"}],"floors_n":19,"floors":[{"lv":"B1F","fa":1300.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0},{"lv":"B2F","fa":1300.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0},{"lv":"B3F","fa":1300.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0},{"lv":"1F","fa":750.0,"cf":0.0,"st":75.0,"ss":235.0,"bc":0.0},{"lv":"2F","fa":430.0,"cf":0.0,"st":21.5,"ss":178.0,"bc":43.0},{"lv":"3F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"4F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"5F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"6F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"7F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"8F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"9F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"10F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"11F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"12F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"13F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"14F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"15F","fa":500.0,"cf":0.0,"st":25.0,"ss":40.0,"bc":50.0},{"lv":"R1F","fa":94.0,"cf":0.0,"st":0.0,"ss":0.0,"bc":0.0}],"core_version":"0.2.0","computed_at":"2026-07-01","input_hash":"857f2f68a025","law_db":"builtin-2026-07","verified":true}];
-const pct=x=>x==null?"—":(x*100).toFixed(1)+"%";
-const n0=x=>x==null?"—":Math.round(x).toLocaleString();
-const n2=x=>x==null?"—":x.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-
-function caseCard(c){
-  const flags=c.warnings.map(w=>`<span class="dot ${w.level}" title="${w.code}"></span>`).join("");
-  return `<div class="case" data-id="${c.id}">
-    <div class="ct">${c.type}</div><div class="cn">案例 ${c.id}　${c.name}</div>
-    <div class="row"><span>允建容積</span><b class="tnum">${n0(c.allow)} m²</b></div>
-    <div class="row"><span>共負比</span><b class="tnum">${pct(c.scr)}</b></div>
-    <div class="row"><span>投報率</span><b class="tnum">${pct(c.return_rate)}</b></div>
-    <div class="flags">${flags}<span>${c.warnings.length} 項健檢 · ${c.floors_n} 層</span></div></div>`;
-}
-function ring(v){const p=Math.min(v*100,100);
-  const col=v>0.60?"var(--err)":v>0.50?"var(--warn)":v<0.30?"var(--info)":"var(--ok)";
-  return `<div class="ring" style="background:conic-gradient(${col} ${p}%, var(--line) 0)"><span class="rv tnum">${pct(v)}</span></div>`;}
-
-function detail(c){
-  const usedPct=Math.min(c.used/c.allow*100,100), over=c.remaining<0, effOk=c.eff>=1.58&&c.eff<=1.68;
-  const val=c.pre_value!=null?`<div class="kpi"><div class="k">更新前價值</div><div class="v tnum">${n0(c.pre_value)}<span class="u">萬</span></div><div class="n">增值倍率 ${n2(c.vmult)}×</div></div>`:`<div class="kpi"><div class="k">更新前價值</div><div class="v">—</div><div class="n">本案未估值</div></div>`;
-  const warns=c.warnings.map(w=>`<div class="wi ${w.level}"><span class="code">${w.code}</span><span style="color:var(--ink)">${w.msg}</span></div>`).join("");
-  const consent=c.owners>0?(()=>{const r=c.agreed/c.owners;return `<div class="consent"><div class="big">地主同意進度　<span class="tnum">${c.agreed}/${c.owners} 戶（${pct(r)}）</span></div><div class="pbar"><span style="width:${r*100}%"></span><div class="thr" style="left:${c.threshold*100}%"></div></div><div class="barlab" style="margin-top:7px"><span>目前同意率</span><span>門檻 ${esc(ConsentRules.textOf(c.threshold))}</span></div></div>`;})():"";
-  const frows=c.floors.slice(0,40).map(f=>`<tr><td>${f.lv}</td><td class="tnum">${n2(f.fa)}</td><td class="tnum">${n2(f.cf)}</td><td class="tnum">${n2(f.st)}</td><td class="tnum">${n2(f.ss)}</td><td class="tnum">${n2(f.bc)}</td></tr>`).join("");
-  return `
-  <div class="dhead"><h2>案例 ${c.id}　${c.name}<small>${c.type}</small></h2></div>
-  <div class="prov">
-    <span class="chip verify">✓ 可重算驗證通過</span>
-    <span class="chip">逐層 <b>${c.floors_n}</b> 層</span>
-    <span class="chip">core <b>${c.core_version}</b></span>
-    <span class="chip">law_db <b>${c.law_db}</b></span>
-    <span class="chip">computed <b>${c.computed_at}</b></span>
-    <span class="chip">input_hash <b class="mono">${c.input_hash}…</b></span>
-  </div>
-  <div class="grid4">
-    <div class="kpi"><div class="k">允建容積</div><div class="v tnum">${n0(c.allow)}<span class="u">m²</span></div><div class="n ${over?'bad':'good'}">餘量 ${n2(c.remaining)} m²${over?'（超出）':''}</div></div>
-    <div class="kpi"><div class="k">銷售坪數</div><div class="v tnum">${n0(c.saleable)}<span class="u">坪</span></div><div class="n ${effOk?'good':'bad'}">銷坪比 ${n2(c.eff)}${effOk?'（正常）':'（帶外）'}</div></div>
-    <div class="kpi"><div class="k">投報率</div><div class="v tnum">${pct(c.return_rate)}</div><div class="n">地主分回比 ${pct(c.owner_ratio)}</div></div>
-    ${val}
-  </div>
-  <div class="bars">
-    <div class="blk"><h3>容積帳（L2–L4）</h3><div class="barlab"><span>計入 ／ 允建</span><b class="tnum">${n2(c.used)} / ${n2(c.allow)} m²</b></div>
-      <div class="bar ${over?'over':''}"><span style="width:${usedPct}%"></span></div>
-      <div class="barlab"><span>${over?'⚠ 已打滿並超出，需調整設計':'尚有餘裕'}</span><b class="tnum">總銷 ${n0(c.total_sales)} 萬</b></div></div>
-    <div class="blk"><h3>共同負擔比（L6）</h3><div class="donut">${ring(c.scr)}<div class="band">合理帶依案型：
-      <span class="tag" style="background:var(--info-bg);color:var(--info)">危老 25–45%</span>
-      <span class="tag" style="background:var(--ok-bg);color:var(--ok)">都更全管 30–50%</span>
-      <span class="tag" style="background:var(--warn-bg);color:var(--warn)">合建 35–55%</span><br>門檻由 Core 判斷</div></div></div>
-  </div>
-  ${consent}
-  <div class="floors"><button class="fbtn" id="fbtn">▸ 展開逐層樓板表（${c.floors_n} 層，v2.0 合約新增）</button>
-    <table class="ftbl" id="ftbl"><thead><tr><th>樓層</th><th>樓板 m²</th><th>計容積</th><th>梯廳</th><th>安全梯</th><th>陽台</th></tr></thead><tbody>${frows}</tbody></table></div>
-  <div class="warns"><div class="slab" style="margin:8px 0 2px">Core 權威健檢 warnings[]</div>${warns}</div>`;
-}
-function compareTable(){
-  const rows=[["允建容積 m²",c=>n0(c.allow)],["計入容積 m²",c=>n2(c.used)],["容積餘量 m²",c=>n2(c.remaining)],
-    ["銷售坪數 坪",c=>n0(c.saleable)],["銷坪比",c=>n2(c.eff)],["總銷 萬",c=>n0(c.total_sales)],
-    ["共負比",c=>pct(c.scr)],["地主分回比",c=>pct(c.owner_ratio)],["投報率",c=>pct(c.return_rate)],
-    ["增值倍率",c=>c.vmult==null?"—":n2(c.vmult)+"×"],["健檢 warnings",c=>c.warnings.length+" 項"],["逐層資料",c=>c.floors_n+" 層"]];
-  const head=`<tr><th style="text-align:left;padding:7px 10px;color:var(--mute);font-size:11px;border-bottom:1px solid var(--line)">指標（皆為 Core result）</th>`+
-    CASES.map(c=>`<th style="text-align:right;padding:7px 10px;font-size:12px;border-bottom:1px solid var(--line)">案例 ${c.id}<br><span style="font-weight:500;color:var(--mute);font-size:10.5px">${c.type}</span></th>`).join("")+"</tr>";
-  const body=rows.map(([lab,f])=>`<tr><td style="padding:6px 10px;color:var(--mute);font-size:12px;border-bottom:1px solid var(--line)">${lab}</td>`+
-    CASES.map(c=>`<td class="tnum" style="text-align:right;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--line)">${f(c)}</td>`).join("")+"</tr>").join("");
-  return `<table style="width:100%;border-collapse:collapse;min-width:520px">${head}${body}</table>
-  <div style="font-size:11px;color:var(--mute);margin-top:9px">示範數字為 2026-07-01 的<b>快照</b>（以 core 0.2.0 預算，可比較）；現行 core 0.4.0 僅新增權變/現金流/決策引擎/選配映射，容積・坪效・財務公式未變，故示範仍一致。你自己的案件請走上方 <b>傳動軸駕駛艙</b>（即時真 Core）。</div>`;
-}
-let active="C";
-function render(){
-  document.getElementById("cases").innerHTML=CASES.map(caseCard).join("");
-  document.getElementById("compare").innerHTML=compareTable();
-  document.getElementById("detail").innerHTML=detail(CASES.find(c=>c.id===active));
-  document.querySelectorAll(".case").forEach(el=>{el.classList.toggle("active",el.dataset.id===active);el.onclick=()=>{active=el.dataset.id;render();};});
-  const fb=document.getElementById("fbtn"),ft=document.getElementById("ftbl");
-  if(fb)fb.onclick=()=>{const s=ft.classList.toggle("show");fb.textContent=(s?"▾ 收合":"▸ 展開")+fb.textContent.slice(2);};
-  document.getElementById("cashflow").innerHTML=cashflowView(active);
-}
-
-/* ── M3：現金流結構（Core calc_現金流分期 烘焙；8 期均勻＝結構示意）──
-   科目金額＝calc_投報全案 A–G 實額（零前端計算）；S 曲線/IRR 屬 M4 校準（待核准）。 */
-const CF={"A":{"cats":{"A":99090,"B":991,"C":6736,"D":3121,"E":12644,"F":28670},"labels":{"A":"A工程費用","B":"B管維費用","C":"C權變費用","D":"D貸款利息","E":"E稅捐","F":"F管理費用"},"cum":[18906,37813,56720,75626,94532,113439,132346,151252],"peak":151252},
-"C":{"cats":{"A":36896,"B":369,"C":11182,"D":1162,"E":5923,"F":31698},"labels":{"A":"A工程費用","B":"B管維費用","C":"C權變費用","D":"D貸款利息","E":"E稅捐","F":"F管理費用"},"cum":[10904,21808,32712,43616,54520,65424,76328,87232],"peak":87232},
-"D":{"cats":{"A":71616,"B":716,"D":6456,"E":4389,"F":16052,"G":50000},"labels":{"A":"A工程費用","B":"B管維費用","D":"D貸款利息","E":"E稅捐","F":"F管理費用","G":"G土地成本"},"cum":[18654,37307,55961,74615,93269,111922,130576,149230],"peak":149230}};
-const CF_COL={A:"var(--accent)",B:"var(--accent-2)",C:"var(--info)",D:"var(--warn)",E:"var(--err)",F:"var(--ok)",G:"var(--mute)"};
-function cashflowView(id){
-  const cf=CF[id]; if(!cf) return "";
-  const total=cf.peak;
-  const segs=Object.entries(cf.cats).map(([k,v])=>
-    `<span title="${cf.labels[k]} ${n0(v)} 萬" style="display:inline-block;height:100%;width:${(v/total*100).toFixed(2)}%;background:${CF_COL[k]}"></span>`).join("");
-  const legend=Object.entries(cf.cats).map(([k,v])=>
-    `<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mute)"><i style="width:9px;height:9px;border-radius:3px;background:${CF_COL[k]};display:inline-block"></i>${cf.labels[k]} <b class="tnum" style="color:var(--ink)">${n0(v)}</b> 萬</span>`).join("");
-  const maxH=86;
-  const bars=cf.cum.map((v,i)=>
-    `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
-      <div class="tnum" style="font-size:10px;color:var(--mute)">${i===cf.cum.length-1?n0(v):""}</div>
-      <div title="第${i+1}期 累積 ${n0(v)} 萬" style="width:70%;height:${Math.max(4,v/cf.peak*maxH)}px;border-radius:5px 5px 0 0;background:linear-gradient(180deg,var(--accent-2),var(--accent))"></div>
-      <div style="font-size:10px;color:var(--mute)">${i+1}</div></div>`).join("");
-  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start" class="cfgrid">
-    <div>
-      <div style="font-size:12.5px;font-weight:700;margin-bottom:9px">案例 ${id} · 共同負擔科目結構 <span class="tnum" style="color:var(--mute);font-weight:600">共 ${n0(total)} 萬</span></div>
-      <div style="height:20px;border-radius:8px;overflow:hidden;display:flex;background:var(--line)">${segs}</div>
-      <div style="display:flex;gap:13px;flex-wrap:wrap;margin-top:11px">${legend}</div>
-    </div>
-    <div>
-      <div style="font-size:12.5px;font-weight:700;margin-bottom:9px">累積出資曲線（8 期均勻・示意）<span style="color:var(--mute);font-weight:600">累計支出合計 ${n0(cf.peak)} 萬</span></div>
-      <div style="display:flex;align-items:flex-end;gap:3px;height:${maxH+34}px;border-bottom:1px solid var(--line)">${bars}</div>
-    </div>
-  </div>
-  <div style="font-size:11px;color:var(--mute);margin-top:12px">科目金額＝Core <b>calc_投報全案</b> 實額；分期＝<b>calc_現金流分期</b>（均勻分佈，<b>structural 示意</b>）。
-  實案 S 曲線、IRR/NPV、貸款攤還排程屬 <b>M4 校準範圍</b>（需使用者核准費率/曲線後實作）——本區先把「錢何時進場」的結構立起來。前端零計算。</div>
-  <style>@media(max-width:760px){.cfgrid{grid-template-columns:1fr!important}}</style>`;
-}
-render();
-
-/* ── M3：逐戶權變表（schema v2.1 範例 v2_1_案例D_權變示範.json，快照＝Core 0.3.0 產出、只讀）──
-   §56：依更新前權利價值(pre_value)比例分配地主分回總值；equalization＝選配−分回。
-   權值分布（合成）：W01–W04 店面戶 ×1.8，W05–W48 均一。本表零前端計算。 */
-const ALLOC = {
-  hash:"737dbda4cd7d", core:"0.3.0", schema:"2.1", computed:"2026-07-01",
-  owner_return_value:76860.0, n:48,
-  rows:[
-    {id:"W01",pre:1276.17,share:0.035156,ret:2702.12,eq:97.88},
-    {id:"W02",pre:1276.17,share:0.035156,ret:2702.12,eq:-102.12},
-    {id:"W03",pre:1276.17,share:0.035156,ret:2702.12,eq:null},
-    {id:"W04",pre:1276.17,share:0.035156,ret:2702.12,eq:null},
-    {id:"W05–W48（×44）",pre:708.98,share:0.019531,ret:1501.17,eq:null},
-  ],
-  sum_ret:76859.96,
-};
-function allocTable(){
-  const td='padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--line)';
-  const eqCell=eq=>eq==null?`<span style="color:var(--mute)">— 未選配</span>`
-    :eq>0?`<span style="color:var(--warn)">+${eq.toFixed(2)} 補入</span>`
-    :`<span style="color:var(--ok)">${eq.toFixed(2)} 找出</span>`;
-  const rows=ALLOC.rows.map(r=>`<tr>
-    <td style="${td}" class="tnum">${r.id}</td>
-    <td style="${td};text-align:right" class="tnum">${n2(r.pre)}</td>
-    <td style="${td};text-align:right" class="tnum">${(r.share*100).toFixed(4)}%</td>
-    <td style="${td};text-align:right" class="tnum">${n2(r.ret)}</td>
-    <td style="${td};text-align:right" class="tnum">${eqCell(r.eq)}</td></tr>`).join("");
-  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:11px;font-size:11px;color:var(--mute)">
-      <span class="chip">✓ 可重算驗證通過</span><span class="chip">core <b>${ALLOC.core}</b></span>
-      <span class="chip">schema <b>v${ALLOC.schema}</b></span><span class="chip">input_hash <b class="mono">${ALLOC.hash}…</b></span>
-      <span class="chip">§56 權利變換</span></div>
-    <table style="width:100%;border-collapse:collapse;min-width:560px">
-      <thead><tr>
-        <th style="${td};text-align:left;color:var(--mute);font-size:11px">戶別</th>
-        <th style="${td};text-align:right;color:var(--mute);font-size:11px">更新前權值（萬）</th>
-        <th style="${td};text-align:right;color:var(--mute);font-size:11px">權值比例</th>
-        <th style="${td};text-align:right;color:var(--mute);font-size:11px">分回 return_value（萬）</th>
-        <th style="${td};text-align:right;color:var(--mute);font-size:11px">找補 equalization（萬）</th>
-      </tr></thead><tbody>${rows}
-      <tr><td style="${td};font-weight:700">Σ 48 戶</td><td style="${td}"></td>
-        <td style="${td};text-align:right" class="tnum">100%</td>
-        <td style="${td};text-align:right;font-weight:700" class="tnum">${n2(ALLOC.sum_ret)}</td>
-        <td style="${td};text-align:right;color:var(--mute)">＝ 地主分回總值 ${n0(ALLOC.owner_return_value)} 萬（守恆）</td></tr>
-      </tbody></table>
-    <div style="font-size:11px;color:var(--mute);margin-top:9px">
-      逐戶數字由 <b>core/redcf rights.py</b>（§56 比例分配）產出並烘焙於此，前端只讀不重算；
-      找補＝選配價值 − 分回（正=補入／負=找出；未選配待輸入）。完整 48 戶見
-      <span class="mono">schemas/examples/v2/v2_1_案例D_權變示範.json</span>；
-      自己的清冊 → <a href="https://builder-9sczgrez3a3qsbmkebd6ey.streamlit.app/" target="_blank" rel="noopener">RE-DCF 精確計算</a> 上傳 owners CSV。</div>`;
-}
-document.getElementById("alloc").innerHTML=allocTable();
 const root=document.documentElement;
 document.getElementById("tgl").onclick=()=>{const cur=root.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");root.setAttribute("data-theme",cur==="dark"?"light":"dark");};
 /* ── M5-P1 Case Workspace（單案容器）——純呈現：所有欄位 verbatim 自 store；影像僅本機 ── */
@@ -506,9 +273,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
   function load(){ try{return UROSSecurity.parseJSON(localStorage.getItem(KEY)||"null")||null}catch(e){return null} }
   function save(s){ localStorage.setItem(KEY, JSON.stringify(s)); }
   function activePid(){
-    const s=load(); if(!s||!s.projects) return null;
-    let act=null; try{act=localStorage.getItem("uros.active_case")}catch(e){}
-    return (s.projects[act]?act:(s.order||[])[0])||null;
+    return CaseBus.activePid();
   }
   const esc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -614,11 +379,9 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
   }
 
   function render(){
-    const s=load(); const act=(()=>{try{return localStorage.getItem("uros.active_case")}catch(e){return null}})();
-    const pid=(s&&s.projects&&(s.projects[act]?act:(s.order||[])[0]))||null;
-    if(!pid){ host.innerHTML=`<div class="cw-empty">還沒有案件。<b><a href="index.html">先講你的地 →</a></b>
-      填四個數字（基地面積／容積率／住宅單價／戶數），Core 立刻算給你看，四步的數字會同時亮起來。
-      已經有 v2.1 案件 JSON 的話，也可以到 <a href="workspace.html">Workspace</a> 匯入。</div>`; return; }
+    const s=load(), pid=activePid();
+    if(!pid){ host.innerHTML=`<div class="cw-empty">還沒有打開案件。<b><a href="index.html?new=1#entry">從一塊新的地開始 →</a></b>
+      或到<a href="overview.html">案件總覽</a>打開這台裝置存過的案件。</div>`; return; }
     const rec=s.projects[pid], {wf,snap}=rec, dec=rec.decision, st=snap.site||{};
     const assets=rec.assets||{};
     const caseOpts=(s.order||[]).filter(p=>s.projects[p]).map(p=>{
@@ -687,7 +450,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
     // 傳動軸掛載失敗不得拖垮整頁（案件切換器、附圖槽在其後綁定）；但也不吞——留在 console
     RTCB={}; // 財務輸入已移至②；①僅保留量體規劃。
     const sw=document.getElementById("cw-switch");
-    if(sw) sw.onchange=()=>{ try{localStorage.setItem("uros.active_case",sw.value);}catch(e){} render(); };
+    if(sw) sw.onchange=()=>{ CaseBus.setActive(sw.value); render(); };
     const ah=document.getElementById("cw-assets");
     opened.forEach(id=>{ const d=document.getElementById(id); if(d) d.open=true; });
     ah.innerHTML=SLOTS.map(([k,l])=>`<div class="cw-slot" data-k="${k}">

@@ -36,7 +36,7 @@
   function init(){
     document.querySelectorAll("[data-spatial-stage]").forEach(host=>mount(host,current()));
     root.addEventListener("uros:case-changed",refresh);
-    root.addEventListener("storage",event=>{if(!event.key||["uros.workflow.v1","uros.active_case"].includes(event.key))refresh();});
+    root.addEventListener("storage",event=>{if(!event.key||event.key==="uros.workflow.v1")refresh();});
   }
   root.SpatialStage={mount};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();

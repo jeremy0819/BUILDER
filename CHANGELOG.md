@@ -3,7 +3,7 @@
 > 記錄 CORE_VERSION 的每次變動（VERSION_POLICY：公式、費率、law_db、合約結構變動才 bump）。
 > UI 版本（app.py v4.x）與 OS release tag（os-vX.Y.Z）另有軸線，不在此表。
 
-## Core 0.9.0 — 2026-12-27（分支 `claude/expert-review`，未合併）
+## Core 0.9.0 — 2026-12-27（已合併，`main` `9909c18`）
 
 起因：使用者要求用十二種專業角色各測一次。以下是會改變結果或提醒的部分，網站的修正列在審查文件 E21–E30。
 

@@ -148,7 +148,7 @@
     try {
       if (self.CaseBus && self.CaseBus.onChange) self.CaseBus.onChange(refresh);
       else window.addEventListener("storage", function (e) {
-        if (!e.key || e.key === "uros.workflow.v1" || e.key === "uros.active_case") refresh();
+        if (!e.key || e.key === "uros.workflow.v1") refresh();
       });
     } catch (e) {}
   }

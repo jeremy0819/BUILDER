@@ -32,6 +32,7 @@
     status = {},
     zoom = 7,
     drawing = false,
+    drawnArea = 0, // 上次由描範圍填進去的面積；再描一次可以直接換掉
     mapState = "loading",
     quakes = null,
     asked = 0,
@@ -93,6 +94,9 @@
       });
   }
 
+  // 存過的案件平常不標在地圖上，問「我的案件」才標。
+  var pins = false;
+
   // ── 地圖往來 ─────────────────────────────────────────────
   function send(msg) {
     if (frame.contentWindow) frame.contentWindow.postMessage(msg, location.origin);
@@ -113,13 +117,22 @@
         }),
     };
   }
+  // 描範圍時只留底圖：沒有選底圖就先借航照影像，描完自動換回來。
+  function shownLayers() {
+    if (!drawing) return layers;
+    var base = layers.filter(function (id) {
+      return S.layer(id).group === "底圖";
+    });
+    return base.length ? base : ["PHOTO2"];
+  }
   function sync() {
+    $("sec-place").closest(".sbx-shell").classList.toggle("is-drawing", drawing);
     send({
       type: "land-map-state",
       theme: document.documentElement.getAttribute("data-theme"),
       inset: H.inset(),
       drawing: drawing,
-      layers: layers.map(function (id) {
+      layers: shownLayers().map(function (id) {
         var l = S.layer(id);
         return {
           id: l.id,
@@ -134,9 +147,7 @@
       outline: spot.outline,
       town: spot.town,
       plan: plan(),
-      cases: caseSpots().filter(function (c) {
-        return c.id !== W.pid() || !spot.point;
-      }),
+      cases: pins ? caseSpots() : [],
     });
   }
   function fly(p) {
@@ -215,6 +226,18 @@
         : '<p class="sbx-note">還沒描範圍，地圖上的量體是同面積的正方形，只是示意，不是這塊地的形狀或配置。</p>')
     );
   }
+  // 每一條都對得到程式：面積進試算（W.set）、範圍比對計畫（LandZoning.locate）、形狀給地圖示意（planShapes）。
+  var DRAW_WHY =
+    "<summary>描範圍會影響什麼？</summary><ul class=\"todo\">" +
+    "<li><b>基地面積</b>：描好自動填進開發試算，能蓋多少、總銷和投報率都跟著重算。你已經填過面積的話，會先問要用哪一個。</li>" +
+    "<li><b>位置資料</b>：地段、行政區和行情，用範圍的中心點查。</li>" +
+    "<li><b>都市計畫</b>：有收錄計畫範圍的地方，用整塊範圍判斷落在哪一份計畫。</li>" +
+    "<li><b>地圖上的樓層</b>：照你描的形狀示意，不是配置建議。</li>" +
+    "<li><b>不會影響</b>：容積率、房價和戶數，這三個要自己填。</li></ul>" +
+    '<p class="sbx-note">手上有謄本，直接在開發試算填面積就好，不一定要描。</p>';
+  function drawLabel() {
+    return drawing ? "停止描範圍" : spot.outline ? "調整基地範圍" : "描出基地範圍";
+  }
   function renderPlace() {
     var links = S.linksFor(spot.county),
       name = spot.label || "全台灣";
@@ -245,26 +268,38 @@
         "</div></div>"
       );
     }).join("");
-    var openLinks = place.querySelector(".gov") && place.querySelector(".gov").open;
+    var isOpen = function (name) {
+      var d = place.querySelector("details." + name);
+      return d && d.open ? " open" : "";
+    };
     place.innerHTML =
       '<h1 class="sbx-h1">' +
       esc(name) +
       "</h1>" +
       (spot.point || spot.label
         ? '<div class="facts">' + factRows() + "</div>"
-        : '<p class="sbx-lead">點地圖選一塊地，或輸入地名、路名和試算條件。</p>') +
+        : '<p class="sbx-lead">點地圖，或在上面輸入地址。</p>') +
       '<div class="sbx-btns"><button type="button" class="sbx-btn" id="draw-site" aria-pressed="' +
       drawing +
       '">' +
-      (spot.outline ? "重描基地範圍" : "描出基地範圍") +
+      drawLabel() +
       "</button>" +
       (spot.point || spot.label ? '<button type="button" class="sbx-btn" id="clear-spot">清除選取</button>' : "") +
       "</div>" +
-      '<div id="area-price"></div><h2 class="sbx-h3">疊上圖層</h2>' +
-      groups +
+      '<details class="sbx-more draw-why"' +
+      isOpen("draw-why") +
+      ">" +
+      DRAW_WHY +
+      "</details>" +
+      '<div id="area-price"></div>' +
       '<ul class="lyr-on" id="lyr-on"></ul>' +
+      '<details class="sbx-more lyrs"' +
+      isOpen("lyrs") +
+      "><summary>疊上圖層</summary>" +
+      groups +
+      '<p class="sbx-note">3D 建物來自 OpenStreetMap，有些高度是推估的。</p></details>' +
       '<details class="sbx-more gov"' +
-      (openLinks ? " open" : "") +
+      isOpen("gov") +
       "><summary>" +
       (links.covered ? esc(spot.county) + "的官方系統" : "官方查詢系統") +
       "</summary>" +
@@ -280,7 +315,7 @@
           : "";
       }).join("") +
       "</details>" +
-      '<p class="sbx-note">點地圖時，座標會送到國土測繪中心查地段。案件與試算只留在這台裝置。3D 建物來自 OpenStreetMap，有些高度是推估的。</p>';
+      '<p class="sbx-note">點地圖時，座標會送到國土測繪中心查地段。案件與試算只留在這台裝置。</p>';
     place.querySelectorAll("[data-layer]").forEach(function (b) {
       b.addEventListener("click", function () {
         toggle(b.getAttribute("data-layer"));
@@ -544,13 +579,20 @@
       Object.assign(zoneView(), {
         label: spot.town ? townLabel(spot.town) : spot.county || "",
         link: '到<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">官方圖台 ↗</a>',
-        now: "建蔽率 " + num(f.建蔽率) + "%、容積率 " + num(f.容積率) + "%",
-        isDefault: unset.indexOf("容積率") >= 0 || unset.indexOf("建蔽率") >= 0,
+        now: "建蔽率 " + num(f.建蔽率) + "%、容積率 " + (f.容積率 === "" ? "還沒填" : num(f.容積率) + "%"),
+        isDefault: f.容積率 !== "" && (unset.indexOf("容積率") >= 0 || unset.indexOf("建蔽率") >= 0),
       }),
     );
   }
   // 同意戶數由 Core 算（分母是試算裡的地主戶數），規則來自 consent-rules.js。
   function consentHtml() {
+    if (W.missing()) {
+      var f = W.form(),
+        rule = window.ConsentRules.rule(f.case_type, f.consent_route, f.mode);
+      return Promise.resolve(
+        "<p>" + esc(rule.label) + "要" + esc(rule.text) + "同意。填好開發試算的數字後，會算出最少要幾戶。</p>" + lawLink(rule),
+      );
+    }
     return whenCore(function () {
       return W.run({});
     }).then(function (m) {
@@ -744,6 +786,7 @@
     }
     drawing = on;
     $("draw-site").setAttribute("aria-pressed", String(on));
+    $("draw-site").textContent = drawLabel();
     sync();
     if (on && !desktop()) window.scrollTo(0, 0);
   }
@@ -854,9 +897,9 @@
   };
   var CHIPS = [
     "板橋區 策略摘要",
-    "新北市 預售房價 排行",
     "大同區 土壤液化",
-    "基地 300 坪 容積率 225 房價 95",
+    "300 坪 容積率 225 房價 95 20 戶",
+    "新北市 預售房價 排行",
     "房價跌 10%",
     "近 30 天地震",
     "第二戶房貸成數",
@@ -905,17 +948,27 @@
         b.textContent = "已改成法定容積的 1.5 倍，同意門檻也換成專案的";
       });
     });
-    out.querySelectorAll("[data-to]").forEach(function (b) {
+    bindGo(out);
+  }
+  // 捲到那一段；收合著就先打開。
+  function bindGo(host) {
+    host.querySelectorAll("[data-to]").forEach(function (b) {
       b.addEventListener("click", function () {
-        $(b.getAttribute("data-to")).scrollIntoView({ block: "start", behavior: "smooth" });
+        var target = $(b.getAttribute("data-to")),
+          fold = target.closest("details");
+        if (fold) fold.open = true;
+        target.scrollIntoView({ block: "start", behavior: "smooth" });
       });
     });
   }
+  // 還沒填齊四個數字：說還差哪幾個，不拿預設值代算。
+  function notYet(error) {
+    return W.missing()
+      ? "<p>" + esc(W.missing()) + '。</p><div class="sbx-btns"><button type="button" class="sbx-btn" data-to="sec-dev">去填數字</button></div>'
+      : '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
+  }
   function welcome() {
-    answer("", [
-      '<p class="ask-tip">這裡查行情、試算能蓋多少、看市況。可以這樣問：</p>',
-      '<div class="start-chips">' + chips(CHIPS) + "</div>",
-    ]);
+    answer("", ['<div class="start-chips">' + chips(CHIPS.slice(0, 3)) + "</div>"]);
   }
 
   function whenCore(run) {
@@ -1462,21 +1515,24 @@
     if (q.actions.indexOf("demo") >= 0)
       say.push('<div class="sbx-btns"><button type="button" class="sbx-btn" data-demo>打開示範街廓</button></div>');
     if (q.actions.indexOf("cases") >= 0) {
-      var rec = window.CaseBus.activeRecord();
+      var kept = window.CaseBus.readStore().order.length;
+      pins = kept > 0;
       say.push(
-        rec
-          ? "你的案件在下方的開發試算，也可以打開案件總覽。"
-          : "這台裝置還沒有案件。填好條件按「快速評估」，再存成案件。",
-        rec ? '<div class="sbx-btns"><a class="sbx-btn" href="overview.html">案件總覽</a></div>' : "",
+        kept
+          ? "這台裝置存有 " + kept + " 件案件，存過位置的已標在地圖上。"
+          : "這台裝置還沒有案件。在開發試算填好四個數字，就能存成案件。",
+        kept ? '<div class="sbx-btns"><a class="sbx-btn" href="overview.html">打開案件</a></div>' : "",
       );
+      sync();
     }
     if (q.actions.indexOf("drill") >= 0) {
-      window.HomeDrill.start();
-      say.push("風險演練開始了，在「開發試算」下面。");
+      if (!W.missing()) window.HomeDrill.start();
+      say.push(W.missing() ? "風險演練會用你的試算條件重算。" + esc(W.missing()) + "。" : "風險演練開始了，在「開發試算」下面。");
     }
     if (q.actions.indexOf("new") >= 0) {
-      $("new-case").click();
-      say.push("已換成新的試算，原本的案件還在。");
+      if (W.pid()) location.assign("index.html?new=1");
+      else $("btn-reset").click();
+      say.push("已清空，從新的一塊地開始。存過的案件還在。");
     }
 
     // 5 策略摘要：把這塊地、行情、試算與還沒確認的事放在一起
@@ -1546,7 +1602,7 @@
           mine.core = c.html + c.warns.join("");
         },
         function (error) {
-          mine.core = '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
+          mine.core = notYet(error);
         },
       )
       .then(function () {
@@ -1573,9 +1629,8 @@
               esc(S.officialMap(spot.point)) +
               '" target="_blank" rel="noopener noreferrer">官方圖台 ↗</a>'
             : "點出基地後可直接開官方圖台") +
-        "。試算目前用 " +
-        num(W.form().容積率) +
-        "%，還沒對照官方資料。",
+        "。" +
+        (W.form().容積率 === "" ? "" : "試算目前用 " + num(W.form().容積率) + "%，還沒對照官方資料。"),
     );
     todo.push("液化與地質敏感區：疊圖層看大範圍，個案以主管機關查詢為準。");
     if (!rec) todo.push("地主清冊與收支：存成案件後補上，才會有 GO／CAUTION／STOP 判定。");
@@ -1590,14 +1645,14 @@
           useHtml(spot) +
           "</div>"
         : "") +
-      '<h2 class="sbx-h3">試算</h2><p>' +
-      inputs(W.form()) +
-      "。</p>" +
+      '<h2 class="sbx-h3">試算</h2>' +
+      (W.missing() ? "" : "<p>" + inputs(W.form()) + "。</p>") +
       summary.core +
       '<h2 class="sbx-h3">還沒確認的事</h2><ul class="todo"><li>' +
       todo.join("</li><li>") +
       "</li></ul>";
     bindAsk(host);
+    bindGo(host);
   }
   // 先改樓層再重算，結果接在同一則回答裡，上面的行情與分區留著。
   function fitThenDevelop(q, token) {
@@ -1679,19 +1734,13 @@
         function (html) {
           return html;
         },
-        function (error) {
-          return '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
-        },
+        notYet,
       )
       .then(function (html) {
         var host = $("dev-say");
         if (token !== asked || !host) return;
         host.innerHTML = html;
-        var b = host.querySelector("[data-to]");
-        if (b)
-          b.addEventListener("click", function () {
-            $("sec-dev").scrollIntoView({ block: "start", behavior: "smooth" });
-          });
+        bindGo(host);
         if (host.querySelector("[data-fit]"))
           host.querySelector("[data-fit]").addEventListener("click", function () {
             this.disabled = true;
@@ -1805,12 +1854,26 @@
         facts = null;
         factsId++;
         send({ type: "land-map-lookup", id: factsId, point: c });
-        W.set({ 基地面積: d.area });
+        var typed = Number(W.typed("基地面積")),
+          kept = typed > 0 && typed !== drawnArea && typed !== d.area; // 自己填過的面積（多半是謄本）不直接蓋掉
+        if (!kept) W.set({ 基地面積: (drawnArea = d.area) });
         answer("描出基地範圍", [
-          "描出約 " + num(d.area) + " ㎡，已填進試算。樓層照這個形狀示意，不是配置建議。",
+          "約 " +
+            num(d.area) +
+            (kept
+              ? " ㎡。你原本填的是 " + num(typed) + " ㎡，試算先照原本的；謄本面積比描的準。"
+              : " ㎡，已填進開發試算的「基地面積」。"),
+          kept ? '<div class="sbx-btns"><button type="button" class="sbx-btn" id="use-drawn">改用描出的面積</button></div>' : "",
           '<div id="dev-say"><p class="sbx-status">Core 計算中…</p></div>',
-        ]);
-        develop({ params: { 基地面積: d.area }, changes: [], metrics: [] }, ++asked);
+        ].filter(Boolean));
+        if (kept)
+          $("use-drawn").addEventListener("click", function () {
+            W.set({ 基地面積: (drawnArea = d.area) });
+            this.disabled = true;
+            this.textContent = "已改用 " + num(d.area) + " ㎡";
+            develop({ params: {}, changes: [], metrics: [] }, ++asked);
+          });
+        develop({ params: kept ? {} : { 基地面積: d.area }, changes: [], metrics: [] }, ++asked);
         fly({ centre: c, zoom: 17.2, pitch: 58, bearing: -20 });
       }
       renderPlace();
@@ -1820,7 +1883,7 @@
       var saved = readSaved().cases[d.id];
       if (saved && window.CaseBus.readStore().projects[d.id]) {
         window.CaseBus.setActive(d.id);
-        location.assign("index.html");
+        location.assign("overview.html");
       }
     }
   });
@@ -1841,6 +1904,7 @@
       });
   }
   document.addEventListener("home-result", sync);
+  document.addEventListener("home-blank", sync);
   document.addEventListener("home-input", function () {
     renderPrice();
     runScenario(null);

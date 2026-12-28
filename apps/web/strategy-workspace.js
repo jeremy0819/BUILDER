@@ -258,7 +258,7 @@
       tab.addEventListener("click", function () { queue = tab.dataset.queue; tabs.forEach(function (node) { node.setAttribute("aria-selected", String(node === tab)); node.tabIndex = node === tab ? 0 : -1; }); renderQueue(); });
       tab.addEventListener("keydown", function (event) { if (["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) { event.preventDefault(); var next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length-1 : (index + (event.key === "ArrowRight" ? 1 : tabs.length-1)) % tabs.length; tabs[next].focus(); tabs[next].click(); } });
     });
-    window.addEventListener("storage", function (event) { if (!event.key || event.key === "uros.workflow.v1" || event.key === "uros.active_case" || (record && ["uros.profiles." + record.pid, "uros.analysis.inputs." + record.pid].includes(event.key))) loadCase(); });
+    window.addEventListener("storage", function (event) { if (!event.key || event.key === "uros.workflow.v1" || (record && ["uros.profiles." + record.pid, "uros.analysis.inputs." + record.pid].includes(event.key))) loadCase(); });
     window.addEventListener("uros:case-changed", loadCase);
     window.addEventListener("pagehide", function () { guard.invalidate(); if (runtime) runtime.terminate(); });
     loadCase();

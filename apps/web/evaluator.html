@@ -622,10 +622,8 @@ document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{
 (function inheritSite(){
   var rec=null, name="";
   try{
-    var s=UROSSecurity.parseJSON(localStorage.getItem("uros.workflow.v1")||"null");
-    var act=localStorage.getItem("uros.active_case");
-    var pid=(s&&s.projects&&act&&s.projects[act])?act:(s&&s.order&&s.order[0]);
-    if(s&&pid&&s.projects[pid]){ rec=s.projects[pid]; name=(rec.snap&&rec.snap.code_name)||pid; }
+    rec=window.CaseBus.activeRecord();
+    if(rec) name=(rec.snap&&rec.snap.code_name)||rec.pid;
   }catch(e){}
   var bar=document.createElement("div");
   bar.style.cssText="max-width:1100px;margin:10px auto 0;padding:9px 14px;border-radius:10px;font-size:12.5px;line-height:1.6";

@@ -58,7 +58,7 @@ function tile(rgba) {
 const cors = { "access-control-allow-origin": "*" },
   FLAT = tile([128, 40, 0, 255]),
   RED = tile([200, 60, 40, 255]);
-async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed } = {}) {
+async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed, sample = true } = {}) {
   // 每組用自己的瀏覽器：同一個瀏覽器的 3D 頁面共用一個繪圖程序，會互相排隊，慢的主機上一次點擊等過 30 秒。
   const browser = await chromium.launch({
     headless: true,
@@ -163,17 +163,19 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed 
     );
   const said = () => page.locator("#ask-out").innerText();
   await until((d) => d.ready);
+  // 進站是空白的。要驗證計算的各組，先用頁面自己的「範例數字」填滿。
+  if (sample) await page.locator("#btn-sample").click();
   return { context, page, out, errors, map, until, ask, answered, said };
 }
 try {
-  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles };
+  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles, outline };
   const only = process.argv.slice(2); // 本機只想重跑幾組時，把組名接在後面
   for (const name of only) await groups[name]();
   // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
   if (!only.length) {
     await Promise.all([desktop(), offlinePhone(), riskDrill()]);
     await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
-    await Promise.all([marketScenario(), expertReview(), caseFiles()]);
+    await Promise.all([marketScenario(), expertReview(), caseFiles(), outline()]);
   }
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
@@ -225,6 +227,7 @@ async function desktop() {
     (await page.locator('[data-layer="SoilLiquefaction"]').getAttribute("aria-pressed")) === "false",
     "the same layer can be turned off by asking",
   );
+  await page.locator(".lyrs > summary").click();
   await page.locator('[data-layer="PHOTO2"]').click();
   await page.locator('[data-layer="EMAP"]').click();
   await v.until((d) => d.layers.includes("nlsc-EMAP") && !d.layers.includes("nlsc-PHOTO2"));
@@ -350,6 +353,11 @@ async function desktop() {
   await v.until((d) => d.vertices === 4);
   await page.frameLocator("#map-frame").locator("#draw-done").click();
   await v.until((d) => !d.drawing && d.outline && d.outline.length === 4);
+  check(
+    (await page.evaluate(() => Number(HomeWork.form().基地面積))) === 991.74 && (await v.said()).includes("你原本填的是 992 ㎡"),
+    "an area typed by hand is not overwritten by a sketch",
+  );
+  await page.locator("#use-drawn").click();
   const drawn = await page.evaluate(() => Number(HomeWork.form().基地面積));
   check(drawn > 5900 && drawn < 6600, "a drawn outline becomes the site area (" + drawn + " ㎡, about 81 × 77 m)");
   check(
@@ -438,25 +446,35 @@ async function desktop() {
   await v.until((d) => !d.moving && d.point);
   await page.waitForFunction(() => !document.getElementById("btn-go").disabled);
   await page.locator("#btn-go").click();
-  await page.locator("#btn-go").click();
   await page.waitForURL("**/dashboard.html");
   check(
     await page.evaluate(() => {
       const d = JSON.parse(localStorage.getItem("uros.land.v1")),
         ids = Object.keys(d.cases);
       return (
-        ids.length === 1 && ids[0] === localStorage.getItem("uros.active_case") && d.cases[ids[0]].point[0] === 121.5434
+        ids.length === 1 && ids[0] === CaseBus.activePid() && d.cases[ids[0]].point[0] === 121.5434
       );
     }),
     "saving a case remembers its place on this device",
   );
-  await page.goto(origin + "/index.html");
+  await page.goto(origin + "/index.html#entry");
   await v.until((d) => d.ready && !d.moving && d.zoom > 15);
   check(
-    (await page.locator("#pm-resume").isVisible()) &&
-      (await page.locator("#sec-place h1").innerText()).includes("大安區"),
-    "a returning user starts at the case, on its site",
+    (await page.locator("#sec-place h1").innerText()).includes("大安區") &&
+      (await page.locator("#btn-go").innerText()).includes("更新案件"),
+    "editing a saved case starts on its own site",
   );
+  await page.goto(origin + "/index.html");
+  await v.until((d) => d.ready && !d.moving);
+  check(
+    (await v.map((d) => d.zoom < 9 && d.cases === 0 && !d.point)) &&
+      (await page.locator("#sec-place h1").innerText()) === "全台灣" &&
+      (await page.locator("#f-基地面積").inputValue()) === "",
+    "the homepage itself always starts blank, with no earlier case on the map",
+  );
+  await v.ask("我的案件");
+  await v.until((d) => d.cases === 1);
+  check((await v.said()).includes("存有 1 件案件"), "saved cases are pinned on the map only when asked for");
   check(v.errors.length === 0, "no unhandled errors");
   await v.context.browser().close();
 }
@@ -678,13 +696,12 @@ async function consentRoute() {
   check((await rate()) < full, "drawing fewer floors no longer raises the return");
 
   await page.locator("#btn-go").click();
-  await page.locator("#btn-go").click();
   await page.waitForURL("**/dashboard.html");
   check(
     (await page.locator("#site-records").textContent()).includes("門檻 超過四分之三"),
     "the workspace shows the ratio chosen on the homepage",
   );
-  await page.goto(origin + "/index.html");
+  await page.goto(origin + "/index.html#entry");
   await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
   check((await page.locator("#f-consent_route").inputValue()) === "renewal_area", "the route is still there on return");
 
@@ -714,6 +731,7 @@ async function marketScenario() {
   const last = (r) => Math.round(r.years[2].stock);
   await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
 
+  await page.locator("#fold-sim > summary").click();
   await v.ask("桃園市 庫存多少");
   const taoyuan = await core({ area: "68000" });
   await page.waitForFunction(() => /戶預售屋沒賣掉/.test(document.getElementById("ask-out").textContent), null, { timeout: 30000 });
@@ -786,7 +804,7 @@ async function expertReview() {
     for (let d = n; d; d = d.parentElement) if (d.tagName === "DETAILS") d.open = true;
   });
   await page.locator("#f-住宅單價").fill("");
-  await page.waitForFunction(() => /還空著/.test(document.getElementById("prov").textContent), null, { timeout: 60000 });
+  await page.waitForFunction(() => /還差 住宅單價/.test(document.getElementById("need").textContent), null, { timeout: 60000 });
   check(await page.locator("#btn-go").isDisabled(), "an emptied field is not replaced by a default, and cannot be saved");
   await page.locator("#f-住宅單價").fill("66");
   await page.waitForFunction(() => HomeWork.latest() && !document.getElementById("btn-go").disabled, null, { timeout: 60000 });
@@ -855,6 +873,76 @@ async function caseFiles() {
   const left = await page.evaluate((id) => Object.entries(localStorage).filter((e) => e.join().includes(id)).length, pid);
   check(left === 0, "deleting a case also clears its places, deadlines and drafts");
   check(v.errors.length === 0, "no unhandled errors while handling case files");
+  await v.context.browser().close();
+}
+
+// Drawing the site outline: at the all-Taiwan zoom 100 pixels are about 55 km, and nothing told testers to zoom in first.
+async function outline() {
+  const v = await visit({ sample: false }),
+    { page } = v,
+    frame = page.frameLocator("#map-frame"),
+    hint = () => frame.locator("#draw-hint").innerText();
+  const at = async (p) => {
+    const box = await page.locator("#map-frame").boundingBox(),
+      xy = await page.evaluate((q) => document.getElementById("map-frame").contentWindow.landProject(q), p);
+    return [box.x + xy[0], box.y + xy[1]];
+  };
+  const tap = async (p) => page.mouse.click(...(await at(p)));
+  const target = [121.5434, 25.033];
+  await v.ask("房價跌 10%");
+  await v.answered();
+  check(
+    /還差基地面積、容積率、住宅單價、戶數/.test(await v.said()) && (await page.evaluate(() => HomeWork.latest())) === null,
+    "with nothing filled in, a question gets the missing numbers instead of a made-up result",
+  );
+  await page.locator(".draw-why > summary").click();
+  check(
+    /基地面積/.test(await page.locator(".draw-why").innerText()) && /不會影響：容積率、房價和戶數/.test(await page.locator(".draw-why").innerText()),
+    "the page says what an outline changes and what it does not",
+  );
+
+  await page.locator("#draw-site").click();
+  await v.until((d) => d.drawing && !d.moving && d.layers.includes("nlsc-PHOTO2"));
+  check(/先找到你的基地/.test(await hint()), "from far away, drawing first asks for the site");
+  for (let i = 0; i < 5 && (await v.map((d) => d.zoom < 16)); i++) {
+    const zoom = await v.map((d) => d.zoom);
+    await tap(target);
+    await v.until((d) => !d.moving && d.zoom > zoom);
+  }
+  check(await v.map((d) => d.zoom >= 16 && d.vertices === 0), "clicks zoom in until buildings are visible, and add no corners");
+
+  const [w, s, e, n] = [121.5432, 25.0328, 121.5436, 25.0332];
+  for (const p of [[w, s], [e, s], [e, n], [w, n]]) {
+    await tap(p);
+    await page.waitForTimeout(350);
+  }
+  await v.until((d) => d.vertices === 4);
+  const size = async () => Number((await hint()).match(/約 ([\d,]+) ㎡/)[1].replace(/,/g, ""));
+  const first = await size();
+  check(/坪/.test(await hint()) && first > 1650 && first < 1900, "the size is shown in ㎡ and 坪 while drawing (" + first + ")");
+  await page.mouse.move(...(await at([e, n])));
+  await page.mouse.down();
+  await page.mouse.move(...(await at([e + 0.0001, n + 0.0001])), { steps: 6 });
+  await page.mouse.up();
+  check((await size()) > first * 1.1 && (await v.map((d) => d.vertices)) === 4, "a corner can be dragged without adding another");
+  await tap([w, s]);
+  await v.until((d) => !d.drawing && d.outline && d.outline.length === 4);
+  check(
+    Number(await page.locator("#f-基地面積").inputValue()) > first && /還差容積率、住宅單價、戶數/.test(await v.said()),
+    "closing on the first corner fills the site area and says what is still missing",
+  );
+  await v.until((d) => !d.layers.includes("nlsc-PHOTO2") && d.siteShown && !d.plan);
+  check(true, "the aerial photo is only borrowed while drawing, and the outline stays on the map before anything is calculated");
+
+  await page.locator("#draw-site").click();
+  await v.until((d) => d.drawing && !d.moving && d.vertices === 4);
+  check(true, "drawing again starts from the earlier shape");
+  const kept = await page.locator("#f-基地面積").inputValue();
+  await frame.locator("#draw-clear").click();
+  await frame.locator("#draw-cancel").click();
+  await v.until((d) => !d.drawing && d.outline && d.outline.length === 4);
+  check((await page.locator("#f-基地面積").inputValue()) === kept, "cancelling keeps the earlier outline and area");
+  check(v.errors.length === 0, "no unhandled errors while drawing");
   await v.context.browser().close();
 }
 
@@ -986,7 +1074,7 @@ async function riskDrill() {
 async function savedCase() {
   const v = await visit(),
     { page } = v;
-  await page.locator("#btn-demo").click();
+  await page.evaluate(() => document.getElementById("btn-demo").click()); // 按鈕收在選單裡，verify_home 會照畫面點
   await page.waitForURL("**/dashboard.html");
   const before = await page.evaluate(() => {
     const store = CaseBus.readStore(),
@@ -995,14 +1083,13 @@ async function savedCase() {
     return { pid, engine: store.projects[pid].engine };
   });
   assert.ok(before.engine.owners.length > 0);
-  await page.goto(origin + "/index.html");
+  await page.goto(origin + "/index.html#entry");
   await v.until((d) => d.ready); // 地圖第一次繪製會卡住頁面，等它好了再點
   await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
   check(
     (await page.evaluate(() => JSON.stringify(HomeWork.latest().engine))) === JSON.stringify(before.engine),
     "opening a saved case recalculates exactly what was saved",
   );
-  await page.locator("#edit-case").click();
   await page.locator("#f-住宅單價").fill("88");
   await page.waitForFunction(
     () =>

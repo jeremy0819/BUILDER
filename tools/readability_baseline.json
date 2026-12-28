@@ -16,8 +16,8 @@
   "swallowed_errors": 1
  },
  "apps/web/dashboard.html": {
-  "long_lines": 16,
-  "swallowed_errors": 14
+  "long_lines": 5,
+  "swallowed_errors": 12
  },
  "apps/web/data-notices.css": {
   "long_lines": 2
@@ -45,17 +45,13 @@
   "long_lines": 5,
   "swallowed_errors": 2
  },
- "apps/web/home-onboarding.css": {
-  "long_lines": 1
- },
  "apps/web/home-onboarding.js": {
-  "long_lines": 5
+  "long_lines": 4
  },
  "apps/web/home-sandbox.css": {
   "long_lines": 6
  },
  "apps/web/index.html": {
-  "long_lines": 8,
   "swallowed_errors": 1
  },
  "apps/web/land-map.css": {
@@ -86,7 +82,7 @@
  },
  "apps/web/os-simulator.html": {
   "long_lines": 6,
-  "swallowed_errors": 5
+  "swallowed_errors": 4
  },
  "apps/web/os-unified.css": {
   "long_lines": 1
@@ -170,9 +166,6 @@
  "tests/web/test_development_intake.mjs": {
   "long_lines": 2
  },
- "tests/web/test_home_onboarding.mjs": {
-  "long_lines": 1
- },
  "tests/web/test_land_map.mjs": {
   "long_lines": 3
  },
@@ -195,7 +188,7 @@
   "long_lines": 13
  },
  "tools/browser/verify.mjs": {
-  "long_lines": 22
+  "long_lines": 21
  },
  "tools/browser/verify_city_context.mjs": {
   "long_lines": 5
@@ -204,7 +197,7 @@
   "long_lines": 9
  },
  "tools/browser/verify_home.mjs": {
-  "long_lines": 15
+  "long_lines": 13
  },
  "tools/browser/verify_pages.mjs": {
   "long_lines": 12

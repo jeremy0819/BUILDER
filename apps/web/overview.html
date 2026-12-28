@@ -16,8 +16,8 @@
 </head>
 <body class="pm-overview-page">
   <main>
-    <header><strong>BUILDER / 案件總覽</strong><nav aria-label="主導覽"><a href="index.html">首頁</a><a href="executive-dashboard.html">主管 Dashboard</a><a href="workspace.html#cases">我的案件</a><a href="dashboard.html">基地與量體</a><a href="meeting.html">會議摘要</a></nav></header>
-    <section class="pm-overview" id="overview-empty" hidden><span class="pm-kicker">PROJECTS</span><h1>尚未選擇案件</h1><p>先建立或匯入案件，便能在這裡看到已保存的數字與下一步。</p><a class="pm-primary" href="index.html?new=1#entry">快速評估 →</a></section>
+    <header><strong>BUILDER / 案件總覽</strong><nav aria-label="主導覽"><a href="index.html">首頁</a><a href="executive-dashboard.html">多案比較</a><a href="workspace.html#cases">匯入與匯出</a><a href="meeting.html">會議摘要</a></nav></header>
+    <section class="pm-overview" id="overview-empty" hidden><h1>還沒打開案件</h1><p id="overview-empty-text">從下面選一件，或從一塊新的地開始。</p><a class="pm-primary" href="index.html?new=1#entry">從新的地開始 →</a></section>
     <section class="pm-overview" id="overview-case" hidden aria-label="作用中案件總覽">
       <span class="pm-kicker">目前案件</span><h1 id="overview-name"></h1><div class="pm-meta" id="overview-stage"></div>
       <div class="pm-facts"><div><small>同意紀錄 · 戶數</small><strong id="overview-consent"></strong><span id="overview-consent-source"></span></div><div><small>全案投報率 · Core 快照</small><strong id="overview-return"></strong></div><div><small>共同負擔比 · Core 快照</small><strong id="overview-cost"></strong></div></div>
@@ -28,7 +28,7 @@
         <div class="pulse-columns"><div><h3>變更紀錄</h3><ul id="pulse-feed" class="pulse-list"></ul></div><div><h3>阻塞任務</h3><ul id="pulse-blockers" class="pulse-list"></ul></div></div>
         <p class="pm-mini">變更來自已儲存的 Activity、同意、階段與決策紀錄；沒有紀錄的操作不列入。阻塞由任務狀態人工登錄。</p>
       </section>
-      <div class="pm-next"><div><span class="pm-kicker">NEXT ACTION</span><p id="overview-next"></p></div><a class="pm-primary" id="overview-go" href="dashboard.html">開始工作 →</a></div>
+      <div class="pm-next"><div><span class="pm-kicker">NEXT ACTION</span><p id="overview-next"></p></div><a class="pm-primary" id="overview-go" href="dashboard.html">開始工作 →</a><a class="pm-secondary" id="overview-edit" href="index.html#entry">調整試算條件</a></div>
       <section class="pulse-actions" aria-labelledby="pulse-actions-title"><div class="pulse-head"><h2 id="pulse-actions-title">下一步任務</h2><a href="os-simulator.html#workflow-task">管理任務 →</a></div><ul id="pulse-actions" class="pulse-list"></ul></section>
       <section class="data-status" aria-labelledby="data-status-title"><div class="pulse-head"><div><span class="pm-kicker">DATA STATUS</span><h2 id="data-status-title">資料狀態</h2></div></div><details><summary>查看來源、日期與資料缺口</summary><p class="pm-mini">逐項顯示已輸入資料、紀錄來源與可追溯日期。「已輸入」不代表外部資料已驗證；未記錄日期時不推定新鮮度。</p><div class="data-status-scroll"><table><thead><tr><th scope="col">項目</th><th scope="col">案件值／涵蓋</th><th scope="col">狀態</th><th scope="col">來源</th><th scope="col">查核／事件日期</th></tr></thead><tbody id="data-status-rows"></tbody></table></div></details></section>
       <details class="evidence-panel" id="evidence-panel"><summary>證據紀錄 <span id="evidence-count">0 筆</span></summary>

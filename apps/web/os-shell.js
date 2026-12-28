@@ -37,7 +37,8 @@
     if (!root.CaseBus || !root.CaseBus.readStore) return '<option>尚無案件</option>';
     var store;
     try { store = root.CaseBus.readStore(); } catch (e) { return '<option>案件資料無法讀取</option>'; }
-    return (store.order || []).filter(function (pid) { return store.projects && store.projects[pid]; }).map(function (pid) {
+    var blank = active || !(store.order || []).length ? "" : '<option value="">選擇案件…</option>';
+    return blank + (store.order || []).filter(function (pid) { return store.projects && store.projects[pid]; }).map(function (pid) {
       var rec = store.projects[pid], snap = rec.snap || {};
       return '<option value="' + esc(pid) + '"' + (pid === active ? " selected" : "") + '>'
         + esc(snap.code_name || pid) + (rec.demo ? "（示範）" : "") + "</option>";

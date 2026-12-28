@@ -381,7 +381,8 @@
   }
   function renderMarket() {
     $("sec-market").innerHTML =
-      '<h2 class="sbx-h1">房市與政策</h2><div id="market-sim"></div><h3 class="sbx-h2">房市趨勢</h3>' +
+      '<h2 class="sbx-h1">房市</h2><details class="sbx-fold" id="fold-sim"><summary>這一區的市況模擬</summary><div id="market-sim"></div></details>' +
+      '<details class="sbx-fold" id="fold-trend"><summary>全國趨勢與政策</summary>' +
       (M
         ? '<p class="sbx-note">全國統計，資料至 ' +
           esc(M.as_of) +
@@ -400,7 +401,8 @@
             );
           }).join("") +
           "</ul>"
-        : '<p class="sbx-warn">房市資料沒有載入，請重新整理。</p>');
+        : '<p class="sbx-warn">房市資料沒有載入，請重新整理。</p>') +
+      "</details>";
     bindTopics($("sec-market"));
   }
   function bindTopics(root) {
@@ -1304,8 +1306,6 @@
     }
   });
 
-  // 已有案件的人需要四步的連結；草稿階段先收起來。
-  $("steps-box").open = !!(window.CaseBus && window.CaseBus.activeRecord());
   renderMarket();
   window.HomeDesk = {
     esc: esc,

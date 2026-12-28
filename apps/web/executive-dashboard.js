@@ -101,7 +101,7 @@
   }
   async function load(){
     var ticket=++epoch;selected=$('executive-case').value;var rec=records.projects[selected];
-    report=null;day=null;$('executive-content').hidden=true;$('executive-empty').hidden=!!rec;if(!rec){status('尚無案件');return;}
+    report=null;day=null;$('executive-content').hidden=true;$('executive-empty').hidden=!!rec||!!records.order.length;if(!rec){status(records.order.length?'請先選一件案件':'尚無案件');return;}
     $('executive-query').querySelector('button').disabled=true;status('讀取案件歷史…');
     try{
       historyError='';var data;
@@ -121,7 +121,7 @@
   }
   function init(){
     try{records=bus.readStore();}catch(e){status('案件儲存無法讀取',true);return;}
-    $('executive-case').innerHTML=records.order.filter(function(pid){return records.projects[pid];}).map(function(pid){var r=records.projects[pid];return '<option value="'+esc(pid)+'">'+esc((r.snap||{}).code_name||pid)+(r.demo?'（示範）':'')+'</option>';}).join('');
+    $('executive-case').innerHTML='<option value="">選擇案件…</option>'+records.order.filter(function(pid){return records.projects[pid];}).map(function(pid){var r=records.projects[pid];return '<option value="'+esc(pid)+'">'+esc((r.snap||{}).code_name||pid)+(r.demo?'（示範）':'')+'</option>';}).join('');
     $('executive-case').value=selected&&records.projects[selected]?selected:bus.activePid()||'';
     load();
   }

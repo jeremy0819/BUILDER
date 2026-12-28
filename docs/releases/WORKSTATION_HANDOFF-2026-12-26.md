@@ -19,8 +19,9 @@
 | `main` `43feb67` | Core 0.7.2 危老獎勵表、分區與計畫範圍自動判斷（E16、E17）、被守衛擋掉的路段行情、CI 逾時修正 | 2026-12-27 經使用者同意合併，main 的 CI 與網站部署都成功 |
 | 同上 | Core 0.8.0：容積移轉費用、送審口徑的共同負擔、首頁預設量體、防災都更（E18–E20） | 同上 |
 | `main` `3b49c2c` | 首頁「市況模擬」：庫存、推案、銷售與房價的三年推算 | 2026-12-27 經使用者同意合併，main 的 CI 與網站部署都成功 |
-| `claude/expert-review` | Core 0.9.0 與十二種專業角色測試後的修正（審查文件 E21–E30、§5 待決事項） | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| `main` `9909c18` | Core 0.9.0 與十二種專業角色測試後的修正（審查文件 E21–E30、§5 待決事項） | 2026-12-28 經使用者同意合併，main 的 CI 成功；**網站部署在 GitHub 端失敗**（找不到剛上傳的成品），要在 Actions 按「Re-run failed jobs」 |
+| `claude/clean-start` | 測試人員回報後的修正：進站空白、首頁精簡、重做描基地範圍（審查文件 E31–E35） | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/expert-review`、`claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；

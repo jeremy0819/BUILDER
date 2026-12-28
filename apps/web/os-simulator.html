@@ -1181,13 +1181,7 @@ function hasBridgeCase(){
 
 /* ── 承接①②的真實案件：直接讀工作區作用中案件（不必先設 bridge）── */
 function activeCaseRec(){
-  try{
-    const s=JSON.parse(localStorage.getItem("uros.workflow.v1")||"null");
-    if(!s||!s.projects) return null;
-    let act=null; try{act=localStorage.getItem("uros.active_case")}catch(e){}
-    const pid=(s.projects[act]?act:(s.order||[])[0]); if(!pid) return null;
-    return Object.assign({pid}, s.projects[pid]);
-  }catch(e){ return null; }
+  try{ return CaseBus.activeRecord(); }catch(e){ return null; }
 }
 
 /* 由案件的 Core 實算結果組出 scenOverride——沙盤財務改吃「這個案子的真實數字」，

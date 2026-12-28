@@ -153,7 +153,7 @@
         if (file.size > LIMIT) throw new Error("檔案超過 32 MB 限制");
         var doc = validate(root.UROSSecurity.parseJSON(await file.text(), LIMIT));
         if (!confirm("還原此 BUILDER 備份？現有案件不會被覆蓋。")) return;
-        await restore(doc); location.href = "index.html";
+        await restore(doc); location.href = "overview.html";   // 首頁一律空白，還原後直接列出案件
       } catch (e) { document.getElementById("backup-status").textContent = "還原未完成：" + e.message; }
       finally { event.target.value = ""; }
     });

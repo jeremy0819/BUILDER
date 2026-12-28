@@ -36,30 +36,7 @@
       node.innerHTML = icon(node.getAttribute("data-home-icon"));
     });
   }
-  function model(options) {
-    options = options || {};
-    var phase = options.phase || "input", current = phase === "save" ? 3 : phase === "review" && options.computed ? 2 : 1;
-    return {
-      hidden: !!options.editing,
-      current: current,
-      steps: [
-        {state: current === 1 ? "current" : "complete", text: current === 1 ? "編輯中" : "已填寫"},
-        {state: !options.computed && current === 3 ? "skipped" : current === 2 ? "current" : current > 2 ? "complete" : "pending", text: !options.computed ? "尚未計算" : current === 2 ? "本次 Core 結果" : current > 2 ? "已檢視" : "待檢視"},
-        {state: current === 3 ? "current" : "pending", text: current === 3 ? "正在儲存" : options.unavailable ? "可先儲存輸入" : "待確認"}
-      ]
-    };
-  }
-  function render(host, options) {
-    var view = model(options);
-    host.hidden = view.hidden;
-    host.querySelectorAll("[data-entry-step]").forEach(function (node, i) {
-      node.dataset.state = view.steps[i].state;
-      if (i + 1 === view.current) node.setAttribute("aria-current", "step");
-      else node.removeAttribute("aria-current");
-      node.querySelector(".entry-step-status").textContent = view.steps[i].text;
-    });
-  }
-  var api = {icon: icon, mountIcons: mountIcons, model: model, render: render};
+  var api = {icon: icon, mountIcons: mountIcons};
   root.HomeOnboarding = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

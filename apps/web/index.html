@@ -16,8 +16,7 @@
    兩條紀律（未鬆動）：
      · 本頁零公式：所有數字都來自 core-runtime（Pyodide 跑同一份 core/redcf）。
        核心還沒就緒時顯示「計算中」，**絕不先給一個估算值頂著**。
-     · 四步連動由 case-bus.js 提供：同一份 engine 輸入、同一份 Core result，
-       四步各自 verbatim 取用。UI 不得自行換算。 */
+     · 進站一律空白；四個數字填齊才計算，沒填的不用預設值代替。 */
 :root{
   --bg:#0a0d12; --panel:#11161d; --panel2:#0d1117; --line:#1f2833; --line2:#2a3644;
   --ink:#dce6ec; --mute:#6d7c88; --dim:#43505a;
@@ -95,23 +94,6 @@ details.adv .q input{font-size:14px}
   border-radius:8px;padding:10px 16px;cursor:pointer;font-size:12.5px;font-family:var(--sans)}
 .cta .ghost:hover{border-color:var(--strand-dim);color:var(--strand)}
 
-/* ── 四步連動帶 ──────────────────────────────────────── */
-.sect{font-family:var(--mono);font-size:10.5px;letter-spacing:.28em;color:var(--dim);
-  text-transform:uppercase;margin:32px 0 12px;display:flex;align-items:center;gap:12px}
-.sect::after{content:"";flex:1;height:1px;background:var(--line)}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:12px}
-.step{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:12px;
-  padding:13px 15px;color:var(--ink);transition:border-color .12s,transform .12s}
-.step:hover{border-color:var(--strand-dim);transform:translateY(-2px)}
-.step .sh{display:flex;align-items:baseline;gap:7px}
-.step .sn{font-family:var(--mono);font-size:11px;color:var(--strand);letter-spacing:.1em}
-.step .st{font-weight:750;font-size:14.5px}
-.step dl{margin:9px 0 0;display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:baseline}
-.step dt{font-size:11px;color:var(--mute)}
-.step dd{margin:0;font-family:var(--mono);font-size:12.5px;text-align:right}
-.step dd.na{color:var(--dim)}
-.step .src{margin-top:8px;font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--dim)}
-
 .prov{margin-top:12px;font-family:var(--mono);font-size:10px;color:var(--dim);line-height:1.7}
 .prov b{color:var(--mute);font-weight:400}
 
@@ -122,14 +104,13 @@ details.adv .q input{font-size:14px}
 @media(max-width:560px){
   .q .hint{font-size:12px;min-height:0}
   .q label{font-size:13px}
-  .q .u,.rcell .rl,.rcell .rn,.step dt{font-size:11.5px}
+  .q .u,.rcell .rl,.rcell .rn{font-size:11.5px}
   .prov{font-size:12px}
   .chip{font-size:11px;padding:5px 11px}
   /* 觸控目標 44px；輸入框 16px 以免 iOS Safari 自動放大整頁 */
   .q input{min-height:44px;font-size:16px}
   .seg button,.cta button.go,.cta .ghost{min-height:44px}
   details.adv>summary{min-height:44px;display:flex;align-items:center}
-  .step{padding:15px 16px}
   /* 其餘按鈕一律 44px；行內文字連結不適用（WCAG 2.5.8 豁免句中連結） */
   button:not(.ghost):not(.go){min-height:44px}
 }
@@ -152,25 +133,24 @@ details.adv .q input{font-size:14px}
   <details class="sbx-menu" id="more-menu">
     <summary>更多</summary>
     <div class="sbx-menu-body">
-      <section><h2>案件</h2><ul>
-        <li><a href="overview.html">案件總覽</a></li>
-        <li><a href="workspace.html">案件工作區<small>多案列表、匯入與匯出</small></a></li>
-        <li><a href="dashboard.html">基地與量體<small>逐層樓板與產權清冊</small></a></li>
-        <li><a href="executive-dashboard.html">主管 Dashboard</a></li>
-      </ul></section>
-      <section><h2>工具</h2><ul>
-        <li><a href="evaluator.html">坪效與投報試算<small>教學示意，另可匯入 Core JSON</small></a></li>
-        <li><a href="city-context-lab.html">合成街廓完整檢視<small>圖層、動線與防災</small></a></li>
+      <ul>
+        <li><a href="overview.html">案件總覽<small>打開存過的案件</small></a></li>
+        <li><a href="executive-dashboard.html">多案比較</a></li>
+        <li><a href="workspace.html">匯入與匯出</a></li>
+        <li><button type="button" id="forget-all">清除這台裝置的資料<small>換人使用前按這裡</small></button></li>
+      </ul>
+      <details class="sbx-old"><summary>舊版與教學</summary><ul>
+        <li><button type="button" id="btn-demo">載入示範案件</button></li>
+        <li><a href="evaluator.html">坪效與投報試算<small>教學示意</small></a></li>
+        <li><a href="city-context-lab.html">合成街廓</a></li>
         <li><a href="https://claude.ai/artifact/YEM9AHxjfc1mSkHV8nzyVj" target="_blank" rel="noopener">城市更新教學沙盒 ↗<small>教學公式，與 Core 不同時以 Core 為準</small></a></li>
         <li><a href="https://builder-9sczgrez3a3qsbmkebd6ey.streamlit.app/" target="_blank" rel="noopener">RE-DCF 精確計算 ↗<small>外部伺服器：在該網站輸入或上傳的資料會送往其伺服器</small></a></li>
-      </ul></section>
-      <section><h2>閱讀</h2><ul>
-        <li><a href="guide.html">都更 11 關指南</a></li>
+        <li><a href="simulator.html">整合策略沙盤<small>V4 封版保留</small></a></li>
+        <li><a href="guide.html">都更流程指南</a></li>
         <li><a href="whitepaper.html">整合開發總論</a></li>
         <li><a href="briefing.html">住戶說明會簡報</a></li>
-        <li><a href="simulator.html">整合策略沙盤<small>V4 封版保留</small></a></li>
         <li><a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener">程式庫 ↗</a></li>
-      </ul></section>
+      </ul></details>
       <div class="sbx-menu-foot">
         <button type="button" class="sbx-btn" id="theme-toggle">切換淺色</button>
         <details class="pm-model-info" id="model-info"><summary><span id="model-status">模型啟動中</span>，<span id="save-status">尚未儲存案件</span></summary><div class="stats">
@@ -198,31 +178,19 @@ details.adv .q input{font-size:14px}
   <section class="desk-sec" id="sec-dev" aria-label="開發試算">
 <div class="wrap">
 
-  <div class="hero"><h2>開發試算</h2><a class="home-command" id="hero-overview" href="overview.html" hidden><span data-home-icon="folder" aria-hidden="true"></span>案件總覽</a></div>
-  <section class="pm-resume" id="pm-resume" hidden aria-label="繼續案件">
-    <span class="pm-kicker">繼續上次工作</span><h2 id="pm-case-name"></h2><div class="pm-meta" id="pm-case-stage"></div>
-    <div class="pm-facts"><div><small>同意進度</small><strong id="pm-consent"></strong><span id="pm-consent-source"></span></div><div><small>全案投報率 · Core 快照</small><strong id="pm-return"></strong></div><div><small>共同負擔比 · Core 快照</small><strong id="pm-cost"></strong></div></div>
-    <div class="pm-next"><div><span class="pm-kicker">下一步</span><p id="pm-next-text"></p></div><a class="pm-primary home-command" id="pm-next-link" href="dashboard.html">繼續處理<span data-home-icon="arrow" aria-hidden="true"></span></a></div>
-    <ul class="pm-issues" id="pm-issues"></ul><div class="pm-actions"><a class="pm-secondary" href="workspace.html#cases"><span data-home-icon="folder" aria-hidden="true"></span>其他案件</a><button class="pm-secondary-button" type="button" id="new-case"><span data-home-icon="plus" aria-hidden="true"></span>建立新案件</button><button class="pm-secondary-button" type="button" id="edit-case"><span data-home-icon="pencil" aria-hidden="true"></span>調整目前案件輸入</button></div>
-  </section>
-
-  <!-- ① 開場：問四個你一定知道的數字 -->
+  <div class="hero"><h2 id="start-title">開發試算</h2></div>
+  <!-- 每次進站都從空白開始。存過的案件只給入口，不直接顯示內容。 -->
+  <p class="saved-line" id="saved-line" hidden></p>
+  <p class="sbx-warn" id="store-note" hidden></p>
   <section class="start" id="entry">
-    <div class="entry-progress" id="entry-progress" aria-labelledby="entry-progress-title">
-      <h3 id="entry-progress-title">新增案件</h3>
-      <ol aria-label="建案步驟">
-        <li data-entry-step="1" data-state="current" aria-current="step"><span class="entry-step-number" aria-hidden="true">1</span><span class="entry-step-label">填寫條件<span class="entry-step-status">編輯中</span></span></li>
-        <li data-entry-step="2" data-state="pending"><span class="entry-step-number" aria-hidden="true">2</span><span class="entry-step-label">檢視初評<span class="entry-step-status">尚未計算</span></span></li>
-        <li data-entry-step="3" data-state="pending"><span class="entry-step-number" aria-hidden="true">3</span><span class="entry-step-label">儲存案件<span class="entry-step-status">待確認</span></span></li>
-      </ol>
-    </div>
-    <h2 id="start-title">先快速判斷這塊地值不值得研究</h2>
-    <p class="sub" id="start-sub">填四個已知條件，先看 Core 的初步結果；決定保留時再儲存為案件。</p>
+    <p class="sub" id="start-sub">填四個數字就會算。</p>
 
     <div class="qgrid" id="q-basic"></div>
 
+    <div class="need" id="need" role="status"></div>
+
     <details class="adv">
-      <summary>其他條件與預設值</summary>
+      <summary>其他條件（已有預設值）</summary>
       <div class="seg" role="group" aria-label="案件類型">
         <button type="button" data-seg="case_type" data-val="urban_renewal" aria-pressed="true">都市更新</button>
         <button type="button" data-seg="case_type" data-val="danger_building" aria-pressed="false">危老重建</button>
@@ -240,9 +208,10 @@ details.adv .q input{font-size:14px}
       <div class="qgrid" id="q-adv"></div>
     </details>
 
-    <!-- Core 即時讀數：這一區的每個數字都由 core/redcf 產出 -->
+    <!-- 四個數字填齊才出現。這一區的每個數字都由 core/redcf 產出 -->
+    <div id="results" hidden>
     <div class="readout">
-      <div class="rhead"><span class="home-command"><span data-home-icon="chart" aria-hidden="true"></span>Core 即時試算</span><span class="st" id="ro-status">計算核心啟動中…</span></div>
+      <div class="rhead"><span class="home-command"><span data-home-icon="chart" aria-hidden="true"></span>試算結果</span><span class="st" id="ro-status">計算核心啟動中…</span></div>
       <div class="rgrid" id="ro-grid"></div>
     </div>
 
@@ -257,23 +226,16 @@ details.adv .q input{font-size:14px}
     <div class="q case-name"><label for="case-name">案件名稱</label>
       <div class="hint">存檔後靠它分辨是哪塊地。留空就用淡色字的名稱。</div>
       <div class="row"><input id="case-name" type="text" maxlength="40" autocomplete="off" placeholder="我的案件"></div></div>
-    <p class="sbx-warn" id="store-note" hidden></p>
     <div class="cta">
-      <button class="go" id="btn-go" disabled><span data-home-icon="chart" id="btn-go-icon" aria-hidden="true"></span><span id="btn-go-label">快速評估 →</span></button>
-      <button class="ghost" id="btn-demo"><span data-home-icon="play" aria-hidden="true"></span>先看一個示範案</button>
-      <button class="ghost" id="btn-reset"><span data-home-icon="reset" aria-hidden="true"></span>回到預設值</button>
+      <button class="go" id="btn-go" disabled><span data-home-icon="plus" id="btn-go-icon" aria-hidden="true"></span><span id="btn-go-label">儲存為案件</span></button>
+      <button class="ghost" id="btn-reset"><span data-home-icon="reset" aria-hidden="true"></span><span id="btn-reset-label">清空重填</span></button>
+    </div>
     </div>
     <div class="prov" id="prov" role="status" aria-live="polite"></div>
   </section>
 
   <section class="drill" id="drill" aria-label="風險演練"></section>
 
-  <!-- 四步連動帶：同一份 result，四步各自 verbatim 取用 -->
-  <details class="steps-box" id="steps-box">
-    <summary id="steps-heading">建案後的四步工作</summary>
-    <div class="steps" id="steps"></div>
-    <p class="prov" id="steps-note">取不到的數字顯示「—」，介面不會自己算一個。</p>
-  </details>
 </div>
   </section>
   <section class="desk-sec" id="sec-market" aria-label="房市與政策"></section>
@@ -319,7 +281,13 @@ details.adv .q input{font-size:14px}
     {k:"return_rate",          l:"全案投報率", u:"",    fmt:"pct",  note:"地主分回÷共同負擔，稅前。不是建商利潤，也不是 IRR"}
   ];
 
-  var 表單 = B.defaults();
+  /* 四個基本數字一開始是空的：預設值看起來像上一個人留下的資料。 */
+  function 空白表單(){
+    var f = B.defaults();
+    B.BASIC.forEach(function(b){ f[b.k] = ""; });
+    return f;
+  }
+  var 表單 = 空白表單();
   /* 原輸入＝既有案件的完整計算輸入；動過＝使用者這次改過的欄位。沒動過的不得改寫。 */
   var 原輸入 = null, 動過 = {}, 舊預設 = [];   // 舊預設＝存檔時還沒改過的欄位
   function 記動過(fields){ Object.keys(fields).forEach(function(k){ 動過[k] = true; }); }
@@ -327,10 +295,9 @@ details.adv .q input{font-size:14px}
     var form = Object.assign({}, 表單, fields), keys = Object.keys(Object.assign({}, 動過, fields));
     return 原輸入 ? B.editEngine(原輸入, form, keys) : B.buildEngine(form);
   }
-  var RT = null, 就緒 = false, 失敗 = false, 最新 = null, 目前pid = null, 忙 = false, 等待 = false, 快速已看 = false;
+  var RT = null, 就緒 = false, 失敗 = false, 最新 = null, 目前pid = null, 忙 = false, 等待 = false;
   var Home = window.HomeOnboarding;
   Home.mountIcons(document);
-  function 建案步驟(phase){ Home.render($("entry-progress"), {editing:!!目前pid, phase:phase||(快速已看?"review":"input"), computed:!!(最新&&/^sha256:/.test(最新.input_hash)), unavailable:失敗||就緒&&!最新}); }
   function 主動作(label, icon){ $("btn-go-label").textContent=label;$("btn-go-icon").innerHTML=Home.icon(icon||"arrow"); }
 
   function fmtNum(v){ return v==null ? null : Number(v).toLocaleString("en-US",{maximumFractionDigits:0}); }
@@ -344,6 +311,7 @@ details.adv .q input{font-size:14px}
     return '<div class="q"><label for="f-'+f.k+'">'+f.label+'</label>'
       + '<div class="hint">'+f.ask+'</div>'
       + '<div class="row"><input id="f-'+f.k+'" type="number" step="'+(f.step||1)+'" value="'+esc(v)+'" '
+      + (B.BASIC.indexOf(f) >= 0 ? 'placeholder="例如 '+f.def+'" ' : "")
       + 'aria-label="'+f.label+(f.unit?("（"+f.unit+"）"):"")+'">'
       + (f.unit ? '<span class="u">'+f.unit+'</span>' : '') + '</div></div>';
   }
@@ -483,15 +451,22 @@ details.adv .q input{font-size:14px}
     $("model-status").textContent = 好 ? "模型就緒" : 失敗 ? "模型暫時無法使用" : "模型啟動中";
   }
 
-  /* 清空的欄位不能偷偷換成預設值去算，更不能存進案件。本來就可以留空的欄位除外。 */
+  /* 沒填的欄位不能偷偷換成預設值去算，更不能存進案件。本來就可以留空的欄位除外。 */
   function 空欄(fields){
     var form = Object.assign({}, 表單, fields);
-    return B.FIELDS.filter(function(f){ return f.def !== null && 動過[f.k] && String(form[f.k]).trim() === ""; });
+    return B.FIELDS.filter(function(f){
+      return f.def !== null && (動過[f.k] || (!原輸入 && B.BASIC.indexOf(f) >= 0)) && String(form[f.k]).trim() === "";
+    });
+  }
+  function 欄名(f){ return B.BASIC.indexOf(f) >= 0 ? f.k : f.label; }
+  function 缺說明(fields){
+    var 缺 = 空欄(fields);
+    return 缺.length ? "還差" + 缺.map(欄名).join("、") + "，填好才會計算" : "";
   }
   /* 樓層沒改過就請 Core 依容積推；使用者填了，或是既有案件，就照原樣。 */
   function 備輸入(fields){
-    var own = Object.assign({}, fields), 缺 = 空欄(fields);
-    if(缺.length) return Promise.reject(new Error("「" + 缺.map(function(f){ return f.label; }).join("」「") + "」還空著，填好才會計算"));
+    var own = Object.assign({}, fields), 缺 = 缺說明(fields);
+    if(缺) return Promise.reject(new Error(缺));
     if(原輸入 || 動過.地上樓層 || own.地上樓層 != null) return Promise.resolve({engine: 組輸入(own)});
     return RT.fitFloors(組輸入(Object.assign({}, own, {地上樓層: 1}))).then(function(m){
       var n = Math.max(1, m.floors);
@@ -501,10 +476,29 @@ details.adv .q input{font-size:14px}
 
   var 排程試算 = window.coreDebounce(function(){ 試算(); }, 260);
   var 輸入序 = 0;
-  function 輸入失效(){ 輸入序++; 最新=null; document.dispatchEvent(new Event("home-input")); 快速已看=false; if(就緒)$("btn-go").disabled=true; if(!目前pid)主動作(失敗?"先儲存輸入（數字稍後補算）→":"快速評估 →",失敗?"plus":"chart"); 建案步驟();畫讀數(null); 畫四步(); $("prov").textContent="輸入已變更，尚未取得本次 Core 結果。"; }
+  function 輸入失效(){ 輸入序++; 最新=null; document.dispatchEvent(new Event("home-input")); if(就緒)$("btn-go").disabled=true; if(!目前pid)主動作(失敗?"先儲存輸入（數字稍後補算）":"儲存為案件","plus"); }
+
+  /* 四個數字填齊之前只說還差哪幾個，不擺一排空的結果。 */
+  function 畫缺(){
+    var 缺 = 空欄({}), host = $("need");
+    $("results").hidden = $("drill").hidden = 缺.length > 0;
+    host.innerHTML = !缺.length ? "" : "還差 <b>" + 缺.map(欄名).map(esc).join("、") + "</b>。"
+      + (原輸入 ? "" : '<button type="button" class="link" id="btn-sample">先用範例數字看看</button>');
+    if($("btn-sample")) $("btn-sample").addEventListener("click", function(){
+      /* 範例不算使用者填的，結果下方會列成「還是預設值」。 */
+      空欄({}).forEach(function(f){ 表單[f.k] = f.def; delete 動過[f.k]; });
+      輸入失效(); 畫表單(); 試算();
+    });
+    return 缺.length > 0;
+  }
 
   function 試算(){
-    if(!RT || !就緒){ 畫讀數(null); return; }
+    if(畫缺()){
+      $("prov").textContent = ""; $("btn-go").disabled = true;
+      document.dispatchEvent(new Event("home-blank"));
+      return;
+    }
+    if(!RT || !就緒){ 畫讀數(null); $("btn-go").disabled = !失敗; return; }   // 核心壞了仍可先存填好的數字
     if(忙){ 等待 = true; return; }
     忙 = true;
     var eng, token=輸入序;
@@ -517,7 +511,6 @@ details.adv .q input{font-size:14px}
       最新 = {engine: eng, result: r.result || {}, input_hash: r.input_hash || "", cashflow:r.cashflow||null,
         consent: r.consent || null, consent_route: 表單.consent_route};
       狀態("Core " + (最新.result.core_version || "") + " 就緒", true);
-      建案步驟();
       畫讀數(最新.result);
       畫前提(最新.result);
       畫送審(r.review);
@@ -527,7 +520,6 @@ details.adv .q input{font-size:14px}
       $("prov").innerHTML = '<b>溯源</b> input_hash '
         + (最新.input_hash||"").replace(/^sha256:/,"").slice(0,12) + '… · core '
         + (最新.result.core_version || "—");
-      畫四步();
     }).catch(function(e){
       if(token!==輸入序){等待=true;return;}
       /* 核心還在，是這組輸入算不出來：說出原因，也不讓它存進案件。 */
@@ -535,57 +527,15 @@ details.adv .q input{font-size:14px}
       畫讀數(null); 畫前提(null);
       $("prov").textContent = 人話(e.message) + "。";
       $("btn-go").disabled = !RT.failed;
-      if(RT.failed) 主動作("先儲存輸入（數字稍後補算）→","plus");
-      建案步驟();
+      if(RT.failed) 主動作("先儲存輸入（數字稍後補算）","plus");
     }).then(function(){
       忙 = false;
       if(等待){ 等待 = false; 試算(); }
     });
   }
 
-  /* ── 四步連動帶 ── */
-  var 單位 = {"㎡":"㎡","坪":"坪","戶":"戶"};
-  function 顯示(it){
-    if(it.value == null) return {t:"—", na:true};
-    if(it.unit === "ratio") return {t:(it.value*100).toFixed(1)+"%"};
-    if(it.unit === "x")     return {t:Number(it.value).toFixed(3)};
-    if(it.unit === "text")  return {t:String(it.value)};
-    if(typeof it.value === "number") return {t:fmtNum(it.value)+(單位[it.unit]?" "+it.unit:"")};
-    return {t:String(it.value)};
-  }
-  var 來源名 = {core:"Core", input:"你的輸入", decision:"決策引擎"};
-  var 步驟圖示 = ["map","chart","users","signpost"];
-
-  function 畫四步(){
-    /* 既有案件保留人心／任務等事實，再疊上當下 Core 結果做唯讀預覽；不在此落盤。 */
-    var store = 目前pid ? B.readStore() : null;
-    var rec = store && store.projects ? store.projects[目前pid] : null;
-    if(最新) rec = rec ? B.applyResult(rec, 最新) : B.buildRecord(最新);
-    var sv = rec ? B.stepValues(rec) : null;
-    $("steps").innerHTML = B.STEP_ORDER.map(function(key, i){
-      var s = sv ? sv[key] : {title:["基地與量體","產品與財務","地主整合","策略決策"][i], href:"#", items:[]};
-      var rows = (s.items||[]).map(function(it){
-        var d = 顯示(it);
-        return '<dt>'+it.label+'</dt><dd class="'+(d.na?"na":"")+'">'+esc(d.t)+'</dd>';
-      }).join("");
-      var 來源 = [].concat.apply([], (s.items||[]).map(function(it){ return 來源名[it.source]; }))
-        .filter(function(x,j,a){ return a.indexOf(x)===j; }).join(" · ");
-      return (目前pid?'<a class="step" href="'+s.href+'">':'<div class="step is-pending">')
-        + '<div class="sh"><span class="sn">'+(i+1)+'</span><span class="step-heading">'+Home.icon(步驟圖示[i])+'<span class="st">'+esc(s.title)+'</span></span></div>'
-        + '<dl>'+(rows||'<dt>尚未計算</dt><dd class="na">—</dd>')+'</dl>'
-        + '<div class="src">來源：'+(來源||"—")+'</div>'+(目前pid?'</a>':'</div>');
-    }).join("");
-    $("steps-heading").textContent=目前pid?"案件四步工作":"建案後的四步工作";
-    $("steps-note").textContent=目前pid?"作用中案件 · 數值取自同一份 Core 快照與逐戶紀錄":"尚未儲存案件 · 下列數值為本次 Core 預覽";
-  }
-
   /* ── 建立案件 ── */
   $("btn-go").addEventListener("click", function(){
-    if(!目前pid && 最新 && /^sha256:/.test(最新.input_hash) && !快速已看){
-      快速已看=true;主動作("儲存為案件 →","plus");建案步驟();
-      $("prov").textContent="已完成初步評估。數字為本次 Core 結果；確認保留後，再按「儲存為案件」。";
-      $("ro-grid").scrollIntoView({block:"nearest"});return;
-    }
     /* Core 可用就用它的結果；不可用時只存輸入，計算欄位由 buildRecord 填 null（顯示「—」）不是 0。 */
     var 最新或空 = 最新 || { engine: 組輸入(), result: {}, input_hash: "", consent_route: 表單.consent_route };
     if (!最新或空.input_hash) {
@@ -599,7 +549,6 @@ details.adv .q input{font-size:14px}
     最新.defaults = 沒填的欄位().map(function(f){ return f.k; });
     最新.name = $("case-name").value.trim() || $("case-name").placeholder;
     var rec = existing ? B.applyResult(existing, 最新) : B.buildRecord(最新);
-    建案步驟("save");
     try {
       if (!existing && Object.prototype.hasOwnProperty.call(B.readStore().projects, rec.pid)) {
         // Case identity must not collide merely because two cases share the same inputs.
@@ -607,7 +556,7 @@ details.adv .q input{font-size:14px}
       }
       目前pid = existing ? B.replace(目前pid, rec) : B.upsert(rec);
     } catch (e) {
-      建案步驟();主動作("再試一次儲存 →","plus");
+      主動作("再試一次儲存","plus");
       $("prov").textContent="儲存未完成，輸入仍保留。請確認瀏覽器允許本機儲存，且有足夠空間。";
       $("prov").title=e.message||"";return;
     }
@@ -615,11 +564,16 @@ details.adv .q input{font-size:14px}
     location.href = "dashboard.html";
   });
 
+  /* 新的地：清空。既有案件：改回存檔時的條件。 */
   $("btn-reset").addEventListener("click", function(){
-    表單 = B.defaults(); 動過 = {}; if(原輸入) 記動過(表單); 輸入失效(); 畫表單(); 試算();
+    動過 = {}; 還原說明 = ""; 專案前 = null;
+    表單 = 原輸入 ? B.formOf(B.activeRecord()) : 空白表單();
+    if(!原輸入) $("case-name").value = "";
+    輸入失效(); 畫表單(); 試算();
+    $("f-基地面積").focus();
   });
 
-  /* 示範案：降級為次要入口。點了才植入，不再開頁就塞四個案子。 */
+  /* 示範案：在「舊版與教學」裡，按了才載入。 */
   $("btn-demo").addEventListener("click", function(){
     var list = [].concat(window.DEMO_CASES || [], window.DEMO_CASE ? [window.DEMO_CASE] : []);
     if(!list.length) return alert("示範案未載入");
@@ -637,43 +591,37 @@ details.adv .q input{font-size:14px}
     location.href = "dashboard.html";
   });
 
-  /* ── 既有案件：開頁就接上，表單預填成那一份 ── */
+  /* ── 既有案件：從案件頁按「調整試算條件」（#entry）進來才接上 ── */
   function 接既有(){
     var rec = B.activeRecord();
     if(!rec || !rec.engine) return false;
     目前pid = rec.pid;
     原輸入 = rec.engine; 動過 = {}; 舊預設 = rec.defaults || [];
     表單 = B.formOf(rec);
+    $("btn-reset-label").textContent = "改回存檔時的條件";
     $("start-title").textContent = "調整：" + ((rec.snap && rec.snap.code_name) || "你的案件");
     $("case-name").value = $("case-name").placeholder = (rec.snap && rec.snap.code_name) || "我的案件";
-    $("start-sub").textContent = "調整條件後，按「更新」採用這次計算。未採用前保留原案件。";
-    主動作("採用調整並前往基地 →","arrow");
+    $("start-sub").textContent = "按「更新案件」之前，原本的案件不會變。";
+    主動作("更新案件","arrow");
     return true;
   }
 
-  function 顯示續做(){
-    var rec=B.activeRecord();if(!rec)return;
-    var last="site";try{last=localStorage.getItem("uros.last_step."+rec.pid)||"site";}catch(e){}
-    var m=window.PMWorkflow.model(rec,B.consentFacts(rec),B.provenance(rec),last);
-    if(new URLSearchParams(location.search).get("new")==="1")return;
-    $("pm-resume").hidden=false;$("entry").hidden=location.hash!=="#entry";
-    $("hero-overview").hidden=false;
-    $("save-status").textContent="案件已存於本機";
-    $("pm-case-name").textContent=m.name;$("pm-case-stage").textContent=m.stage+" · 上次開啟："+m.step+(m.computedAt?" · 最近計算："+m.computedAt.slice(0,10):"");
-    $("pm-consent").textContent=m.metrics.agreed==null||m.metrics.total==null?"—":m.metrics.agreed+" / "+m.metrics.total+" 戶";
-    $("pm-consent-source").textContent=m.consentSource==="recorded-events"?"逐戶紀錄":"案件快照；請核對最新紀錄";
-    $("pm-return").textContent=window.PMWorkflow.percent(m.metrics.return_rate);$("pm-cost").textContent=window.PMWorkflow.percent(m.metrics.shared_cost_ratio);
-    $("pm-next-text").textContent=m.next.text;$("pm-next-link").href=m.next.href;
-    $("edit-case").hidden=!rec.engine;
-    $("pm-issues").replaceChildren();m.issues.forEach(function(issue){var li=document.createElement("li"),a=document.createElement("a");a.href=issue.href;a.textContent=issue.text+" →";li.appendChild(a);$("pm-issues").appendChild(li);});
+  /* 有存過的案件：只給入口。上一個人的案名和數字不直接擺出來。 */
+  function 顯示存檔(){
+    var 件數 = 0;
+    try{ 件數 = B.readStore().order.length; }catch(e){}
+    $("save-status").textContent = 件數 ? "這台裝置存有 " + 件數 + " 件案件" : "尚未儲存案件";
+    $("saved-line").hidden = !件數 || !!目前pid;
+    $("saved-line").innerHTML = B.activeRecord() ? '<a href="overview.html">回到剛才的案件</a>'
+      : "這台裝置存有 " + 件數 + ' 件案件。<a href="overview.html">打開案件</a>';
   }
-  $("edit-case").addEventListener("click",function(){ $("entry").hidden=false;$("entry").scrollIntoView(); });
-  $("new-case").addEventListener("click",function(){
-    history.replaceState(null,"","index.html?new=1#entry");$("pm-resume").hidden=true;目前pid=null;原輸入=null;動過={};舊預設=[];表單=B.defaults();快速已看=false;
-    $("case-name").value="";$("case-name").placeholder="我的案件";輸入失效();畫表單();$("start-title").textContent="先快速判斷這塊地值不值得研究";
-    $("start-sub").textContent="先看初步結果，再決定是否儲存為案件。";$("entry").hidden=false;$("entry").scrollIntoView();試算();
+  $("forget-all").addEventListener("click", function(){
+    if(!confirm("要清除這台裝置上的所有案件、清冊、地點和設定嗎？\n清除後無法復原。需要保留的話，請先到「匯入與匯出」下載備份。")) return;
+    B.forgetAll().then(function(){ location.replace("index.html"); }, function(e){
+      alert("沒有清除完成：" + (e && e.message || "瀏覽器不允許") + "。請關掉其他開著這個網站的分頁再試一次。");
+    });
   });
-  window.addEventListener("hashchange",function(){if(location.hash==="#entry")$("entry").hidden=false;});
+  window.addEventListener("hashchange",function(){ if(location.hash==="#entry" && !目前pid && B.activeRecord()) location.reload(); });
 
   /* ── 啟動 ── */
   if(儲存問題){
@@ -682,12 +630,11 @@ details.adv .q input{font-size:14px}
       ? "這個瀏覽器不讓網站存資料。可以試算，但不能存成案件。"
       : "這台裝置的案件資料讀不出來，原始內容沒有動。可以先試算，要存檔前請先還原備份。";
   }
-  var 有既有 = new URLSearchParams(location.search).get("new")==="1" ? false : 接既有();
-  顯示續做();
+  var 有既有 = location.hash === "#entry" && new URLSearchParams(location.search).get("new") !== "1" && 接既有();
+  顯示存檔();
   畫表單();
   畫讀數(null);
-  畫四步();
-  建案步驟();
+  畫缺();
   RT = window.createCoreRuntime({
     onProgress: function(m){ 失敗 = false; 狀態(m.msg || ("載入中 " + (m.pct||0) + "%"), false); },
     onReady: function(m){
@@ -704,11 +651,10 @@ details.adv .q input{font-size:14px}
       /* 算不出來 ≠ 連你打的字都不能存。基地面積、容積率是**抄謄本抄來的事實**，
          不需要 Core 就能記下來。舊版把兩者綁在一起，Core 一掛整個入口鎖死，
          唯一能按的只剩「看示範案」——那正是拿掉 A~D 開場時要避免的事。 */
-      $("btn-go").disabled = false;
-      主動作("先儲存輸入（數字稍後補算）→","plus");建案步驟();
+      $("btn-go").disabled = 空欄({}).length > 0;
+      主動作("先儲存輸入（數字稍後補算）","plus");
       $("prov").innerHTML = '<b style="color:var(--amber)">計算的部分暫時取不到。</b> '
-        + '本頁不會用估算值頂替，但你填的數字是事實、可以先存下來——'
-        + '建立案件後計算欄位顯示「—」，等計算核心恢復再重算即可。';
+        + "本頁不會用估算值頂替。你填的數字可以先存成案件，等計算核心恢復再重算。";
     }
   });
 
@@ -722,9 +668,13 @@ details.adv .q input{font-size:14px}
     why: function(e){ return 失敗 ? "計算核心目前無法使用，這裡不顯示估算值。你填的條件已保留。" : 人話(e && e.message) + "。"; },
     latest: function(){ return 最新; },
     unset: function(){ return 沒填的欄位().map(function(f){ return f.k; }); },
-    set: function(fields){ 進專案(fields); Object.assign(表單, fields); 記動過(fields); 輸入失效(); 畫表單(); $("entry").hidden=false; 試算(); },
+    set: function(fields){ 進專案(fields); Object.assign(表單, fields); 記動過(fields); 輸入失效(); 畫表單(); 試算(); },
     run: function(fields){ return 備輸入(fields).then(function(ready){ return RT.recompute(ready.engine, 目前規則().id); }); },
-    fit: function(){ return RT.fitFloors(組輸入({地上樓層: 1})).then(function(m){ return m.floors; }); },
+    /* 還差哪些數字，沒有就是空字串。 */
+    missing: function(){ return 缺說明({}); },
+    /* 使用者自己填過（或存檔帶來）的值；範例與預設值回空字串。 */
+    typed: function(k){ return 動過[k] || (原輸入 && 舊預設.indexOf(k) < 0) ? String(表單[k]).trim() : ""; },
+    fit: function(){ return 缺說明({}) ? Promise.reject(new Error(缺說明({}))) : RT.fitFloors(組輸入({地上樓層: 1})).then(function(m){ return m.floors; }); },
     engine: function(){ return 組輸入(); }
   };
 
@@ -750,7 +700,6 @@ details.adv .q input{font-size:14px}
       Object.keys(動過).forEach(function(k){ 新表單[k] = 表單[k]; });
       原輸入 = rec.engine; 表單 = 新表單; 輸入失效(); 畫表單(); 試算();
     }
-    畫四步();
   });
 })();
 </script>

@@ -34,7 +34,7 @@
 
   /* 入口只問使用者真的知道的事；其餘給預設、可展開修改。 */
   var BASIC = [
-    { k: "基地面積", label: "基地有多大", unit: "㎡", def: 1000, step: 1, ask: "土地登記謄本上的面積" },
+    { k: "基地面積", label: "基地有多大", unit: "㎡", def: 1000, step: 1, ask: "謄本上的面積，或在地圖上描出來" },
     { k: "容積率", label: "法定容積率", unit: "%", def: 300, step: 10, pct: true, ask: "都市計畫分區的容積率，如住三＝300%" },
     { k: "住宅單價", label: "附近新房子賣多少", unit: "萬/坪", def: 70, step: 1, ask: "實價登錄的鄰近新案成交單價" },
     { k: "戶數", label: "現在有幾戶地主", unit: "戶", def: 30, step: 1, ask: "權利變換的分配戶數" }
@@ -512,6 +512,7 @@
     try {
       if (localStorage.getItem(BRIDGE_OPTOUT) === "1") return null;
       var rec = activeRecord();
+      if (!rec) { localStorage.removeItem(BRIDGE_KEY); return null; }   // 不留著上一位使用者的案件
       var b = buildSandboxBridge(rec);
       if (!b) return null;
       var 舊 = null;
@@ -538,21 +539,21 @@
     localStorage.setItem(KEY, text);
     try { window.dispatchEvent(new CustomEvent(EVT, { detail: { pid: activePid() } })); } catch (e) {}
   }
+  /* 開著哪一件案件只記在這個分頁。同一台電腦換人用、或關掉再開，都從空白開始；
+     存好的案件還在，到案件總覽打開。沒有開案件時回傳 null，不自動拿第一件來用。 */
+  function opened(store) {
+    var pid = sessionStorage.getItem(ACTIVE);
+    return pid && Object.prototype.hasOwnProperty.call(store.projects, pid) ? pid : null;
+  }
   function activePid() {
-    try {
-      var pid = localStorage.getItem(ACTIVE);
-      var s = readStore();
-      if (pid && s.projects[pid]) return pid;
-      return (s.order || [])[0] || null;
-    } catch (e) { return null; }
+    try { return opened(readStore()); } catch (e) { return null; }
   }
   function setActive(pid) {
-    try { localStorage.setItem(ACTIVE, pid); } catch (e) {}
+    try { sessionStorage.setItem(ACTIVE, pid); } catch (e) {}
     try { window.dispatchEvent(new CustomEvent(EVT, { detail: { pid: pid } })); } catch (e) {}
   }
   function activeRecord() {
-    var store = readStore(), pid = localStorage.getItem(ACTIVE);
-    if (!pid || !Object.prototype.hasOwnProperty.call(store.projects, pid)) pid = store.order[0];
+    var store = readStore(), pid = opened(store);
     if (!pid) return null;
     var r = store.projects[pid]; if (!r) return null;
     r.pid = pid; return r;
@@ -587,7 +588,7 @@
     var h = function () { try { cb(activeRecord()); } catch (e) {} };
     try {
       window.addEventListener(EVT, h);
-      window.addEventListener("storage", function (e) { if (!e.key || e.key === KEY || e.key === ACTIVE) h(); });
+      window.addEventListener("storage", function (e) { if (!e.key || e.key === KEY) h(); });
     } catch (e) {}
     return h;
   }
@@ -612,13 +613,25 @@
     var land = read("uros.land.v1"), bridge = read("uros.bridge.case");
     if (land && land.cases && land.cases[pid]) { delete land.cases[pid]; localStorage.setItem("uros.land.v1", JSON.stringify(land)); }
     if (bridge && bridge.project_id === pid) localStorage.removeItem("uros.bridge.case");
-    if (localStorage.getItem("uros.active_case") === pid) localStorage.removeItem("uros.active_case");
+    if (sessionStorage.getItem(ACTIVE) === pid) sessionStorage.removeItem(ACTIVE);
     var store = typeof self !== "undefined" && self.CaseStore;
     return store ? store.deleteCase(pid) : Promise.resolve();
   }
 
+  /* 換人使用前，把這台裝置上這個網站的資料全部清掉（畫面深淺色除外）。呼叫前一定要先問過使用者。 */
+  function forgetAll() {
+    [localStorage, sessionStorage].forEach(function (box) {
+      var keys = [];
+      for (var i = 0; i < box.length; i++) keys.push(box.key(i));
+      keys.filter(function (k) { return k.indexOf("uros.") === 0 && k !== "uros.theme"; }).forEach(function (k) { box.removeItem(k); });
+    });
+    var store = typeof self !== "undefined" && self.CaseStore;
+    return store ? store.clearDevice() : Promise.resolve();
+  }
+
   var api = {
     withoutStore: withoutStore,
+    forgetAll: forgetAll,
     forget: forget,
     BASIC: BASIC, ADVANCED: ADVANCED, FIELDS: FIELDS, STEP_ORDER: STEP_ORDER,
     VIEW_KEYS: VIEW_KEYS, DERIVED_OUTPUTS: DERIVED_OUTPUTS,

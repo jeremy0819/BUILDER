@@ -607,9 +607,13 @@
     var before = carried;
     if (!shown || shown.start.price !== basePrice() || before !== carried || !!carried !== !!document.getElementById("sim-undo")) refresh();
   });
+  // 收合時量不到寬度，打開後照實際寬度重畫。
+  document.getElementById("fold-sim").addEventListener("toggle", function () {
+    if (shown && this.open) render();
+  });
   // 手機轉向後照新的寬度重畫，不然圖上的字會被放大。
   window.addEventListener("resize", function () {
-    if (shown && Math.abs(host.clientWidth - drawnWidth) > 40) render();
+    if (shown && host.clientWidth && Math.abs(host.clientWidth - drawnWidth) > 40) render();
   });
   window.HomeMarket = { brief: brief };
   host.innerHTML = head() + '<p class="sbx-status">計算核心啟動中…</p>';

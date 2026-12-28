@@ -303,6 +303,7 @@ function toSandbox(pid){
     case_type:snap.case_type, owners_n:snap.stakeholders_n, agreed:snap.agreed, total:snap.total,
     stage:wf.project.stage, ts:new Date().toISOString(),
     owners:(owners.length&&owners.length<=80)?owners:null};
+  CaseBus.setActive(pid);
   localStorage.setItem("uros.bridge.case", JSON.stringify(bridge));
   location.href="os-simulator.html";
 }
@@ -321,6 +322,7 @@ function handleFile(f){
     const doc=UROSSecurity.parseJSON(rd.result);
     const pid=(doc && doc.decision_engine_version) ? attachDecision(doc)
             : (doc && ["wf-1.0","wf-1.1"].includes(doc.schema_version)) ? importWfBundle(doc) : addProject(doc);
+    CaseBus.setActive(pid);   // 剛匯入的就是現在要看的
     renderList();
     const el=document.querySelector(".cases .card"); if(el){el.style.outline="2px solid var(--accent)";setTimeout(()=>el.style.outline="",1200);}
   }catch(e){ $("imp-err").textContent="匯入失敗："+e.message; } };

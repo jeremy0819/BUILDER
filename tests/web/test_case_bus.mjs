@@ -305,8 +305,6 @@ ok(/標準樓板/.test(src) && B.ADVANCED.some(f => f.k === "標準樓板"),
 // 兩個建立／更新入口都必須走同一份 CaseBus 契約
 const homeSrc = readFileSync(join(root, "apps/web/index.html"), "utf8");
 const dashboardSrc = readFileSync(join(root, "apps/web/dashboard.html"), "utf8");
-ok(/rec \? B\.applyResult\(rec, 最新\) : B\.buildRecord\(最新\)/.test(homeSrc),
-   "首頁即時預覽以 applyResult 疊最新 Core 結果，不讀舊 view");
 ok(/existing \? B\.applyResult\(existing, 最新\) : B\.buildRecord\(最新\)/.test(homeSrc),
    "首頁更新既有案件走 applyResult，保留案件事實");
 ok(/function openNewCase\(\)\{ location.href="index.html\?new=1#entry"; \}/.test(dashboardSrc) &&
@@ -335,16 +333,33 @@ for (const rec of saved) {
 
 // ── 刪除案件：只清這一件，別件和操作紀錄留著 ──────────────
 {
-  const box = new Map(), had = global.localStorage;
-  global.localStorage = { get length() { return box.size; }, key: i => [...box.keys()][i], getItem: k => box.has(k) ? box.get(k) : null,
-    setItem: (k, v) => void box.set(k, String(v)), removeItem: k => void box.delete(k) };
+  const storage = m => ({ get length() { return m.size; }, key: i => [...m.keys()][i], getItem: k => m.has(k) ? m.get(k) : null,
+    setItem: (k, v) => void m.set(k, String(v)), removeItem: k => void m.delete(k) });
+  const box = new Map(), tab = new Map(), had = global.localStorage;
+  global.localStorage = storage(box); global.sessionStorage = storage(tab);
   box.set("uros.milestones.P1", "[]"); box.set("uros.milestones.XP1", "[]"); box.set("other.P1", "1");
   box.set("uros.land.v1", JSON.stringify({ cases: { P1: { a: 1 }, P2: { a: 2 } } }));
-  box.set("uros.bridge.case", JSON.stringify({ project_id: "P1" })); box.set("uros.active_case", "P2");
+  box.set("uros.bridge.case", JSON.stringify({ project_id: "P1" })); tab.set("uros.active_case", "P2");
   await B.forget("P1");
   ok(!box.has("uros.milestones.P1") && !box.has("uros.bridge.case"), "刪除案件會清掉它的期限與橋接資料");
-  ok(box.has("uros.milestones.XP1") && box.has("other.P1") && box.get("uros.active_case") === "P2", "名稱相近的案件、別的網站資料與目前案件不受影響");
+  ok(box.has("uros.milestones.XP1") && box.has("other.P1") && tab.get("uros.active_case") === "P2", "名稱相近的案件、別的網站資料與目前案件不受影響");
   ok(same(Object.keys(JSON.parse(box.get("uros.land.v1")).cases), ["P2"]), "只移除這一件的地點");
+
+  // ── 進站從空白開始：存過的案件不會自己打開，開著哪一件只跟著這個分頁 ──
+  box.set("uros.workflow.v1", JSON.stringify({ order: ["A", "B"], projects: { A: { snap: {} }, B: { snap: {} } } }));
+  box.set("uros.active_case", "A"); tab.clear();
+  ok(B.activePid() === null && B.activeRecord() === null, "新開的分頁沒有打開任何案件，也不拿第一件或舊版記住的那件來用");
+  box.set("uros.bridge.case", JSON.stringify({ project_id: "A", code_name: "上一位" }));
+  ok(B.syncSandboxBridge() === null && !box.has("uros.bridge.case"), "沒打開案件時，沙盤不會帶入上一位使用者的案件");
+  B.setActive("B");
+  ok(B.activePid() === "B" && box.get("uros.active_case") === "A", "選了案件才打開，而且只記在這個分頁");
+  tab.set("uros.active_case", "不存在");
+  ok(B.activePid() === null, "案件已刪除時當作沒打開");
+  box.set("uros.theme", "light"); box.set("別的網站", "1"); tab.set("uros.active_case", "B");
+  let cleared = false; self.CaseStore = { clearDevice: async () => { cleared = true; } };
+  await B.forgetAll();
+  ok(same([...box.keys()].sort(), ["other.P1", "uros.theme", "別的網站"].sort()) && !tab.size && cleared, "清除這台裝置：案件與設定全清，深淺色和別的網站不動");
+  delete self.CaseStore; delete global.sessionStorage;
   global.localStorage = had;
 }
 

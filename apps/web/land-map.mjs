@@ -218,8 +218,8 @@ function crosses(ring) {
 function planShapes() {
   const origin = state.outline ? state.outline[0] : state.point,
     p = state.plan;
-  if (!origin || !p) return { site: EMPTY, floors: EMPTY };
-  const half = Math.sqrt(p.site) / 2,
+  if (!origin || (!p && !state.outline)) return { site: EMPTY, floors: EMPTY }; // 還沒試算也要看得到描好的範圍
+  const half = Math.sqrt(p?.site || 0) / 2,
     base = state.outline
       ? state.outline.map((q) => toLocal(origin, q))
       : [
@@ -239,7 +239,7 @@ function planShapes() {
     site: { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: shape(area) }] },
     floors: {
       type: "FeatureCollection",
-      features: p.floors.map((size, i) => ({
+      features: (p?.floors || []).map((size, i) => ({
         type: "Feature",
         properties: { base: i * STOREY, top: (i + 1) * STOREY - FLOOR_GAP, over: p.over },
         geometry: shape(size),
@@ -407,7 +407,7 @@ function style() {
         type: "circle",
         source: "sketch",
         filter: ["==", ["geometry-type"], "Point"],
-        paint: { "circle-radius": 6, "circle-color": "#fff", "circle-stroke-color": MINE, "circle-stroke-width": 3 },
+        paint: { "circle-radius": ["case", ["get", "first"], 9, 7], "circle-color": "#fff", "circle-stroke-color": MINE, "circle-stroke-width": 3 },
       },
       {
         id: "buildings",
@@ -583,7 +583,8 @@ function syncLayers() {
   const photo = state.layers.some((l) => l.base);
   for (const id of ["water", "roads", "rail", "relief", "ocean"])
     map.setLayoutProperty(id, "visibility", photo ? "none" : "visible");
-  map.setPaintProperty("buildings", "fill-extrusion-opacity", photo ? 0.55 : 0.92);
+  // 描範圍時建物只留淡淡的輪廓，才看得到空照圖上的邊界。
+  map.setPaintProperty("buildings", "fill-extrusion-opacity", photo ? (state.drawing ? 0.2 : 0.55) : 0.92);
   const price = state.layers.find((l) => l.kind === "price")?.id;
   map.setLayoutProperty("prices", "visibility", price ? "visible" : "none");
   if (price) {
@@ -628,10 +629,30 @@ function syncCases(before) {
     return new maplibre.Marker({ element: b, anchor: "bottom" }).setLngLat(c.point).addTo(map);
   });
 }
+/* 描範圍要看得到一棟一棟的房子才描得準。縮得太小時，點地圖只會放大，不會標點。 */
+const DRAW_ZOOM = 16;
+const drawable = () => map.getZoom() >= DRAW_ZOOM - 0.05;
+const PING = 0.3025; // 1 ㎡ ＝ 0.3025 坪
+const sizeText = (m2) =>
+  "約 " +
+  Math.round(m2).toLocaleString("zh-TW") +
+  " ㎡（" +
+  Math.round(m2 * PING).toLocaleString("zh-TW") +
+  " 坪）";
+function drawHint(m2, bad) {
+  if (!drawable())
+    return vertices.length
+      ? "地圖縮得太小，放大後再繼續。"
+      : "先找到你的基地：點一下附近，地圖會放大。也可以先在對話框輸入地址。";
+  if (bad) return "邊線交叉了。拖動角點，或退一點再標。";
+  if (!vertices.length) return "對著空照圖，點基地的第一個角。";
+  if (!m2) return "沿著邊界點下一個角，至少三點（已標 " + vertices.length + " 點）。";
+  return sizeText(m2) + (m2 > 1e5 ? "，超過 10 公頃，請確認描的是一塊基地。" : "。角點可以拖動；描好按「完成」。");
+}
 function sketch() {
-  const points = vertices.map((v) => ({
+  const points = vertices.map((v, i) => ({
     type: "Feature",
-    properties: {},
+    properties: { first: i === 0 },
     geometry: { type: "Point", coordinates: v },
   }));
   if (vertices.length > 1)
@@ -647,12 +668,8 @@ function sketch() {
   const local = vertices.map((v) => toLocal(vertices[0], v)),
     bad = vertices.length > 3 && crosses(local);
   const m2 = vertices.length > 2 && !bad ? areaAndCentre(local).area : 0;
-  $("draw-hint").textContent = bad
-    ? "邊線交叉了，退一點再標。"
-    : m2
-      ? "約 " + Math.round(m2).toLocaleString("zh-TW") + " ㎡"
-      : "沿著基地的角點一圈，至少三點。";
-  $("draw-undo").disabled = !vertices.length;
+  $("draw-hint").textContent = drawHint(m2, bad);
+  $("draw-undo").disabled = $("draw-clear").disabled = !vertices.length;
   $("draw-done").disabled = !m2;
   return m2;
 }
@@ -667,11 +684,18 @@ function apply(before, fresh) {
   // setPadding 會中斷進行中的飛行，所以只有版面真的變了才設。
   if (fresh || JSON.stringify(before.inset) !== JSON.stringify(state.inset)) map.setPadding(state.inset);
   if (before.drawing !== state.drawing) {
-    vertices = [];
+    // 已經描過的，從上次的形狀接著改。
+    vertices = state.drawing && state.outline ? state.outline.map((v) => [...v]) : [];
     $("draw").hidden = !state.drawing;
     $("map").classList.toggle("is-drawing", state.drawing);
     map.doubleClickZoom[state.drawing ? "disable" : "enable"]();
-    if (state.drawing) map.easeTo({ pitch: 0, duration: still() ? 0 : 500 });
+    if (state.drawing)
+      map.easeTo({
+        pitch: 0,
+        bearing: 0,
+        ...(state.point && !drawable() ? { center: state.point, zoom: 18 } : {}),
+        duration: still() ? 0 : 500,
+      });
     sketch();
   }
   syncLayers();
@@ -908,8 +932,47 @@ try {
     const id = e.sourceId.startsWith("nlsc-") ? e.sourceId.slice(5) : { osm: "osm", dem: "dem" }[e.sourceId];
     if (id) report(id, "ok");
   });
+  // 滑鼠 14 px、手指 26 px 以內算點到那個角。
+  const cornerAt = (point, touch) => {
+    const near = vertices
+      .map((v, i) => [map.project(v).dist(point), i])
+      .filter((x) => x[0] <= (touch ? 26 : 14))
+      .sort((a, b) => a[0] - b[0])[0];
+    return near ? near[1] : -1;
+  };
+  let held = -1,
+    byTouch = false;
+  const finish = () => {
+    const area = sketch();
+    if (area) toParent({ type: "land-map-outline", ring: vertices, area: Math.round(area * 10) / 10 });
+  };
+  const grab = (e) => {
+    byTouch = e.type === "touchstart";
+    if (!state.drawing || !drawable() || (byTouch && e.points.length > 1)) return;
+    held = cornerAt(e.point, byTouch);
+    if (held >= 0) e.preventDefault(); // 抓著角點時地圖不跟著移動
+  };
+  const drag = (e) => {
+    if (held < 0) return;
+    vertices[held] = [e.lngLat.lng, e.lngLat.lat];
+    sketch();
+  };
+  const drop = () => {
+    held = -1;
+  };
+  for (const type of ["mousedown", "touchstart"]) map.on(type, grab);
+  for (const type of ["mousemove", "touchmove"]) map.on(type, drag);
+  for (const type of ["mouseup", "touchend", "touchcancel", "blur"]) addEventListener(type, drop);
+  map.on("zoomend", () => state.drawing && sketch());
   const choose = ({ lng, lat }) => {
     if (state.drawing) {
+      if (!drawable()) {
+        map.easeTo({ center: [lng, lat], zoom: Math.min(map.getZoom() + 4, 18), duration: still() ? 0 : 700 });
+        return;
+      }
+      const corner = cornerAt(map.project([lng, lat]), byTouch);
+      if (corner === 0 && vertices.length > 2) finish();
+      if (corner >= 0) return;
       if (vertices.length < 60) {
         vertices.push([lng, lat]);
         sketch();
@@ -939,10 +1002,11 @@ try {
     vertices.pop();
     sketch();
   };
-  $("draw-done").onclick = () => {
-    const area = sketch();
-    if (area) toParent({ type: "land-map-outline", ring: vertices, area: Math.round(area * 10) / 10 });
+  $("draw-clear").onclick = () => {
+    vertices = [];
+    sketch();
   };
+  $("draw-done").onclick = finish;
   $("draw-cancel").onclick = () => toParent({ type: "land-map-outline", ring: null });
   window.landDiagnostics = () => ({
     ready,
@@ -958,6 +1022,7 @@ try {
     outline: state.outline,
     drawing: state.drawing,
     vertices: vertices.length,
+    siteShown: ready && map.queryRenderedFeatures({ layers: ["site-line"] }).length > 0,
     plan: state.plan && { floors: state.plan.floors.length, over: state.plan.over },
     cases: state.cases.length,
   });

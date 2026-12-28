@@ -39,14 +39,14 @@ try {
   await context.addInitScript(({rec})=>{
     if(!localStorage.getItem("uros.workflow.v1")) {
       localStorage.setItem("uros.workflow.v1",JSON.stringify({order:[rec.pid],projects:{[rec.pid]:rec}}));
-      localStorage.setItem("uros.active_case",rec.pid);
     }
+    if(!sessionStorage.getItem("uros.active_case"))sessionStorage.setItem("uros.active_case",rec.pid);
     localStorage.setItem("uros.theme","light");
   },{rec});
   const page=await context.newPage(), errors=[];page.on("pageerror",e=>errors.push(e.message));
   const home=await context.newPage();await home.goto(origin+'/index.html');
-  check(await home.locator('#pm-resume').isVisible()&&await home.locator('#entry').isHidden(),'returning user starts at saved case and next action');
-  check(await home.locator('#hero-overview').isVisible()&&await home.locator('#backup-status').isVisible(),'case overview and backup status stay visible with spatial tool collapsed');
+  check(await home.locator('#saved-line a[href="overview.html"]').isVisible()&&await home.locator('#f-基地面積').inputValue()==='','homepage starts blank and links back to the open case');
+  check(await home.locator('#backup-status').isVisible(),'backup status stays visible on the homepage');
   await home.goto(origin+'/overview.html');
   check(await home.locator('#overview-case').isVisible()&&await home.locator('#overview-name').innerText()===rec.snap.code_name,'daily overview reads the active case');
   check((await home.locator('#overview-model-status').innerText()).includes('存活率未校準'),'daily overview exposes the actual model calibration status');
@@ -62,11 +62,11 @@ try {
   // Wait for the navigation to finish; checking right after the click reads the page while it is still unloading.
   await Promise.all([home.waitForURL(/\/index\.html\?new=1/),home.getByRole('link',{name:'＋ 建立新案件'}).click()]);
   await home.locator('#entry').waitFor({state:'visible'});
-  check(await home.locator('#entry').isVisible()&&await home.locator('#pm-resume').isHidden(),'new case opens a fresh quick evaluation');
-  await home.waitForFunction(()=>{const b=document.getElementById('btn-go');return !b.disabled&&b.textContent.includes('快速評估');},{},{timeout:120000});
-  const beforeQuick=await home.evaluate(()=>localStorage.getItem('uros.workflow.v1'));
-  await home.locator('#btn-go').click();
-  check(await home.locator('#btn-go').innerText()==='儲存為案件 →'&&await home.evaluate(()=>localStorage.getItem('uros.workflow.v1'))===beforeQuick,'quick evaluation stays a preview until explicitly saved');
+  check(await home.locator('#results').isHidden()&&await home.locator('#f-基地面積').inputValue()==='','new case opens an empty form');
+  const beforePreview=await home.evaluate(()=>localStorage.getItem('uros.workflow.v1'));
+  await home.locator('#btn-sample').click();
+  await home.waitForFunction(()=>{const b=document.getElementById('btn-go');return !b.disabled&&b.textContent.includes('儲存為案件');},{},{timeout:120000});
+  check(await home.evaluate(()=>localStorage.getItem('uros.workflow.v1'))===beforePreview,'a result stays a preview until explicitly saved');
   await home.close();
   await page.goto(origin+"/report.html");
   await page.waitForFunction(()=>!document.getElementById("analysis-run").disabled || !document.getElementById("runtime-retry").hidden,{},{timeout:150000});
@@ -227,7 +227,7 @@ try {
   check(external.length===0,'same-origin runtime: zero external requests or case payloads');
   check(errors.length===0,"no unhandled browser errors: "+errors.join(";"));
   const offline=await browser.newContext({viewport:{width:390,height:844}});
-  await offline.addInitScript(({rec})=>{localStorage.setItem("uros.workflow.v1",JSON.stringify({order:[rec.pid],projects:{[rec.pid]:rec}}));localStorage.setItem("uros.active_case",rec.pid);},{rec});
+  await offline.addInitScript(({rec})=>{localStorage.setItem("uros.workflow.v1",JSON.stringify({order:[rec.pid],projects:{[rec.pid]:rec}}));sessionStorage.setItem("uros.active_case",rec.pid);},{rec});
   await offline.route("**/core-runtime.worker.js",route=>route.abort());
   const off=await offline.newPage();await off.goto(origin+"/report.html");
   await off.locator("#runtime-retry").waitFor({state:"visible"});
@@ -241,7 +241,7 @@ try {
   check((await off.locator('.sm-results tbody td:last-child').allTextContents()).every(x=>x==='—'),'unavailable Core keeps unknown results blank');
   check(!/importScripts|WorkerGlobalScope/.test(await off.locator('.sm-status').innerText()),'Site Core failure uses human-readable text');
   const blocked=await browser.newContext();
-  await blocked.addInitScript(({rec})=>{localStorage.setItem('uros.workflow.v1',JSON.stringify({order:[rec.pid],projects:{[rec.pid]:rec}}));localStorage.setItem('uros.active_case',rec.pid);},{rec});
+  await blocked.addInitScript(({rec})=>{localStorage.setItem('uros.workflow.v1',JSON.stringify({order:[rec.pid],projects:{[rec.pid]:rec}}));sessionStorage.setItem('uros.active_case',rec.pid);},{rec});
   await blocked.route('**/*jsonschema*.whl',route=>route.abort());
   const missing=await blocked.newPage();await missing.goto(origin+'/report.html');
   await missing.locator('#runtime-retry').waitFor({state:'visible',timeout:90000});
@@ -287,8 +287,9 @@ try {
   const restoredNavigation=restorePage.waitForEvent('framenavigated',frame=>frame===restorePage.mainFrame());
   await restorePage.locator('#backup-restore').setInputFiles(backupPath);
   await restoredNavigation;await restorePage.waitForLoadState('domcontentloaded');
-  await restorePage.waitForFunction(()=>window.CaseBus?.activeRecord()?.pid!=null);
-  const restored=await restorePage.evaluate(async()=>({idb:await CaseStore.exportAll(),store:localStorage.getItem('uros.workflow.v1'),profiles:localStorage.getItem('uros.profiles.'+CaseBus.activePid())}));
+  await restorePage.locator('#overview-projects a').waitFor();
+  check(restorePage.url().endsWith('/overview.html'),'a restore lands on the case list');
+  const restored=await restorePage.evaluate(async()=>({idb:await CaseStore.exportAll(),store:localStorage.getItem('uros.workflow.v1'),profiles:localStorage.getItem('uros.profiles.'+CaseBus.readStore().order[0])}));
   assert.deepEqual(restored.idb.cases,backupDoc.idb.cases);assert.deepEqual(restored.idb.activity,backupDoc.idb.activity);assert.deepEqual(restored.idb.meta,backupDoc.idb.meta);
   check(restored.store===backupDoc.local_storage['uros.workflow.v1']&&restored.profiles===backupDoc.local_storage['uros.profiles.'+rec.pid],'real file restore preserves exact cases, event IDs, meta references and local drafts');
   await savePage.evaluate(async()=>CaseStore.meta('uros.last_backup_at','2000-01-01T00:00:00Z'));
@@ -297,7 +298,7 @@ try {
   await savePage.setViewportSize({width:390,height:844});await savePage.screenshot({path:resolve(artifacts,'onboarding-backup-mobile.png'),fullPage:true});
   check(await savePage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'onboarding backup mobile no overflow');
 
-  await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('uros.workflow.v1')),pid=localStorage.getItem('uros.active_case');s.projects[pid].snap.code_name='<img src=x onerror="window.__injected=1">';localStorage.setItem('uros.workflow.v1',JSON.stringify(s));localStorage.removeItem('uros.bridge.case');});
+  await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('uros.workflow.v1')),pid=CaseBus.activePid();s.projects[pid].snap.code_name='<img src=x onerror="window.__injected=1">';localStorage.setItem('uros.workflow.v1',JSON.stringify(s));localStorage.removeItem('uros.bridge.case');});
   await page.goto(origin+'/os-simulator.html');
   check(await page.locator('#workflow-tools').isVisible()&&await page.locator('#integration-play').isHidden(),'People defaults to factual case records');
   check(await page.locator('.household-list').getAttribute('open')===null,'People household list starts collapsed');

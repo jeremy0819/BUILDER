@@ -49,12 +49,12 @@ try{
   await page.waitForFunction(()=>{try{return !!document.getElementById('map-frame').contentWindow.landDiagnostics?.().ready;}catch(e){return false;}},{},{timeout:60000});
   check(await page.evaluate(()=>document.getElementById('map-frame').contentWindow.location.pathname.endsWith('/BUILDER/land-map.html')&&typeof window.THREE==='undefined'),'published homepage loads the Taiwan map under the project prefix, even with every outside host blocked');
   check(await page.locator('#ask-input').isVisible()&&await page.locator('#sec-place').isVisible(),'published first visit opens the map and the ask box');
-  check(await page.locator('#entry').isVisible()&&await page.locator('#pm-resume').isHidden(),'the development section starts with quick evaluation');
+  check(await page.locator('#need').isVisible()&&await page.locator('#results').isHidden(),'the development section starts empty and says what is missing');
+  await page.locator('#btn-sample').click();
   await page.waitForFunction(()=>!document.getElementById('btn-go').disabled,{},{timeout:120000});
-  if((await page.locator('#btn-go').innerText()).includes('快速評估')){
-    await page.locator('#btn-go').click();
-    check(await page.locator('#btn-go').innerText()==='儲存為案件 →'&&await page.evaluate(()=>!localStorage.getItem('uros.workflow.v1')),'quick evaluation shows Core result before creating a case');
-  }else check((await page.locator('#btn-go').innerText()).includes('先儲存輸入'),'offline first visit explains input-only save');
+  check(/儲存為案件|先儲存輸入/.test(await page.locator('#btn-go').innerText())&&
+    await page.evaluate(()=>!localStorage.getItem('uros.workflow.v1')),'a preview creates no case, and says so when the core is offline');
+  await page.locator('#more-menu > summary').click();await page.locator('.sbx-old > summary').click();
   await page.locator('#btn-demo').click();
   await page.waitForURL(base+'dashboard.html');await page.locator("body.uros-unified").waitFor();
   check(await page.locator('html').getAttribute('data-theme')==='dark','new workspace defaults to dark');

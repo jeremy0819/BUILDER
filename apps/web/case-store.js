@@ -75,6 +75,12 @@
       if (!rec || !rec.pid) return Promise.reject(new Error("putCase 需 pid"));
       return tx(S_CASES, "readwrite", function (s) { return s.put(rec); });
     },
+    /* 清空這台裝置：案件、操作紀錄與設定一起刪。只給「清除這台裝置的資料」用。 */
+    clearDevice: function () {
+      return Promise.all([S_CASES, S_ACT, S_META].map(function (name) {
+        return tx(name, "readwrite", function (s) { return s.clear(); });
+      }));
+    },
     deleteCase: function (pid) { return tx(S_CASES, "readwrite", function (s) { return s.delete(pid); }); },
 
     // ── Activity（append-only）─────────────────────────────

@@ -23,12 +23,15 @@
       mountDataStatus(rec,bus.provenance(rec));
       mountEvidence(rec);
     }
+    $("overview-projects-title").textContent=rec?"其他案件":"這台裝置存的案件";
+    if(!rec&&!(store.order||[]).length)$("overview-empty-text").textContent="這台裝置還沒有存過案件。";
     $("overview-projects").replaceChildren();
     (store.order||[]).filter(function(pid){return store.projects&&store.projects[pid]&&(!rec||pid!==rec.pid);}).forEach(function(pid){
       var item=store.projects[pid],a=document.createElement("a"),name=document.createElement("strong"),stage=document.createElement("span");
       name.textContent=(item.snap&&item.snap.code_name)||pid;
       stage.textContent=[root.PMWorkflow.stageText(item.wf&&item.wf.project&&item.wf.project.stage),root.PMWorkflow.siteText(item)].filter(Boolean).join(" · ");
-      a.href="overview.html";a.addEventListener("click",function(event){event.preventDefault();bus.setActive(pid);location.reload();});a.append(name,stage);$("overview-projects").appendChild(a);
+      a.href="overview.html";a.dataset.pid=pid;a.addEventListener("click",function(event){event.preventDefault();bus.setActive(pid);location.reload();});
+      a.append(name,stage);$("overview-projects").appendChild(a);
     });
   }
   function mountDataStatus(rec,provenance){
