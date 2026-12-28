@@ -163,6 +163,13 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed,
     );
   const said = () => page.locator("#ask-out").innerText();
   await until((d) => d.ready);
+  // 沒有顯示卡的主機用軟體畫第一張 3D 地圖，三頁同時開要十秒以上，期間點什麼都要排隊。
+  // 連續兩次都能在半秒內畫好一格，才算畫完，再開始點擊。
+  for (let quick = 0, end = Date.now() + 90000; quick < 2 && Date.now() < end; ) {
+    const start = Date.now();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    quick = Date.now() - start < 500 ? quick + 1 : 0;
+  }
   // 進站是空白的。要驗證計算的各組，先用頁面自己的「範例數字」填滿。
   if (sample) await page.locator("#btn-sample").click();
   return { context, page, out, errors, map, until, ask, answered, said };
