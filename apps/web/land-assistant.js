@@ -20,7 +20,7 @@
     ["saleable_area", /銷售坪數|可售面積|可售/],
     ["total_sales", /總銷/],
     ["shared_cost_ratio", /共同負擔比?|共負比?/],
-    ["return_rate", /投報率?|報酬率?|划算|賺不賺/],
+    ["return_rate", /投報率?|報酬率?|划算|賺不賺|會?不?會?[賺賠]錢?/],
     ["owner_return_value", /地主分回|分回/],
     ["verdict", /判定|可不可行|可行嗎|可以做嗎|能不能做|值不值得|決策/],
   ];
@@ -28,7 +28,7 @@
     ["disaster", /防災(?:都更|專案|型都更|型)?/],
     [
       "consent",
-      /同意(?:門檻|比率|比例|戶數)?(?:至少|最少)?(?:要|需要)?(?:幾|多少)戶|(?:要|需要|至少|最少)?(?:幾|多少)戶(?:才)?(?:要|能)?同意|同意(?:門檻|比率|比例|戶數)/,
+      /[一1兩2三3幾][戶人](?:還)?(?:不|沒)(?:肯|願意?)?同意|\d+(?:成|%).{0,4}同意|同意(?:門檻|比率|比例|戶數)?(?:至少|最少)?(?:要|需要)?(?:幾|多少)戶|(?:要|需要|至少|最少)?(?:幾|多少)戶(?:才)?(?:要|能)?同意|同意(?:門檻|比率|比例|戶數)/,
     ],
     ["market", /市況(?:模擬)?|(?:房市|市場)(?:模擬|情境)|庫存(?:量|月數)?|餘屋|賣得掉|好賣|去化(?:量|速度|時間)?(?:多久|多少)?/],
     ["fit", /容積(?:用滿|用足|蓋滿)(?:的?樓層數?)?|(?:可以|能|最多|要)蓋幾[層樓]|幾層樓?/],
@@ -46,7 +46,7 @@
     ["calc", /試算|算算看|算一下|開發|模擬/],
   ];
   var OUTLOOK = new RegExp(
-    "(?:未來|之後|以後|明年|後年)(?:[幾一二三]年)?的?(?:房價|行情|房市|市場)(?:會不會|會|還會)?(?:再|繼續)?(?:跌|漲|崩)?|" +
+    "(?:未來|之後|以後|明年|後年|(?:[幾一二兩三四五六]|\\d+)\\s*年後)(?:[幾一二三]年)?的?(?:房價|行情|房市|市場)(?:會不會|會|還會)?(?:再|繼續)?(?:跌|漲|崩)?|" +
       "(?:房價|行情|房市)的?(?:未來|之後|以後|走勢|明年)|(?:房價|行情|房市)(?:會不會|會|還會)(?:再|繼續)?(?:跌|漲|崩)",
   );
   // 常被問、答案就在同意規則裡的問題。左邊是 consent_rules.json 的說明代號，文字不另寫一份。
@@ -55,11 +55,20 @@
     ["negotiated", /合建.{0,10}(?:全部|全體|所有|每個?|都).{0,8}同意/],
     ["withdraw", /同意書?.{0,8}(?:撤回|撤銷|反悔|取消)|(?:撤回|撤銷|反悔).{0,6}同意/],
     ["area", /(?:共有|兄弟|持分).{0,12}(?:幾戶|幾人|幾個人|幾票|怎麼算)/],
+    ["exemption", /(?:9成|90%|十分之九).{0,10}(?:人數|幾戶|戶數)/],
+    ["undesignated", /自(?:己|行|辦).{0,6}都更|都更.{0,8}(?:自己辦|自行|自辦)|劃定基準/],
   ];
   // 「給滿 50% 對嗎」是在問，不是要改條件。
-  var ASKING = /對嗎|對不對|是嗎|是不是|合理嗎|正常嗎|夠嗎|太[高低多少貴](?:嗎|了)|可以送件/;
+  // 「會賺嗎」「可以做嗎」是拿這組條件問結果，條件要套用，所以排除。
+  var ASKING = new RegExp(
+    "對嗎|對不對|是嗎|是不是|合理嗎|正常嗎|夠嗎|[高低貴]嗎|太[高低多少貴](?:嗎|了)|可以送件|怎麼辦|(?:拿|賣|過|批)得[到掉過]嗎|" +
+      "還要.{0,12}嗎|可以(?!做嗎).{0,12}嗎|會(?!不會|.{0,3}[賺賠划]).{0,12}嗎",
+  );
   // 「不要危老」「房價不是 70 萬」：這裡的規則看不懂否定句，所以整句都不執行。「要不要」「是不是」是問句，不算。
-  var NEGATED = /(?:^|[^要是])(?:不要|不是|不用|不想|不考慮|取消)|關掉|關閉|隱藏|移除/;
+  var NEGATED = new RegExp(
+    "(?:^|[^要是需必用])(?:不要|不是|不用|不想|不考慮|不需要|不必|取消)|無須|無需|毋須|" +
+      "(?:^|[，,。；;\\s]|請|千萬|先)別(?!墅)|別再?(?:改|開|查|設|用|把|動|清|套|算|看)|關掉|關閉|隱藏|移除",
+  );
   // 面積前面寫的是這些東西時，講的不是基地面積。
   var OTHER_AREA = new RegExp(
     "(人行廣場|人行步道|廣場|退縮|地下室|標準層|每層|樓板|總?樓地板|陽台|梯廳|建築|建蔽|法定空地|空地|" +
@@ -294,6 +303,7 @@
       actions: [],
       laws: [], // 直接引用條文說明就能回答的問題
       skipped: [], // 看懂了但沒有套用的數字
+      hints: [], // 要請使用者換個說法的句子
       asking: false, // 問句：句子裡的數字不套用
       progress: false, // 說的是同意進度，不是總戶數
       negated: false,
@@ -334,25 +344,57 @@
     });
 
     // 條件：只搬成表單欄位（單位與首頁表單相同）。
+    var DOWN = "下修|跌|降|減少?|少|掉|低|便宜",
+      UP = "上修|漲|升|增加?|加|多|高|貴",
+      isDown = function (word) {
+        return new RegExp(DOWN).test(word);
+      };
     var change = function (key) {
       return function (m) {
-        var down = /跌|降|減|下修/.test(m[2]);
-        out.changes.push({ key: key, percent: (down ? -1 : 1) * n(m[3]) * (/成/.test(m[4]) ? 10 : 1) });
+        out.changes.push({ key: key, percent: (isDown(m[2]) ? -1 : 1) * n(m[3]) * (/成/.test(m[4]) ? 10 : 1) });
       };
     };
-    // 「打 9 折」「打 85 折」「-10%」「跌 5 萬」都是相對現在的房價，不能當成新的房價。
+    // 「打 9 折」「×0.9」「-10%」「+5 萬」「跌 5 萬」都是相對現在的房價，不能當成新的房價。
     var other = function (key) {
       return function (m) {
         if (m[2]) out.changes.push({ key: key, percent: Math.round((n(m[2]) * (n(m[2]) < 10 ? 10 : 1) - 100) * 10) / 10 });
-        else if (m[4]) out.changes.push({ key: key, percent: (m[3] === "+" ? 1 : -1) * n(m[4]) });
-        else out.changes.push({ key: key, amount: (/跌|降|減|少/.test(m[5]) ? -1 : 1) * n(m[6]) });
+        else if (m[3]) out.changes.push({ key: key, percent: Math.round((n(m[3]) * 100 - 100) * 10) / 10 });
+        else if (m[4]) {
+          var v = (m[4] === "+" ? 1 : -1) * n(m[5]);
+          out.changes.push(m[6] === "%" ? { key: key, percent: v } : { key: key, amount: v });
+        } else out.changes.push({ key: key, amount: (isDown(m[7]) ? -1 : 1) * n(m[8]) });
+      };
+    };
+    // 「從 70 跌到 60」「80 降為 70」說的是新的數字；「70 降 10%」是先用 70，再看少一成。
+    var fromTo = function (names, key) {
+      take(
+        new RegExp("(?:" + names + ")[^\\d]{0,4}[\\d.]+\\s*萬?元?\\s*(?:" + DOWN + "|" + UP + "|改|調整?|變)[^\\d]{0,2}(?:到|為|成|至)[^\\d]{0,2}([\\d.]+)\\s*(萬)?(元)?"),
+        price(key),
+      );
+      take(new RegExp("(" + names + ")[^\\d]{0,4}([\\d.]+)\\s*萬?元?\\s*(" + DOWN + "|" + UP + ")[^\\d]{0,2}([\\d.]+)\\s*(%|成)"), function (m) {
+        out.params[key] = n(m[2]);
+        out.changes.push({ key: key, percent: (isDown(m[3]) ? -1 : 1) * n(m[4]) * (m[5] === "成" ? 10 : 1) });
+      });
+    };
+    // 表單的單價是萬元。說「700000 元」就換算；「70 元」多半是漏字，不猜。
+    var price = function (key) {
+      return function (m) {
+        var v = n(m[1]),
+          yuan = m[3] && !m[2];
+        if (!isFinite(v) || v < 0) return false;
+        if (yuan && v < 10000) {
+          out.hints.push("「" + m[0].trim() + "」的單位看不懂，沒有套用。單價請用萬元說，例如「房價 70 萬」。");
+          return;
+        }
+        if (out.params[key] == null) out.params[key] = yuan ? v / 10000 : v;
       };
     };
     var COST = "營造(?:單價|成本|費)?|造價",
       SALE = "房價|單價|售價",
       relative = function (names) {
         return new RegExp(
-          "(" + names + ")[^\\d]{0,2}?(?:打\\s*(\\d(?:\\.\\d)?|\\d\\d)\\s*折|([-+−–])\\s*([\\d.]+)\\s*%|(跌|降|減少?|少|漲|升|增加?|加)[^\\d]{0,2}([\\d.]+)\\s*萬)",
+          "(" + names + ")[^\\d]{0,2}?(?:打?\\s*(\\d(?:\\.\\d)?|\\d\\d)\\s*折|[×xX*乘]\\s*([0-2](?:\\.\\d+)?)(?![\\d.])|([-+−–])\\s*([\\d.]+)\\s*(%|萬)|(" +
+            DOWN + "|" + UP + ")(?![於過])[^\\d]{0,2}([\\d.]+)\\s*萬)",
         );
       };
     var set = function (key, i) {
@@ -363,7 +405,9 @@
       };
     };
     // 先看營造：「營造單價漲 15%」裡也有「單價」，順序反了會變成改房價。
-    var percent = "[^\\d跌降減漲升增]{0,4}(跌|降|減|下修|漲|升|增)[^\\d]{0,3}([\\d.]+)\\s*(%|成)";
+    var percent = "[^\\d]{0,4}?(" + DOWN + "|" + UP + ")(?![於過])[^\\d]{0,3}([\\d.]+)\\s*(%|成)";
+    fromTo(COST, "營造單價");
+    fromTo(SALE, "住宅單價");
     take(new RegExp("(" + COST + ")" + percent), change("營造單價"));
     take(relative(COST), other("營造單價"));
     take(new RegExp("(" + SALE + ")" + percent), change("住宅單價"));
@@ -371,12 +415,15 @@
     out.changes.sort(function (a, b) {
       return (a.key === "住宅單價" ? 0 : 1) - (b.key === "住宅單價" ? 0 : 1);
     });
-    take(/(?:營造(?:單價|成本|費)?|造價)[^\d]{0,4}([\d.]+)\s*(?:萬)?(?:\s*(?:\/|每|一)\s*坪)?/, set("營造單價"));
-    take(/(?:房價|單價|售價|賣|開價)[^\d]{0,4}([\d.]+)\s*(?:萬)?(?:\s*(?:\/|每|一)\s*坪)?/, set("住宅單價")) ||
+    take(/(?:營造(?:單價|成本|費)?|造價)[^\d]{0,4}([\d.]+)\s*(萬)?(元)?(?:\s*(?:\/|每|一)\s*坪)?/, price("營造單價"));
+    take(/(?:房價|單價|售價|賣|開價)[^\d]{0,4}([\d.]+)\s*(萬)?(元)?(?:\s*(?:\/|每|一)\s*坪)?/, price("住宅單價")) ||
       take(/([\d.]+)\s*萬\s*(?:\/|每|一)\s*坪/, set("住宅單價"));
     take(/(?:容積)?獎勵率?[^\d]{0,4}([\d.]+)\s*(?:%|成)?/, set("獎勵率"));
     take(/(?:容積移轉|容移)(?:的)?(?:費用|費|代金|成本)[^\d]{0,4}([\d.]+)\s*(億|萬)?/, function (m) {
       out.params.容積移轉費用 = Math.round(n(m[1]) * (m[2] === "億" ? 10000 : 1));
+    });
+    take(/(?:容積移轉|容移)[^\d]{0,4}([\d.]+)\s*(?:%|成)/, function (m) {
+      out.hints.push("「" + m[0].trim() + "」沒有套用：容積移轉要填面積，請說「容積移轉 300 ㎡」。");
     });
     take(/(?:容積移轉|容移)[^\d]{0,4}([\d.]+)\s*(坪|㎡|平方公尺|平方米|m2|m²)?/, function (m) {
       out.params.容積移轉 = squareMetres(n(m[1]), m[2]);
@@ -386,21 +433,28 @@
     take(/建蔽(?!面積)率?[^\d]{0,4}([\d.]+)\s*(?:%|成)?/, set("建蔽率"));
     take(/公設(?!面積)比?[^\d]{0,4}([\d.]+)\s*(?:%|成)?/, set("公設比"));
     // 一句話可能有好幾個面積：前面寫明是廣場、地下室這類的不能當基地，留著告訴使用者沒有套用。
+    take(/(?:基地|土地|面積|長寬)[^\d]{0,4}[\d.]+\s*(?:公尺|米|m)?\s*[*×xX乘]\s*[\d.]+\s*(?:公尺|米|m)?(?![\d²2])/, function (m) {
+      out.hints.push("「" + m[0].trim() + "」看起來是長和寬，沒有套用。請直接說面積，例如「基地 1200 ㎡」。");
+    });
     while (
-      take(/([\d.]+)\s*(坪|㎡|平方公尺|平方米|m2|m²|公頃)/i, function (m) {
-        var v = n(m[1]),
+      take(/([\d.]+)\s*(萬\s*)?(坪|㎡|平方公尺|平方米|m2|m²|公頃)/i, function (m) {
+        var v = n(m[1]) * (m[2] ? 10000 : 1),
           what = OTHER_AREA.exec(state.text.slice(0, m.index));
         if (what) {
-          out.skipped.push(what[1] + " " + m[1] + " " + m[2]);
+          out.skipped.push(what[1] + " " + m[1] + " " + (m[2] || "") + m[3]);
           state.text = state.text.slice(0, what.index) + " ".repeat(m.index - what.index) + state.text.slice(m.index);
           return true;
         }
         if (!(v > 0) || out.params.基地面積) return false;
-        out.params.基地面積 = squareMetres(v, m[2]);
-        if (m[2] === "坪") out.ping = v;
+        out.params.基地面積 = squareMetres(v, m[3]);
+        if (m[3] === "坪") out.ping = v;
       })
     );
-    if (!out.params.基地面積) take(/(?:基地|土地面積|(?:^|[^\u4e00-\u9fff])面積)[^\d]{0,4}([\d.]+)/, set("基地面積"));
+    // 「面積超過 9 成」的 9 不是面積。
+    if (!out.params.基地面積) take(/(?:基地|土地面積|(?:^|[^\u4e00-\u9fff])面積)[^\d]{0,4}([\d.]+)(?!\s*(?:成|%|分之|[\d.]))/, set("基地面積"));
+    take(/(退縮|人行廣場|廣場)[^\d]{0,4}([\d.]+)\s*(?:公尺|米|m)?/, function (m) {
+      out.skipped.push(m[0].trim());
+    });
     // 「已經有 36 戶同意」「還差 3 戶」講的是進度。當成總戶數，門檻會跟著變低，看起來像過關。
     while (
       take(/([1-9]\d*)\s*戶/, function (m) {
@@ -489,10 +543,14 @@
 
     // 和其他條件一起說的「危老、都更、合建」也是條件；單獨說時只是想看說明。
     if (Object.keys(out.params).length || /改成|換成|改用|改走|切到|切換/.test(out.text)) {
-      if (/危老/.test(out.text)) out.params.case_type = "danger_building";
-      else if (/都更|都市更新/.test(out.text.replace(/防災都更/g, ""))) out.params.case_type = "urban_renewal";
-      if (/合建/.test(out.text)) out.params.mode = "合建";
-      else if (/權變|權利變換|全案管理/.test(out.text)) out.params.mode = "全案管理";
+      // 「危老改成都更」要的是後面那一個。
+      var KIND = /危老|都更|都市更新|合建|權變|權利變換|全案管理/,
+        last = out.text.split(/改成|換成|改用|改走|切到|切換到?/).pop(),
+        aim = (KIND.test(last) ? last : out.text).replace(/防災都更/g, "");
+      if (/危老/.test(aim)) out.params.case_type = "danger_building";
+      else if (/都更|都市更新/.test(aim)) out.params.case_type = "urban_renewal";
+      if (/合建/.test(aim)) out.params.mode = "合建";
+      else if (/權變|權利變換|全案管理/.test(aim)) out.params.mode = "全案管理";
       state.text = state.text.replace(/改成|換成|改用|改走|切到|切換到?|合建|權變|權利變換|全案管理/g, " ");
     }
     var rest = state.text
@@ -512,6 +570,7 @@
       out.topics.length ||
       out.metrics.length ||
       out.skipped.length ||
+      out.hints.length ||
       out.laws.length ||
       out.actions.length;
     if (!understood) out.unknown = rest || state.text || out.text;
@@ -521,9 +580,9 @@
       if (near) out.guess = near.town[1] + near.town[2];
     }
     if (out.asking) {
-      out.asking = Object.keys(out.params).length + out.changes.length > 0;
+      // 「房價跌 10% 會賠嗎」是情境比較，不會改到試算，照算。
+      out.asking = Object.keys(out.params).length > 0;
       out.params = {};
-      out.changes = [];
     }
     return out;
   }
@@ -534,7 +593,25 @@
     });
     return !towns.length ? null : code ? townPlace(towns[0]) : countyPlace(county, towns);
   }
-  var api = { placeOf: placeOf, parse: parse, clean: clean, PING_SQM: PING_SQM };
+  /* 貼進數字欄的文字。回傳 {value, say}；看不懂或單位不同就只有 say，不猜。 */
+  function pasted(text, unit) {
+    var t = clean(text).replace(/\s+/g, ""),
+      m = /^(-?\d+(?:\.\d+)?)(.*)$/.exec(t),
+      area = { "": 1, "㎡": 1, m2: 1, "m²": 1, 平方公尺: 1, 平方米: 1, 坪: 1, 公頃: 1 },
+      same = { "%": /^%?$/, 戶: /^戶?$/, 層: /^[層樓]?$/, 個: /^[個位]?$/, 萬: /^萬?元?$/, "萬/坪": /^(?:萬元?)?(?:[\/每]一?坪)?$/, "萬/個": /^(?:萬元?)?(?:[\/每]一?[個位])?$/ },
+      no = { value: null, say: "貼上的「" + t.slice(0, 20) + "」不是單純的數字，沒有填入。請只貼數字。" };
+    if (!m) return no;
+    var tail = m[2].toLowerCase(),
+      v = Number(m[1]);
+    if (unit === "㎡") {
+      if (!(tail in area)) return no;
+      var sqm = squareMetres(v, tail);
+      return { value: sqm, say: tail === "坪" || tail === "公頃" ? m[1] + " " + tail + "，換算成 " + sqm + " ㎡。" : "已填入 " + v + " ㎡。" };
+    }
+    if (tail === "元" || !same[unit] || !same[unit].test(tail)) return no;
+    return { value: v, say: "已填入 " + v + " " + unit + "。" };
+  }
+  var api = { placeOf: placeOf, parse: parse, clean: clean, pasted: pasted, PING_SQM: PING_SQM };
   root.LandAssistant = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof self !== "undefined" ? self : this);

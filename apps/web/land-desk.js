@@ -228,7 +228,7 @@
       (facts && facts.failed ? '<p class="sbx-note">國土測繪中心沒有回應。地段可到下方的官方系統查。</p>' : "") +
       (spot.area
         ? '<div id="area-gap"></div><p class="sbx-note">範圍是你自己描的，不是地籍測量成果；面積以謄本為準。</p>'
-        : '<p class="sbx-note">還沒描範圍，地圖上的量體是同面積的正方形，只是示意，不是這塊地的形狀或配置。</p>')
+        : '<div id="area-gap"></div><p class="sbx-note">還沒描範圍，地圖上的量體是同面積的正方形，只是示意，不是這塊地的形狀或配置。</p>')
     );
   }
   // 每一條都對得到程式：面積進試算（W.set）、範圍比對計畫（LandZoning.locate）、形狀給地圖示意（planShapes）。
@@ -244,7 +244,11 @@
   function fillGap() {
     var filled = Number(W.form().基地面積),
       host = $("area-gap");
-    if (host)
+    if (!host) return;
+    if (!spot.area)
+      host.innerHTML =
+        filled > 0 && filled === drawnArea ? '<p class="sbx-warn">試算的 ' + num(filled) + " ㎡ 是上一塊地描出來的，不是這裡。請重描，或改填這塊地的面積。</p>" : "";
+    else
       host.innerHTML =
         filled > 0 && Math.abs(filled / spot.area - 1) > 0.1
           ? '<p class="sbx-warn">試算用你填的 ' + num(filled) + " ㎡，和描出的 " + num(spot.area) + " ㎡ 差超過一成。地圖上的樓層照填的面積畫，會和框對不上。</p>"
@@ -293,7 +297,7 @@
       "</h1>" +
       (spot.point || spot.label
         ? '<div class="facts">' + factRows() + "</div>"
-        : '<p class="sbx-lead">點地圖，或輸入地址。</p>') +
+        : '<p class="sbx-lead">還沒選位置。</p>') +
       '<div class="sbx-btns"><button type="button" class="sbx-btn" id="draw-site" aria-pressed="' +
       drawing +
       '">' +
@@ -330,7 +334,7 @@
           : "";
       }).join("") +
       "</details>" +
-      '<p class="sbx-note">點地圖時，座標會送到國土測繪中心查地段。案件與試算只留在這台裝置。</p>';
+      '<p class="sbx-note">點地圖或描完範圍時，那一點（描範圍是中心點）的座標會送到國土測繪中心查地段。案件與試算只留在這台裝置。</p>';
     place.querySelectorAll("[data-layer]").forEach(function (b) {
       b.addEventListener("click", function () {
         toggle(b.getAttribute("data-layer"));
@@ -930,8 +934,10 @@
     shared_cost_ratio: ["共同負擔比"],
     return_rate: ["全案投報率"],
     owner_return_value: ["地主分回", "萬元"],
+    value_multiple: ["地主更新後是更新前的", "倍"],
   };
   var figure = function (r, k) {
+    if (k === "value_multiple" && r && r[k] != null) return num(r[k], 2) + " 倍";
     return r && r[k] != null ? (METRIC[k][1] ? num(r[k]) + " " + METRIC[k][1] : pct(r[k])) : "—";
   };
   var CHIPS = [
@@ -987,9 +993,10 @@
     });
     out.querySelectorAll("[data-disaster]").forEach(function (b) {
       b.addEventListener("click", function () {
-        W.set(DISASTER);
+        var joint = W.form().mode === "合建";
+        W.set(joint ? Object.assign({ mode: "全案管理" }, DISASTER) : DISASTER);
         b.disabled = true;
-        b.textContent = "已改成法定容積的 1.5 倍，同意門檻也換成專案的";
+        b.textContent = "已改成法定容積的 1.5 倍" + (joint ? "、全案管理（權利變換）" : "") + "，同意門檻也換成專案的";
       });
     });
     bindGo(out);
@@ -1012,7 +1019,7 @@
       : '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
   }
   function welcome() {
-    answer("", ['<div class="start-chips">' + chips(CHIPS.slice(0, 3)) + "</div>"]);
+    answer("", ["往下填四個數字，就會算這塊地能蓋多少、划不划算。想先看位置和行情，點地圖或輸入地址。", '<div class="start-chips">' + chips(CHIPS.slice(0, 3)) + "</div>"]);
   }
 
   function whenCore(run) {
@@ -1049,18 +1056,28 @@
     );
   }
   function warn(r, said) {
-    return (r.warnings || [])
+    var all = (r.warnings || []).filter(function (w) {
+      return w && w.message && w.level !== "info" && w.code !== said;
+    });
+    var first = all
       .filter(function (w) {
-        return w && w.message && w.level !== "info" && w.code !== said;
+        return w.level === "error";
       })
+      .concat(
+        all.filter(function (w) {
+          return w.level !== "error";
+        }),
+      )
       .slice(0, 3)
       .map(function (w) {
         return '<p class="sbx-warn">Core 提醒：' + esc(w.message) + "</p>";
       });
+    if (all.length > 3) first.push('<p class="sbx-note">另有 ' + (all.length - 3) + " 則提醒，列在開發試算。</p>");
+    return first;
   }
 
   // 情境比較：同一組輸入改一兩個條件，兩邊都由 Core 算。
-  var COMPARE = ["total_sales", "shared_cost_ratio", "return_rate", "owner_return_value"];
+  var COMPARE = ["total_sales", "shared_cost_ratio", "return_rate", "owner_return_value", "value_multiple"];
   function changed(changes) {
     var f = W.form(),
       next = {};
@@ -1093,7 +1110,9 @@
             })
             .join("，") +
           '</caption><thead><tr><th scope="col">Core 結果</th><th scope="col">目前</th><th scope="col">情境</th></tr></thead><tbody>' +
-          COMPARE.map(function (k) {
+          COMPARE.filter(function (k) {
+            return k !== "value_multiple" || a[k] != null; // 沒填土地單價就沒有更新前價值可以比
+          }).map(function (k) {
             return (
               '<tr><th scope="row">' +
               METRIC[k][0] +
@@ -1452,8 +1471,11 @@
 
     if (q.asking) say.push("這句看起來是在問問題，裡面的數字沒有套用到試算。要改條件請直接說，例如「獎勵率 50%」。");
     if (q.progress) say.push("你說的是同意進度，總戶數沒有改。這裡不記進度，存成案件後在地主整合頁逐戶登錄。");
+    // 同一個問題，危老和都更的答案不同：句子講危老，或目前選的是危老，就用危老條例回答。
+    var danger = /危老/.test(q.text) || (W.form().case_type === "danger_building" && !/都更|都市更新/.test(q.text));
     q.laws.forEach(function (key) {
-      var rule = window.ConsentRules.data[key === "danger" ? "danger_building" : key === "negotiated" ? "negotiated" : ""] || {};
+      if (danger && (key === "negotiated" || key === "withdraw")) key = key === "negotiated" ? "danger_all" : "danger_withdraw";
+      var rule = window.ConsentRules.data[/^danger/.test(key) ? "danger_building" : key === "negotiated" ? "negotiated" : ""] || {};
       var until = window.ConsentRules.deadlineText(rule);
       say.push(
         (until ? "<p><b>" + esc(until) + "</b></p>" : "") +
@@ -1462,6 +1484,9 @@
           "</p>" +
           lawLink(rule),
       );
+    });
+    q.hints.forEach(function (text) {
+      say.push(esc(text));
     });
     if (q.skipped.length) say.push("「" + esc(q.skipped.join("」「")) + "」不是基地面積，沒有套用。這一項請到試算的「其他條件」填。");
     if (q.leftover && (q.places.length === 1 || q.where) && !missing)
@@ -1534,8 +1559,14 @@
     if (/交屋/.test(q.text)) say.push("本站沒有交屋戶數。下面是全國的住宅建照件數，不能當成交屋量。");
     if (/餘屋/.test(q.text))
       say.push("「餘屋」一般指完工後還沒賣掉的新成屋，本站沒有這項資料。下面是還沒賣掉的預售屋，兩個不一樣。");
+    // 房貸題目很多種，只有問第二戶才拿第二戶回答。
+    var asksSecond = /第\s*[二2]\s*戶|二房/.test(q.text),
+      asksLand = /購地|土地|土融|素地/.test(q.text);
+    if (q.topics.indexOf("credit") >= 0 && asksLand)
+      say.push("買土地的貸款上限是取得成本和鑑價較低者的 5 成，其中 1 成要動工後才撥。都更、危老有證明文件的可以不適用，細節問承貸銀行。");
     q.topics.forEach(function (id) {
       var t = H.topicOf(id);
+      if (t && id === "credit" && !asksSecond) t = { name: t.name, pin: "各類貸款的成數上限", value: "看清單" };
       if (t)
         say.push(
           '<button type="button" class="sbx-ref" data-open="' +
@@ -1646,6 +1677,10 @@
   function typoSay(typed, p) {
     return esc(p.county) + "沒有「" + esc(typed) + "」，改用「" + esc(p.town) + "」查。";
   }
+  // 這一頁正在調整的案件。分頁裡記著的可能是另一件，不能拿它的判定來回答這塊地。
+  function openCase() {
+    return (W.pid() && window.CaseBus.readStore().projects[W.pid()]) || null;
+  }
   var summary = null;
   function summarise(token) {
     var mine = (summary = { token: token, core: '<p class="sbx-status">Core 計算中…</p>' });
@@ -1670,7 +1705,7 @@
       zone = links.own.filter(function (l) {
         return /分區/.test(l.name);
       })[0],
-      rec = window.CaseBus.activeRecord(),
+      rec = openCase(),
       todo = [];
     if (!spot.point) todo.push("在地圖上點出基地，才查得到地段與現況用途。");
     if (!spot.area) todo.push("描出基地範圍，或把謄本面積填進試算。");
@@ -1734,8 +1769,19 @@
   function meaning(metrics) {
     var unset = W.unset(),
       say = [];
-    if (metrics.indexOf("return_rate") >= 0) say.push("投報率是地主分回除以共同負擔，稅前；不是建商的利潤，也不是年報酬。");
-    if (metrics.indexOf("owner_return_value") >= 0) say.push("地主分回是全體地主合計，不是一戶分到的；送審的算法不同，在開發試算有並列。");
+    var bought = W.form().mode === "合建" && Number(W.form().土地成本) > 0; // 買地自己蓋：沒有地主，算出來的是開發商的利潤
+    if (metrics.indexOf("return_rate") >= 0)
+      say.push(
+        bought
+          ? "你填了土地取得成本，所以這裡的投報率是開發商的稅前利潤除以含土地的總成本，不是年報酬。"
+          : "投報率是地主分回除以共同負擔，稅前；不是建商的利潤，也不是年報酬。",
+      );
+    if (metrics.indexOf("owner_return_value") >= 0)
+      say.push(
+        bought
+          ? "你填了土地取得成本，所以「地主分回」這個數字其實是開發商的稅前利潤。"
+          : "地主分回是全體地主合計，不是一戶分到的；送審的算法不同，在開發試算有並列。",
+      );
     if (unset.length)
       say.push(
         "還有 " +
@@ -1811,10 +1857,10 @@
   }
   // 判定只引用決策引擎對這份快照的輸出；沒有清冊與收支就說沒有，不拿投報率代替。
   function verdictSay() {
-    var rec = window.CaseBus.activeRecord(),
+    var rec = openCase(),
       v = rec && window.CaseBus.stepValues(rec).decision;
     if (v && v.bound && v.items[0].value)
-      return "<p>作用中案件的判定是 <b>" + esc(v.items[0].value) + "</b>（決策引擎，依已儲存的快照）。</p>";
+      return "<p>這件案件的判定是 <b>" + esc(v.items[0].value) + "</b>（決策引擎，依已儲存的快照）。</p>";
     return "<p>GO／CAUTION／STOP 還判不出來：判定需要地主清冊、管理費與我方收支。存成案件後可在四步工作補上。</p>";
   }
 
@@ -1898,12 +1944,7 @@
     if (d.type === "land-map-outline") {
       drawing = false;
       if (d.ring && d.area > 0) {
-        var c = d.ring.reduce(
-          function (a, p) {
-            return [a[0] + p[0] / d.ring.length, a[1] + p[1] / d.ring.length];
-          },
-          [0, 0],
-        );
+        var c = d.centre;
         spot = { point: c, outline: d.ring, area: d.area, town: null, county: null, label: "" };
         facts = null;
         factsId++;
@@ -1948,6 +1989,7 @@
     var pid = W.pid(),
       saved = pid && readSaved().cases[pid];
     if (spot.point || spot.town || spot.county || !saved) return;
+    drawnArea = saved.area || 0;
     // 只選到行政區、沒有點位置的案件，也要回到那個區，不然市況會變成別的縣市。
     if (!validPoint(saved.point)) {
       var p = A.placeOf(saved.town, saved.county, G);

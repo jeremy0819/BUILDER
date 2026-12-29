@@ -350,6 +350,34 @@ check("questions about stock and future prices reach the market simulator", () =
   for (const q of ["市況模擬", "新店區 庫存", "桃園市 未來房價", "去化多久", "未來三年的房市", "台中 房市模擬"]) assert.ok(ask(q).actions.includes("market"), q);
   for (const q of ["房價跌10%", "住宅供給", "試算", "台中市 房價"]) assert.ok(!ask(q).actions.includes("market"), q);
 });
+check("changes, new values, negations and units are told apart", () => {
+  const changes = { "房價少10%": { percent: -10 }, "房價+5萬": { amount: 5 }, "房價×0.9": { percent: -10 }, "房價高一成": { percent: 10 }, "房價 85 折": { percent: -15 }, "房價便宜 5 萬": { amount: -5 } };
+  for (const [q, want] of Object.entries(changes)) assert.deepEqual([ask(q).changes, ask(q).params], [[{ key: "住宅單價", ...want }], {}], q);
+  const values = { "房價80降為70": 70, "房價從70跌到60": 60, "房價 700000 元": 70, "房價 70 萬元": 70, "房價高於 80 萬": 80 };
+  for (const [q, want] of Object.entries(values)) assert.deepEqual([ask(q).params, ask(q).changes], [{ 住宅單價: want }, []], q);
+  assert.deepEqual(ask("房價 70降10%"), { ...ask("房價 70降10%"), params: { 住宅單價: 70 }, changes: [{ key: "住宅單價", percent: -10 }] });
+  for (const q of ["房價別改成60", "不需要危老，房價90", "別開新案件", "無須新案件", "別查液化"]) assert.ok(ask(q).negated, q);
+  for (const q of ["需不需要危老", "要不要都更", "蓋別墅"]) assert.ok(!ask(q).negated, q);
+  assert.equal(ask("基地 1萬坪").params.基地面積, 33057.85);
+  for (const q of ["基地 30*40", "房價 70 元", "容積移轉 30%"]) assert.deepEqual([ask(q).params, ask(q).hints.length], [{}, 1], q);
+  assert.deepEqual(ask("退縮 200").skipped, ["退縮 200"]);
+  assert.ok(ask("三年後房價").actions.includes("market"));
+});
+check("questions keep their numbers out of the form, and a changed plan means the later one", () => {
+  for (const q of ["容積獎勵 50% 拿得到嗎", "房價 100 萬賣得掉嗎", "房價 80 高嗎", "基地 300 平方公尺可以自己辦都更嗎"]) assert.deepEqual([ask(q).params, ask(q).asking], [{}, true], q);
+  assert.deepEqual([ask("面積超過九成還要算人數嗎").params, ask("面積超過九成還要算人數嗎").laws], [{}, ["exemption"]]);
+  assert.deepEqual(ask("房價跌10%會賠嗎").changes, [{ key: "住宅單價", percent: -10 }]);
+  assert.deepEqual([ask("房價 90 會賺錢嗎").params, ask("房價 90 會賺錢嗎").metrics], [{ 住宅單價: 90 }, ["return_rate"]]);
+  for (const q of ["危老改成都更", "危老談不成改走都更"]) assert.deepEqual(ask(q).params, { case_type: "urban_renewal" }, q);
+  assert.deepEqual(ask("合建改成權變").params, { mode: "全案管理" });
+  assert.deepEqual(ask("危老 房價改成90").params, { 住宅單價: 90, case_type: "danger_building" });
+});
+check("pasted text becomes a number only when its unit is understood", () => {
+  const paste = A.pasted;
+  assert.equal(paste("300坪", "㎡").value, 991.74); assert.match(paste("300坪", "㎡").say, /換算成 991.74 ㎡/);
+  assert.equal(paste("1,234.5 ㎡", "㎡").value, 1234.5); assert.equal(paste("２２５％", "%").value, 225); assert.equal(paste("70 萬/坪", "萬/坪").value, 70);
+  for (const [t, u] of [["基地300坪容積率225", "㎡"], ["700000元", "萬/坪"], ["30%", "㎡"], ["約 20", "戶"]]) assert.equal(paste(t, u).value, null, t);
+});
 check("the map library is pinned and never committed", () => {
   const lock = JSON.parse(read("tools/land-map/maplibre.lock.json"));
   assert.match(lock.integrity, /^sha512-/); assert.equal(lock.license, "BSD-3-Clause");
