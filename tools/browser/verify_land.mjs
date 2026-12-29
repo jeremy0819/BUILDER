@@ -927,7 +927,7 @@ async function secondReview() {
   await page.locator('[data-val="合建"]').click();
   await page.locator("#f-土地成本").fill("50000");
   await settled();
-  check(/開發商稅前利潤/.test(await page.locator("#ro-grid").innerText()), "with the land bought, the return is labelled as the developer's");
+  check(/建商投報率[\s\S]*建商稅前利潤/.test(await page.locator("#ro-grid").innerText()), "with the land bought, the return is labelled as the developer's");
   await v.ask("地主分回多少");
   await v.answered();
   check(/其實是開發商的稅前利潤/.test(await v.said()), "and the ask box says the same");
@@ -1284,7 +1284,7 @@ async function riskDrill() {
   );
   const basis = await page.locator("#premises").innerText();
   check(
-    /造價用每坪 20 萬（預設值）、地下 3 層（預設值）/.test(basis) && /沒有算拆除、鑽探和鄰房鑑定/.test(basis),
+    /造價用每坪 20 萬（預設值）、地下 3 層（預設值）/.test(basis) && /沒有算拆除、鑽探、鄰房鑑定/.test(basis),
     "the cost assumptions are visible without opening anything",
   );
   check(
