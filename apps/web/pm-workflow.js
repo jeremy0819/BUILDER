@@ -30,10 +30,11 @@
     var tasks=Array.isArray(wf.tasks)?wf.tasks:[],late=tasks.filter(function(t){return overdue(t);}),stuck=tasks.filter(function(t){return t&&t.status==="blocked";});
     if(late.length)issues.push({text:"有 "+late.length+" 項任務已逾期，最早的是「"+late.sort(function(a,b){return a.due.localeCompare(b.due);})[0].title+"」",href:"os-simulator.html#workflow-task"});
     if(stuck.length)issues.push({text:"有 "+stuck.length+" 項任務標記為卡住",href:"os-simulator.html#workflow-task"});
-    if(warningCount>0)issues.push({text:"Core 健檢有 "+warningCount+" 項提醒",href:"dashboard.html#workflow-mass"});
     if(facts&&facts.source==="snapshot"&&facts.total>0)issues.push(facts.rows&&!facts.rows.length
       ?{text:"還沒有地主清冊，先到「地籍與產權清冊」逐筆登打",href:"dashboard.html#land-roster"}
       :{text:"同意數目前僅有快照彙總，請核對逐戶紀錄",href:"os-simulator.html#workflow-board"});
+    /* 提醒看完也不會消失（例如共同負擔比偏高），排最後才不會一直擋住做得完的事。 */
+    if(warningCount>0)issues.push({text:"Core 健檢有 "+warningCount+" 項提醒",href:"dashboard.html#workflow-mass"});
     var next=issues[0]||{text:"繼續上次開啟的工作",href:ROUTES[step][1]};
     return {name:String(snap.code_name||project.code_name||"未命名案件"),stage:stageText(project.stage),
       step:ROUTES[step][0],resume:ROUTES[step][1],next:next,issues:issues,

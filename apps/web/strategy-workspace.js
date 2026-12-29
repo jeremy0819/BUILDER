@@ -150,8 +150,10 @@
       $("analysis-empty").hidden = !!record; $("analysis-content").hidden = !record;
       if (!record) {
         $("analysis-context").textContent = "尚未選擇案件";
-        var link = el("a", "開啟案件工作區"); link.href = "workspace.html";
-        $("analysis-empty").replaceChildren(el("p", "匯入案件或從首頁建立合成示範後即可分析。"), link); status("尚無案件資料"); buttons(); return;
+        var saved = root.CaseBus.savedCount(), link = el("a", saved ? "打開存過的案件" : "建立案件");
+        link.href = saved ? "overview.html" : "index.html?new=1#entry";
+        $("analysis-empty").replaceChildren(el("p", saved ? "還沒有打開案件。先打開一件，才能分析。" : "還沒有案件。建立或匯入後即可分析。"), link);
+        status("還沒有打開案件"); buttons(); return;
       }
       owners = (record.wf.stakeholders || []).filter(function (s) { return s.role === "owner" && typeof s.stakeholder_id === "string"; });
       profiles = readDraft("uros.profiles." + record.pid); assumptions = readDraft("uros.analysis.inputs." + record.pid);

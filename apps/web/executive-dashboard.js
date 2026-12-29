@@ -121,7 +121,7 @@
   }
   function init(){
     try{records=bus.readStore();}catch(e){status('案件儲存無法讀取',true);return;}
-    $('executive-case').innerHTML='<option value="">選擇案件…</option>'+records.order.filter(function(pid){return records.projects[pid];}).map(function(pid){var r=records.projects[pid];return '<option value="'+esc(pid)+'">'+esc((r.snap||{}).code_name||pid)+(r.demo?'（示範）':'')+'</option>';}).join('');
+    $('executive-case').innerHTML='<option value="">選擇案件…</option>'+records.order.filter(function(pid){return records.projects[pid];}).map(function(pid){return '<option value="'+esc(pid)+'">'+esc(bus.label(records.projects[pid]))+'</option>';}).join('');
     $('executive-case').value=selected&&records.projects[selected]?selected:bus.activePid()||'';
     load();
   }

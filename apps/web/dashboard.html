@@ -384,9 +384,8 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
       或到<a href="overview.html">案件總覽</a>打開這台裝置存過的案件。</div>`; return; }
     const rec=s.projects[pid], {wf,snap}=rec, dec=rec.decision, st=snap.site||{};
     const assets=rec.assets||{};
-    const caseOpts=(s.order||[]).filter(p=>s.projects[p]).map(p=>{
-      const r=s.projects[p], nm=(r.snap&&r.snap.code_name)||p;
-      return `<option value="${esc(p)}"${p===pid?" selected":""}>${esc(nm)}${r.demo?"（示範）":""}</option>`;}).join("");
+    const caseOpts=(s.order||[]).filter(p=>s.projects[p])
+      .map(p=>`<option value="${esc(p)}"${p===pid?" selected":""}>${esc(CaseBus.label(s.projects[p]))}</option>`).join("");
     // 登打清冊會重畫整塊，先記住哪些區塊開著，不然每改一筆就收起來。
     const opened=[...host.querySelectorAll("details[open][id]")].map(d=>d.id);
     host.innerHTML=`<div class="cw">

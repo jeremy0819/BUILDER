@@ -135,7 +135,7 @@ details.adv .q input{font-size:14px}
     <div class="sbx-menu-body">
       <ul>
         <li><a href="overview.html">案件總覽<small>打開存過的案件</small></a></li>
-        <li><a href="executive-dashboard.html">多案比較</a></li>
+        <li><a href="executive-dashboard.html">單案歷史</a></li>
         <li><a href="workspace.html">匯入與匯出</a></li>
         <li><button type="button" id="forget-all">清除這台裝置的資料<small>換人使用前按這裡</small></button></li>
       </ul>
@@ -552,6 +552,14 @@ details.adv .q input{font-size:14px}
     最新 = 最新或空;
     var store = 目前pid ? B.readStore() : null;
     var existing = store && store.projects ? store.projects[目前pid] : null;
+    if(目前pid && !existing){
+      /* 在別的分頁刪掉了：不默默建回來，先說清楚，再按一次才存成新的。 */
+      目前pid = null;
+      $("start-title").textContent = "這件案件已經被刪除";
+      $("start-sub").textContent = "剛才的修改沒有存。條件還在這一頁，再按一次會存成新的案件。";
+      主動作("存成新的案件","plus");
+      return;
+    }
     最新.defaults = 沒填的欄位().map(function(f){ return f.k; });
     最新.name = $("case-name").value.trim() || $("case-name").placeholder;
     var rec = existing ? B.applyResult(existing, 最新) : B.buildRecord(最新);
@@ -622,7 +630,8 @@ details.adv .q input{font-size:14px}
       : "這台裝置存有 " + 件數 + ' 件案件。<a href="overview.html">打開案件</a>';
   }
   $("forget-all").addEventListener("click", function(){
-    if(!confirm("要清除這台裝置上的所有案件、清冊、地點和設定嗎？\n清除後無法復原。需要保留的話，請先到「匯入與匯出」下載備份。")) return;
+    if(!confirm("要清除這台裝置上的 " + B.savedCount() + " 件案件，以及清冊、地點和設定嗎？\n其他開著這個網站的分頁也會回到空白。"
+      + "\n清除後無法復原。需要保留的話，請先到「匯入與匯出」下載備份。\n已經下載的備份檔和 PDF 不會被刪除。")) return;
     B.forgetAll().then(function(){ location.replace("index.html"); }, function(e){
       alert("沒有清除完成：" + (e && e.message || "瀏覽器不允許") + "。請關掉其他開著這個網站的分頁再試一次。");
     });

@@ -39,9 +39,8 @@
     try { store = root.CaseBus.readStore(); } catch (e) { return '<option>案件資料無法讀取</option>'; }
     var blank = active || !(store.order || []).length ? "" : '<option value="">選擇案件…</option>';
     return blank + (store.order || []).filter(function (pid) { return store.projects && store.projects[pid]; }).map(function (pid) {
-      var rec = store.projects[pid], snap = rec.snap || {};
       return '<option value="' + esc(pid) + '"' + (pid === active ? " selected" : "") + '>'
-        + esc(snap.code_name || pid) + (rec.demo ? "（示範）" : "") + "</option>";
+        + esc(root.CaseBus.label(store.projects[pid])) + "</option>";
     }).join("") || '<option>尚無案件</option>';
   }
   function applyTheme(theme) {
@@ -181,7 +180,8 @@
       people:["整理實際同意與接觸紀錄；整合沙盤另行開啟。","#workflow-board","查看同意看板"],
       decision:["核對輸入與觀察，再產生本次判讀。推演不等於實際承諾。","#strategy-workspace","檢視判讀資料"]
     };
-    var next=rec?steps[page.key]:["尚無作用中案件。建立或匯入後，四步會共用同一份資料。","index.html?new=1#entry","建立案件"];
+    var next=rec?steps[page.key]:root.CaseBus&&root.CaseBus.savedCount()?["還沒有打開案件。這台裝置有存過的案件，先打開一件。","overview.html","打開存過的案件"]
+      :["還沒有案件。建立或匯入後，四步會共用同一份資料。","index.html?new=1#entry","建立案件"];
     if(rec&&!rec.engine&&(page.key==="site"||page.key==="product"))next=["目前只有已存快照；匯入完整輸入後才能重新試算。","workspace.html#cases","匯入完整案件"];
     if(page.key!=="site"){
       var action=document.createElement("div");action.className="uros-action";

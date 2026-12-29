@@ -578,6 +578,7 @@
      若讓 pid 跟著輸入變動，Activity／里程碑等以 pid 關聯的資料會成為孤兒。 */
   function replace(oldPid, rec) {
     var s = readStore();
+    if (oldPid && !Object.prototype.hasOwnProperty.call(s.projects, oldPid)) throw new Error("這件案件已經被刪除，沒有存回去");
     var pid = oldPid || rec.pid || projectId(rec.snap && rec.snap.input_hash);
     var stored = JSON.parse(JSON.stringify(rec));
     stored.pid = pid;
@@ -624,19 +625,51 @@
     return store ? store.deleteCase(pid) : Promise.resolve();
   }
 
+  function wipe(box) {
+    var keys = [];
+    for (var i = 0; i < box.length; i++) keys.push(box.key(i));
+    keys.filter(function (k) { return k.indexOf("uros.") === 0 && k !== "uros.theme"; }).forEach(function (k) { box.removeItem(k); });
+  }
   /* 換人使用前，把這台裝置上這個網站的資料全部清掉（畫面深淺色除外）。呼叫前一定要先問過使用者。 */
   function forgetAll() {
-    [localStorage, sessionStorage].forEach(function (box) {
-      var keys = [];
-      for (var i = 0; i < box.length; i++) keys.push(box.key(i));
-      keys.filter(function (k) { return k.indexOf("uros.") === 0 && k !== "uros.theme"; }).forEach(function (k) { box.removeItem(k); });
-    });
+    [localStorage, sessionStorage].forEach(wipe);
     var store = typeof self !== "undefined" && self.CaseStore;
     return store ? store.clearDevice() : Promise.resolve();
   }
 
+  /* 別的分頁清除了這台裝置，或刪掉了這一頁開著的案件時，這一頁手上還留著舊資料：
+     看得到案名，一存檔又會寫回去。所以丟掉重來。按「上一頁」叫回暫存的畫面時也一樣。 */
+  function watchRemoval() {
+    var seen = [], leaving = false;
+    function pids() { try { return Object.keys(readStore().projects); } catch (e) { return seen; } }
+    function look() { seen = pids(); }
+    function gone() { var now = pids(); return seen.some(function (pid) { return now.indexOf(pid) < 0; }); }
+    look();
+    window.addEventListener("beforeunload", function (e) { if (leaving) e.stopImmediatePropagation(); });   // 不問「要離開嗎」
+    window.addEventListener(EVT, look);
+    window.addEventListener("storage", function (e) {
+      if (e.key !== null && e.key !== KEY) return;
+      if (e.key !== null && e.newValue !== null) return look();
+      leaving = true;
+      try { wipe(sessionStorage); } catch (error) { /* 讀不到分頁資料時，換頁後一樣是空白 */ }
+      location.replace("index.html");
+    });
+    window.addEventListener("pageshow", function (e) { if (e.persisted && gone()) { leaving = true; location.reload(); } });
+  }
+
+  /* 下拉選單裡的案名。同一區的兩塊地常常同名，加上基地面積才分得出來。 */
+  function label(rec) {
+    var snap = rec.snap || {}, area = Number(((rec.engine || {}).params || {}).基地面積 || (snap.site || {}).site_area_sqm);
+    return String(snap.code_name || rec.pid || "未命名案件") + (area > 0 ? "（" + area.toLocaleString("en-US", { maximumFractionDigits: 0 }) + " ㎡）" : "")
+      + (rec.demo ? "（示範）" : "");
+  }
+  function savedCount() { try { return readStore().order.length; } catch (e) { return 0; } }
+
+  if (typeof window !== "undefined" && window.addEventListener && typeof location !== "undefined") watchRemoval();
+
   var api = {
     withoutStore: withoutStore,
+    label: label, savedCount: savedCount,
     forgetAll: forgetAll,
     forget: forget,
     BASIC: BASIC, ADVANCED: ADVANCED, FIELDS: FIELDS, STEP_ORDER: STEP_ORDER,

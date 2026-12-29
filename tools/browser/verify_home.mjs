@@ -29,6 +29,39 @@ const contrast=page=>page.locator('#btn-go').evaluate(n=>{
   const style=getComputedStyle(n),luma=color=>{const v=color.match(/[\d.]+/g).slice(0,3).map(Number).map(c=>{c/=255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;});return v[0]*0.2126+v[1]*0.7152+v[2]*0.0722;};
   const a=luma(style.color),b=luma(style.backgroundColor);return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
 });
+/* 共用電腦：別的分頁刪了案件或清除了裝置，這個分頁手上的舊資料不能再存回去，也不能還看得到。 */
+async function sharedDevice(context,other){
+  const editing=await context.newPage(),names=()=>other.evaluate(()=>Object.values(CaseBus.readStore().projects).map(r=>r.snap.code_name));
+  await other.evaluate(()=>{const r=CaseBus.activeRecord();r.snap.code_name='換人測試案';CaseBus.replace(r.pid,r);});
+  await editing.goto(origin+'/BUILDER/overview.html');
+  await editing.locator('#overview-projects a',{hasText:'換人測試案'}).click();await editing.waitForFunction(()=>typeof CaseBus!=='undefined'&&!!CaseBus.activePid());
+  const pid=await editing.evaluate(()=>CaseBus.activePid());
+  await editing.locator('#overview-edit').click();await editing.waitForURL('**/BUILDER/index.html#entry');await ready(editing);
+
+  await other.evaluate(id=>{const s=CaseBus.readStore();delete s.projects[id];s.order=s.order.filter(p=>p!==id);CaseBus.writeStore(s);},pid);
+  await editing.locator('#btn-go').click();
+  check(editing.url().includes('/index.html')&&await editing.locator('#start-title').innerText()==='這件案件已經被刪除'&&!(await names()).includes('換人測試案'),
+    'updating a case that another tab deleted explains it instead of bringing it back');
+  await editing.locator('#btn-go').click();await editing.waitForURL('**/BUILDER/dashboard.html');await editing.waitForFunction(()=>typeof CaseBus!=='undefined'&&!!CaseBus.activeRecord());
+  check(await editing.evaluate(id=>CaseBus.activePid()!==id,pid)&&(await names()).includes('換人測試案'),'saving again on purpose creates a new case');
+
+  await editing.goto(origin+'/BUILDER/index.html#entry');await ready(editing);
+  const cleaner=await context.newPage();let asked='';cleaner.on('dialog',d=>{asked=d.message();return d.accept();});
+  await cleaner.goto(origin+'/BUILDER/index.html');await cleaner.locator('#more-menu > summary').click();await cleaner.locator('#forget-all').click();
+  await Promise.all([editing,other].map(p=>p.waitForURL('**/BUILDER/index.html',{timeout:60000})));
+  await editing.waitForFunction(()=>typeof CaseBus!=='undefined'&&window.HomeWork&&document.getElementById('f-基地面積'));
+  check(/\d+ 件案件/.test(asked)&&/其他開著這個網站的分頁/.test(asked),'the clearing question says how many cases go and that other tabs are affected');
+  check(await blank(editing)&&await editing.locator('#btn-go').isDisabled()&&!(await editing.locator('body').innerText()).includes('換人測試案'),
+    'clearing this device also empties a tab that was editing a case');
+  check(await cleaner.evaluate(()=>CaseBus.savedCount())===0,'nothing is written back after clearing');
+
+  /* 按「上一頁」叫回暫存畫面：手上的案件已經不在了就要重新載入。 */
+  await cleaner.evaluate(()=>{CaseBus.upsert(CaseBus.buildRecord({engine:CaseBus.buildEngine(CaseBus.defaults()),result:{},input_hash:'sha256:0123456789',name:'暫存畫面'}));window.stale=true;});
+  await cleaner.evaluate(()=>{localStorage.removeItem(CaseBus.KEY);dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+  await cleaner.waitForFunction(()=>!window.stale&&window.HomeWork,null,{timeout:60000});
+  check(await cleaner.evaluate(()=>CaseBus.activePid())===null,'a page brought back by the Back button reloads when its case is gone');
+  await editing.close();await cleaner.close();
+}
 try{
   browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH}:{})});
   const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),errors=[],external=[];
@@ -122,6 +155,7 @@ try{
   check(await page.evaluate(pid=>JSON.stringify(CaseBus.readStore().projects[pid]),saved.pid)===firstCase,'identical-input creation preserves the original case exactly');
   check(errors.length===0,'home flow has no unhandled browser errors');
   check(external.length===0,'local icons and runtime require no external request');
+  await sharedDevice(context,page);
   await context.close();
 
   const offline=await browser.newContext({viewport:{width:390,height:844}}),down=await offline.newPage();

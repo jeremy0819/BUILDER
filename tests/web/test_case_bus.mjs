@@ -357,6 +357,12 @@ for (const rec of saved) {
   ok(box.has("uros.milestones.XP1") && box.has("other.P1") && tab.get("uros.active_case") === "P2", "名稱相近的案件、別的網站資料與目前案件不受影響");
   ok(same(Object.keys(JSON.parse(box.get("uros.land.v1")).cases), ["P2"]), "只移除這一件的地點");
 
+  // ── 被別的分頁刪掉的案件不能存回去；選單上的案名帶面積，同一區的兩塊地才分得出來 ──
+  let refused = ""; try { B.replace("P1", { snap: {} }); } catch (e) { refused = e.message; }
+  ok(/已經被刪除/.test(refused), "更新一件已經刪掉的案件會被擋下");
+  ok(B.label({ snap: { code_name: "甲區" }, engine: { params: { 基地面積: 1500 } } }) === "甲區（1,500 ㎡）" &&
+    B.label({ pid: "P9", snap: {}, demo: true }) === "P9（示範）", "選單案名帶面積，沒有就不列");
+
   // ── 進站從空白開始：存過的案件不會自己打開，開著哪一件只跟著這個分頁 ──
   box.set("uros.workflow.v1", JSON.stringify({ order: ["A", "B"], projects: { A: { snap: {} }, B: { snap: {} } } }));
   box.set("uros.active_case", "A"); tab.clear();

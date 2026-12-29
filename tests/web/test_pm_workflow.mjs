@@ -27,4 +27,8 @@ assert.equal(PMWorkflow.dueText(task('2026-12-26'),now),'2026-12-26（已逾期�
 assert.equal(PMWorkflow.dueText(task(''),now),'未設定期限');
 const late=PMWorkflow.model({...rec,wf:{project:{stage:'S3'},tasks:[{title:'補謄本',due:'2020-01-01',status:'todo'}]}},facts,{stale:false},'people');
 assert.ok(/逾期/.test(JSON.stringify(late.next)),'逾期的任務排在最前面');
+// Core 提醒看完也不會消失，所以排在做得完的事後面，不然「下一步」永遠停在那裡。
+const warned=PMWorkflow.model({...rec,view:{...rec.view,warnings:['共同負擔比偏高']}},{agreed:0,total:30,source:'snapshot',rows:[]},{stale:false},'people');
+assert.match(warned.next.text,/地主清冊/);
+assert.match(warned.issues.at(-1).text,/Core 健檢有 1 項提醒/);
 console.log('PM workflow factual next-action checks passed');

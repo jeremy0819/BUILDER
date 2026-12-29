@@ -359,8 +359,12 @@ function renderTimeline(pid){
     <div class="tllist">${tlHTML}</div>
     <div class="fin src">時間軸＝三源事實（stage_history／consent_events／decisions）依 ts 合併——零推論。多份 v2.1 重覆匯入同案＝新增快照版本。</div>
   </div>`;
-  const adv=$("advbtn"); if(adv&&canAdv) adv.onclick=()=>{advanceStage(pid); renderTimeline(pid);};
+  const adv=$("advbtn"); if(adv&&canAdv) adv.onclick=()=>{
+    const left=((loadStore().projects[pid]||{wf:{}}).wf.tasks||[]).filter(t=>t&&t.status!=="done"&&t.stage===(p.stage||"S1"));
+    if(left.length&&!root.confirm(`${stageName(p.stage||"S1")}還有 ${left.length} 項任務沒完成：\n${left.slice(0,5).map(t=>"・"+t.title).join("\n")}${left.length>5?"\n…":""}\n仍要推進到 ${stageName("S"+(cur+1))} 嗎？`)) return;
+    advanceStage(pid); renderTimeline(pid);};
 }
+function stageName(stage){return stage+" "+(WORKLOGIC.STAGE_TITLES[stage]||"");}
 function advanceStage(pid){const s=loadStore(),rec=s.projects[pid];if(!rec)return; const p=rec.wf.project;
   const cur=parseInt((p.stage||"S1").slice(1))||1; if(cur>=11)return;
   p.stage="S"+(cur+1); p.stage_history=p.stage_history||[]; p.stage_history.push({stage:p.stage,ts:new Date().toISOString()}); saveStore(s);

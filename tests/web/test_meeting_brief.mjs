@@ -25,4 +25,18 @@ assert.deepEqual(m.topics,['是否採 A 方案','是否重估成本']);
 assert.match(m.coreNote,/需重算/);
 assert.equal(Brief.model(rec,null,null,'',{source:'snapshot'},{}).activityAvailable,false);
 assert.equal(Brief.model(null,[],null,'',null,null),null);
+
+// 會議上問得出答案的假設要列數字：公設比、地下室、預設值，還有地點和同意門檻。
+await import('../../apps/web/consent-rules.js');await import('../../apps/web/case-bus.js');
+const Bus=globalThis.CaseBus,form=Object.assign(Bus.defaults(),{基地面積:1000,容積率:225,住宅單價:70,戶數:30,consent_route:'renewal_area'});
+const made=Bus.buildRecord({engine:Bus.buildEngine(form),result:{},input_hash:'sha256:0123456789abcdef',consent_route:'renewal_area',defaults:['建蔽率','公設比','地下樓層']});
+globalThis.localStorage={getItem:k=>k==='uros.land.v1'?JSON.stringify({cases:{[made.pid]:{label:'測試市測試區'}}}):null};
+const full=Brief.model(made,[],null,'',{source:'snapshot'},{}),rows=Object.fromEntries(full.inputs);
+assert.equal(rows.地點,'測試市測試區');
+assert.match(rows.同意門檻,/更新地區內：超過四分之三/);
+assert.equal(rows.公設比,'33%');
+assert.equal(rows.地下幾層,'3 層');
+assert.deepEqual(full.defaults,['建蔽率 50%','地下幾層 3 層','公設比 33%']);
+assert.ok(!('建蔽率' in rows),'建蔽率沒有存進案件，不能當成案件的條件列出來');
+assert.ok(!/sha256|abcdef/.test(full.coreNote)&&/0123456789ab/.test(full.coreNote),'溯源碼只留前 12 碼');
 console.log('Meeting Brief recorded-source, baseline, agenda, and action checks passed');
