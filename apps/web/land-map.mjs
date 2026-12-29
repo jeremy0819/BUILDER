@@ -555,6 +555,17 @@ function report(id, value) {
   if (status[id] === value) return;
   status[id] = value;
   toParent({ type: "land-map-status", status: { ...status } });
+  if (state.layers.some((l) => l.base && l.id === id)) showPhoto();
+}
+/* 空照圖：載入中、取不到、還是看得到。取不到時道路要留著，也不能再叫人「對著空照圖」描。 */
+const photoState = () => status[state.layers.find((l) => l.base)?.id];
+function showPhoto() {
+  const photo = state.layers.some((l) => l.base) && photoState() !== "failed";
+  for (const id of ["water", "roads", "rail", "relief", "ocean"])
+    map.setLayoutProperty(id, "visibility", photo ? "none" : "visible");
+  // 描範圍時建物只留淡淡的輪廓，才看得到空照圖上的邊界。
+  map.setPaintProperty("buildings", "fill-extrusion-opacity", photo ? (state.drawing ? 0.2 : 0.55) : 0.92);
+  if (state.drawing) sketch();
 }
 function syncLayers() {
   const wanted = new Map(state.layers.filter((l) => l.kind === "wmts").map((l) => [sourceId(l.id), l]));
@@ -580,11 +591,7 @@ function syncLayers() {
         l.base ? "town-lines" : "chosen-town",
       );
     }
-  const photo = state.layers.some((l) => l.base);
-  for (const id of ["water", "roads", "rail", "relief", "ocean"])
-    map.setLayoutProperty(id, "visibility", photo ? "none" : "visible");
-  // 描範圍時建物只留淡淡的輪廓，才看得到空照圖上的邊界。
-  map.setPaintProperty("buildings", "fill-extrusion-opacity", photo ? (state.drawing ? 0.2 : 0.55) : 0.92);
+  showPhoto();
   const price = state.layers.find((l) => l.kind === "price")?.id;
   map.setLayoutProperty("prices", "visibility", price ? "visible" : "none");
   if (price) {
@@ -645,7 +652,12 @@ function drawHint(m2, bad) {
       ? "地圖縮得太小，放大後再繼續。"
       : "先找到你的基地：點一下附近，地圖會放大。也可以先在對話框輸入地址。";
   if (bad) return "邊線交叉了。拖動角點，或退一點再標。";
-  if (!vertices.length) return "對著空照圖，點基地的第一個角。";
+  if (photoState() === "failed")
+    return (m2 ? sizeText(m2) + "。" : "") + "空照圖現在取不到，只看得到建物輪廓，描出來會很不準。可以取消，直接填謄本上的面積。";
+  if (!vertices.length)
+    return photoState() === "loading"
+      ? "空照圖載入中，等看得到房子再開始描。"
+      : "對著空照圖，點基地的第一個角。影像可能是幾年前拍的，現場也許已經改變。";
   if (!m2) return "沿著邊界點下一個角，至少三點（已標 " + vertices.length + " 點）。";
   return sizeText(m2) + (m2 > 1e5 ? "，超過 10 公頃，請確認描的是一塊基地。" : "。角點可以拖動；描好按「完成」。");
 }
@@ -923,14 +935,20 @@ try {
       toParent({ type: "land-map-ready" });
     }
   });
+  // 曾經成功過的圖層，連續六塊都失敗才算取不到；之後又成功會自己改回來。
+  const missed = {};
   map.on("error", (e) => {
     const id = e.sourceId?.startsWith("nlsc-") ? e.sourceId.slice(5) : { osm: "osm", dem: "dem" }[e.sourceId];
-    if (id && status[id] !== "ok") report(id, "failed");
+    if (!id) return;
+    missed[id] = (missed[id] || 0) + 1;
+    if (status[id] !== "ok" || missed[id] >= 6) report(id, "failed");
   });
   map.on("data", (e) => {
     if (e.dataType !== "source" || !e.tile || e.tile.state !== "loaded") return;
     const id = e.sourceId.startsWith("nlsc-") ? e.sourceId.slice(5) : { osm: "osm", dem: "dem" }[e.sourceId];
-    if (id) report(id, "ok");
+    if (!id) return;
+    missed[id] = 0;
+    report(id, "ok");
   });
   // 滑鼠 14 px、手指 26 px 以內算點到那個角。
   const cornerAt = (point, touch) => {
@@ -1017,6 +1035,7 @@ try {
     theme: state.theme,
     layers: (map.getStyle()?.layers || []).map((l) => l.id),
     status: { ...status },
+    roads: ready && map.getLayoutProperty("roads", "visibility") !== "none",
     town: state.town,
     point: state.point,
     outline: state.outline,

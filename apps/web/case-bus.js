@@ -240,7 +240,7 @@
                       tdr_transfer_sqm: eng.params.容積移轉 },
               public_ratio: eng.params.公設比 },
       engine: eng, decision: null, roster: [], view: view, cashflow: boundCashflow(o.cashflow,ih,R.core_version),
-      defaults: o.defaults || [], demo: false, dirty: true
+      defaults: o.defaults || [], price_source: o.price_source || null, demo: false, dirty: true
     };
   }
 
@@ -257,6 +257,7 @@
     next.pid = pid;
     next.engine = eng;
     if (o.defaults) next.defaults = o.defaults;   // 哪些輸入還是預設值，會議摘要要講得出來
+    if ("price_source" in o) next.price_source = o.price_source;   // 房價是從哪個行情帶進來的
     next.view = next.view || {};
     VIEW_KEYS.forEach(function (k) { next.view[k] = (k in R) ? R[k] : null; });
     next.view.warnings = (R.warnings || []).map(function (w) {

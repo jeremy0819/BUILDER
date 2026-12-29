@@ -17,7 +17,7 @@
   var FIELDS = [
     ["sales", "一年賣幾戶"],
     ["supply", "一年新推幾戶"],
-    ["stock", "現在庫存（戶）"],
+    ["stock", "庫存（戶）"],
   ];
   // 沒選過地點時先看新北市；之後跟著地圖上選的地方走。
   var area = COUNTIES["新北市"],
@@ -97,6 +97,12 @@
   var season = function (text) {
     return text.replace(/^(\d+)Q(\d)$/, "$1 年第 $2 季");
   };
+  // 統計季結束到今天過了幾個月。庫存每季才公布一次，看的人要知道這是多久以前的。
+  function monthsAgo(text) {
+    var part = text.split("Q").map(Number),
+      today = new Date();
+    return (today.getFullYear() - 1911 - part[0]) * 12 + today.getMonth() + 1 - part[1] * 3;
+  }
   function row(name, value, note) {
     return '<div class="sbx-row"><span>' + name + "</span><b>" + value + (note ? "<small>" + note + "</small>" : "") + "</b></div>";
   }
@@ -130,7 +136,7 @@
     var a = r.actual;
     return (
       '<div class="sbx-rows">' +
-      row("還沒賣掉的預售屋", num(a.stock) + " 戶", season(r.as_of) + "，含地主保留戶") +
+      row("還沒賣掉的預售屋", num(a.stock) + " 戶", season(r.as_of) + "底，" + monthsAgo(r.as_of) + " 個月前的統計，含地主保留戶") +
       row("照近一年速度，賣完要", months(a.months), "一年賣 " + num(a.sales) + " 戶、新推 " + num(a.supply) + " 戶") +
       (r.town
         ? row(esc(townName()), num(r.town.stock) + " 戶", "賣完要 " + months(r.town.months) + "，近一年賣 " + num(r.town.sales) + " 戶")
@@ -197,7 +203,7 @@
             " 年</th><td>" +
             num(y.stock) +
             " 戶</td><td>" +
-            (y.months == null ? "—" : num(y.months) + " 個月") +
+            (y.months == null ? "—" : months(y.months)) +
             "</td>" +
             (priced ? "<td>" + signed(y.change) + "</td>" : "") +
             "</tr>"
@@ -321,7 +327,7 @@
     return (
       chart("賣完預售庫存要幾個月", names.concat(later), r.history.months, of("months"), null, 0, " 個月") +
       chart(
-        "成屋價格（現在＝100）",
+        "成屋價格（" + season(r.as_of) + "＝100）",
         names.concat(later),
         r.history.index,
         of("index").map(hundred),
@@ -389,7 +395,7 @@
       '<svg viewBox="0 0 ' + w + " " + h + '" width="100%" role="img" aria-label="' + title + "，現在 " + num(past[last]) + (end == null ? "" : "，三年後 " + num(end)) + '">' +
       grid + shade +
       '<line class="now" x1="' + x(last) + '" x2="' + x(last) + '" y1="' + box.t + '" y2="' + (h - box.b) + '"/>' +
-      '<text class="t" text-anchor="middle" x="' + x(last) + '" y="' + (h - 6) + '">現在</text>' +
+      '<text class="t" text-anchor="middle" x="' + x(last) + '" y="' + (h - 6) + '">' + names[last].replace(/ 年第 (\d) 季/, "Q$1") + "</text>" +
       '<text class="t" x="' + box.l + '" y="' + (h - 6) + '">' + names[0].replace(/ 年第 (\d) 季/, "Q$1") + "</text>" +
       '<path class="c2" d="M' + past.map(at).join("L") + '"/>' +
       '<path class="c2 next" d="M' + ahead.filter(Boolean).join("L") + '"/>' +
@@ -549,7 +555,7 @@
           '。這三個幅度是演練假設，可以在「風險演練」調整。</p><div class="sbx-btns"><button type="button" class="sbx-btn" id="sim-use">把這個房價放進試算</button></div>';
         document.getElementById("sim-use").addEventListener("click", function () {
           carried = { from: from, to: next.住宅單價 };
-          W.set(next);
+          W.set(next, { text: "市況模擬，" + shown.area.name + "三年後的假設價" });
           document.getElementById("sec-dev").scrollIntoView({ block: "start", behavior: "smooth" });
         });
       },
@@ -577,6 +583,9 @@
           months(r.actual.months) +
           "。" +
           (r.few_sales ? "近一年只賣 " + num(r.actual.sales) + " 戶，樣本太少，這個月數沒有參考價值。" : "") +
+          (r.town
+            ? townName() + "還有 <b>" + num(r.town.stock) + " 戶</b>，賣完要 " + months(r.town.months) + "。下面的房價是用全縣市的庫存推的。"
+            : "") +
           "</p>" +
           (end.index == null
             ? "<p>" + esc(r.price_reason) + "。</p>"

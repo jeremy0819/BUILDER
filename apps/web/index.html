@@ -288,6 +288,9 @@ details.adv .q input{font-size:14px}
     return f;
   }
   var 表單 = 空白表單();
+  /* 房價從哪裡帶進來的（行情按鈕、市況模擬）。數字一改就不算數。 */
+  var 帶入 = null;
+  function 房價來源(){ return 帶入 && Number(表單.住宅單價) === Number(帶入.value) ? 帶入 : null; }
   /* 原輸入＝既有案件的完整計算輸入；動過＝使用者這次改過的欄位。沒動過的不得改寫。 */
   var 原輸入 = null, 動過 = {}, 舊預設 = [];   // 舊預設＝存檔時還沒改過的欄位
   function 記動過(fields){ Object.keys(fields).forEach(function(k){ 動過[k] = true; }); }
@@ -404,7 +407,11 @@ details.adv .q input{font-size:14px}
     return B.FIELDS.filter(function(f){ return f.def > 0 && !動過[f.k]; });
   }
   function 畫前提(R){
-    var 沒填 = 沒填的欄位(), 說明 = 還原說明 ? [還原說明] : [];
+    var 沒填 = 沒填的欄位(), 說明 = 還原說明 ? [還原說明] : [], 警示 = [], 來源 = 房價來源();
+    var 範例 = 沒填.filter(function(f){ return B.BASIC.indexOf(f) >= 0; }).map(function(f){ return f.k; });
+    if(R && 範例.length) 警示.push(範例.join("、") + "是範例數字，不是你的基地，結果只能看用法。");
+    if(R && 表單.case_type === "danger_building") 警示.push(window.ConsentRules.deadlineText(目前規則()));   // 期限過沒過，每次跟今天比
+    if(R && 來源) 說明.push("房價 " + 來源.value + " 萬是帶進來的：" + 來源.text + "。不是這塊地的估價。");
     if(R && R.remaining_floor_area > 0)
       說明.push("還有 " + fmtNum(R.remaining_floor_area) + " ㎡ 容積沒有畫進樓層，這部分沒有算進銷售坪數。");
     if(R && R.remaining_floor_area < 0)
@@ -422,7 +429,8 @@ details.adv .q input{font-size:14px}
     if(R && 表單.mode === "全案管理" && Number(表單.土地成本) > 0)
       說明.push("全案管理模式不計土地取得成本，你填的 " + fmtNum(Number(表單.土地成本)) + " 萬沒有算進結果。");
     $("premises").innerHTML =
-      (沒填.length ? '<details class="sbx-more"><summary>' + 沒填.length + ' 項還是預設值，不是這塊地的資料</summary><ul>'
+      警示.map(function(t){ return '<p class="sbx-warn">' + esc(t) + "</p>"; }).join("")
+      + (沒填.length ? '<details class="sbx-more"><summary>' + 沒填.length + ' 項還是預設值，不是這塊地的資料</summary><ul>'
         + 沒填.map(function(f){ return "<li>" + esc(f.label) + "：" + fmtNum(表單[f.k]) + " " + esc(f.unit) + (f.k === "地上樓層" ? "（Core 依容積推的）" : "") + "</li>"; }).join("")
         + "</ul></details>" : "")
       + 說明.map(function(t){ return '<p class="sbx-note">' + esc(t) + "</p>"; }).join("");
@@ -561,6 +569,7 @@ details.adv .q input{font-size:14px}
       return;
     }
     最新.defaults = 沒填的欄位().map(function(f){ return f.k; });
+    最新.price_source = 房價來源();
     最新.name = $("case-name").value.trim() || $("case-name").placeholder;
     var rec = existing ? B.applyResult(existing, 最新) : B.buildRecord(最新);
     try {
@@ -610,7 +619,7 @@ details.adv .q input{font-size:14px}
     var rec = B.activeRecord();
     if(!rec || !rec.engine) return false;
     目前pid = rec.pid;
-    原輸入 = rec.engine; 動過 = {}; 舊預設 = rec.defaults || [];
+    原輸入 = rec.engine; 動過 = {}; 舊預設 = rec.defaults || []; 帶入 = rec.price_source || null;
     表單 = B.formOf(rec);
     $("btn-reset-label").textContent = "改回存檔時的條件";
     $("start-title").textContent = "調整：" + ((rec.snap && rec.snap.code_name) || "你的案件");
@@ -683,7 +692,13 @@ details.adv .q input{font-size:14px}
     why: function(e){ return 失敗 ? "計算核心目前無法使用，這裡不顯示估算值。你填的條件已保留。" : 人話(e && e.message) + "。"; },
     latest: function(){ return 最新; },
     unset: function(){ return 沒填的欄位().map(function(f){ return f.k; }); },
-    set: function(fields){ 進專案(fields); Object.assign(表單, fields); 記動過(fields); 輸入失效(); 畫表單(); 試算(); },
+    /* from＝房價的出處 {text, place}；自己打的房價沒有出處。 */
+    set: function(fields, from){
+      進專案(fields); Object.assign(表單, fields); 記動過(fields);
+      if("住宅單價" in fields) 帶入 = from ? Object.assign({value: fields.住宅單價}, from) : null;
+      輸入失效(); 畫表單(); 試算();
+    },
+    priceSource: 房價來源,
     run: function(fields){ return 備輸入(fields).then(function(ready){ return RT.recompute(ready.engine, 目前規則().id); }); },
     /* 還差哪些數字，沒有就是空字串。 */
     missing: function(){ return 缺說明({}); },

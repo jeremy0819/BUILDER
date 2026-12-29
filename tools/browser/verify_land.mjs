@@ -490,6 +490,11 @@ async function siteQuestions() {
   const v = await visit(),
     { page } = v;
   const median = await page.evaluate(() => LAND_PRICES.towns["63000030"][0][0].toFixed(1));
+  await page.waitForFunction(() => HomeWork.latest(), null, { timeout: 120000 });
+  check(
+    /基地面積、容積率、住宅單價、戶數是範例數字，不是你的基地/.test(await page.locator("#premises").innerText()),
+    "sample numbers are labelled as samples beside the result",
+  );
   await v.ask("台北市大安區 房價");
   check(
     (await v.said()).includes(median + " 萬／坪") && !(await v.said()).includes("全市的統計"),
@@ -544,6 +549,19 @@ async function siteQuestions() {
     (await page.locator("#area-say").innerText()).includes((rows[0] || rows[1])[0].toFixed(1)),
     "a road has its own prices",
   );
+
+  await page.locator('#area-say [data-ask^="房價"]').first().click();
+  await v.answered();
+  check(
+    (await page.locator("#premises").innerText()).includes("北市大安區" + road + (rows[0] ? "預售" : "成屋") + "中位數"),
+    "a price taken from a road's median says which road it came from",
+  );
+  await page.locator("#f-住宅單價").evaluate((n) => {
+    for (let d = n; d; d = d.parentElement) if (d.tagName === "DETAILS") d.open = true;
+  });
+  await page.locator("#f-住宅單價").fill("88");
+  await page.waitForFunction(() => !/帶進來的/.test(document.getElementById("premises").textContent), null, { timeout: 60000 });
+  check(true, "typing another price drops the old source");
 
   await v.ask("桃園市桃園區 容積率 建蔽率");
   check((await v.said()).includes("這是預設值，不是這塊地的資料"), "assumed ratios are never shown as the site's own");
@@ -622,6 +640,13 @@ async function offlinePhone() {
     (await phone.page.locator("#sec-place").innerText()).includes("取不到"),
     "a failed land office lookup is reported, not filled in",
   );
+  await phone.page.locator("#draw-site").click();
+  await phone.until((d) => d.drawing && !d.moving && d.zoom >= 16 && d.status.PHOTO2 === "failed");
+  check(
+    /空照圖現在取不到/.test(await phone.page.frameLocator("#map-frame").locator("#draw-hint").innerText()) && (await phone.map((d) => d.roads)),
+    "when the aerial photo cannot be loaded, drawing says so and the streets stay visible",
+  );
+  await phone.page.frameLocator("#map-frame").locator("#draw-cancel").click();
   await phone.page.screenshot({ path: resolve(artifacts, "land-mobile.png") });
   check(phone.errors.length === 0, "no unhandled errors while offline");
   await phone.context.browser().close();
@@ -655,6 +680,12 @@ async function consentRoute() {
   await page.locator('[data-val="danger_building"]').click();
   await says("30 戶要全體同意");
   check(await page.locator("#f-consent_route").isDisabled(), "a dangerous-building case has no route to choose");
+  check(
+    /危老重建(?:最晚要在民國 116 年 5 月 31 日前提出申請|的申請期限（民國 116 年 5 月 31 日）已經過了)/.test(
+      await page.locator("#premises").innerText(),
+    ),
+    "a dangerous-building trial says when the application window closes",
+  );
   await page.locator('[data-val="urban_renewal"]').click();
   await says("最少 23 戶同意");
 
@@ -767,6 +798,7 @@ async function marketScenario() {
   await page.waitForFunction((p) => Number(HomeWork.form().住宅單價) === p, Number(priced.years[2].price.toFixed(1)), { timeout: 30000 });
   check(true, "the simulated price reaches the development inputs only when asked");
   await page.locator("#sim-undo").waitFor({ timeout: 60000 });
+  check(/帶進來的：市況模擬，桃園市三年後的假設價/.test(await page.locator("#premises").innerText()), "a simulated price keeps saying where it came from");
   check((await page.locator("#sim-apply").count()) === 0, "a simulated price is not simulated again on top of itself");
   await page.locator("#sim-undo").click();
   await page.waitForFunction((p) => Number(HomeWork.form().住宅單價) === p, price, { timeout: 30000 });
@@ -776,6 +808,12 @@ async function marketScenario() {
   const tainan = await core({ area: "67000" });
   await page.waitForFunction((t) => document.getElementById("ask-out").textContent.includes(t), tainan.actual.stock.toLocaleString("en-US"), { timeout: 30000 });
   check(/台南/.test(await v.said()), "a county named without its suffix is not answered with another county's numbers");
+  await v.ask("板橋區 餘屋多少");
+  const banqiao = await core({ area: "65000010" });
+  await page.waitForFunction((t) => document.getElementById("ask-out").textContent.includes(t), "板橋區還有 " + banqiao.town.stock.toLocaleString("en-US") + " 戶", { timeout: 30000 });
+  check(/「餘屋」一般指完工後還沒賣掉的新成屋，本站沒有這項資料/.test(await v.said()), "unsold completed homes are said to be missing, and the district's own stock is given");
+  await v.ask("會不會有交屋潮");
+  check(/沒有交屋戶數/.test(await v.said()), "permits are not passed off as handovers");
   await v.ask("中正區 市況");
   await page.waitForTimeout(500);
   check(!/戶預售屋沒賣掉/.test(await v.said()), "a district name shared by two cities is asked about, not guessed");

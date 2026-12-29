@@ -361,7 +361,8 @@ function renderTimeline(pid){
   </div>`;
   const adv=$("advbtn"); if(adv&&canAdv) adv.onclick=()=>{
     const left=((loadStore().projects[pid]||{wf:{}}).wf.tasks||[]).filter(t=>t&&t.status!=="done"&&t.stage===(p.stage||"S1"));
-    if(left.length&&!root.confirm(`${stageName(p.stage||"S1")}還有 ${left.length} 項任務沒完成：\n${left.slice(0,5).map(t=>"・"+t.title).join("\n")}${left.length>5?"\n…":""}\n仍要推進到 ${stageName("S"+(cur+1))} 嗎？`)) return;
+    const names=left.slice(0,5).map(t=>"・"+t.title).join("\n")+(left.length>5?"\n…":"");
+    if(left.length&&!root.confirm(`${stageName(p.stage||"S1")}還有 ${left.length} 項任務沒完成：\n${names}\n仍要推進到 ${stageName("S"+(cur+1))} 嗎？`)) return;
     advanceStage(pid); renderTimeline(pid);};
 }
 function stageName(stage){return stage+" "+(WORKLOGIC.STAGE_TITLES[stage]||"");}

@@ -65,7 +65,7 @@
       facts: [
         ["同意門檻", CONSENT.danger_building.text],
         ["容積上限", "基準 1.3 倍或原容積 1.15 倍"],
-        ["申請期限", until("2027-05-31") + "（資料日時草案擬刪除期限，未三讀）"],
+        ["申請期限", until(CONSENT.danger_building.deadline) + "（資料日時草案擬刪除期限，未三讀）"],
       ],
     },
     {
@@ -381,7 +381,7 @@
   }
   function renderMarket() {
     $("sec-market").innerHTML =
-      '<h2 class="sbx-h1">房市</h2><details class="sbx-fold" id="fold-sim"><summary>這一區的市況模擬</summary><div id="market-sim"></div></details>' +
+      '<h2 class="sbx-h1">房市</h2><details class="sbx-fold" id="fold-sim"><summary>市況模擬：庫存和房價</summary><div id="market-sim"></div></details>' +
       '<details class="sbx-fold" id="fold-trend"><summary>全國趨勢與政策</summary>' +
       (M
         ? '<p class="sbx-note">全國統計，資料至 ' +
@@ -552,7 +552,7 @@
     return (
       '<p class="sbx-lead">這是使用者提供的報告整理出來的看法（' +
       esc(String(M.datasets.trends.updated).slice(0, 10)) +
-      "），不是統計，本站沒有驗證。模型上的橘線是走到捷運的路。</p>" +
+      "），不是統計，本站沒有驗證，也和本站的成交、庫存資料無關，兩邊可能說法相反。模型上的橘線是走到捷運的路。</p>" +
       '<h2 class="sbx-h3">產品</h2>' +
       list("product") +
       '<h2 class="sbx-h3">較強的區域</h2>' +

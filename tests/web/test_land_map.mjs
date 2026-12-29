@@ -15,6 +15,16 @@ const check = (name, fn) => {fn(); count++; console.log("PASS", name);};
 const ask = q => A.parse(q, G, S);
 const names = q => ask(q).places.map(p => p.name);
 
+check("the dangerous-building deadline is compared with the reader's own date", () => {
+  const scope = {};
+  new Function("self", read("apps/web/consent-rules.js"))(scope);
+  const C = scope.ConsentRules, rule = C.rule("危老"), on = (y, m, d) => C.deadlineText(rule, new Date(y, m - 1, d, 23, 50));
+  assert.match(on(2026, 12, 29), /還有 153 天/);
+  assert.match(on(2027, 5, 31), /今天是最後一天/);
+  assert.match(on(2027, 6, 1), /已經過了/);
+  assert.equal(C.deadlineText(C.rule("都更")), "");
+});
+
 // ── parsing ──
 check("place names: full, short, nested and ambiguous", () => {
   assert.deepEqual(names("板橋區"), ["新北市 板橋區"]);

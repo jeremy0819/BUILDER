@@ -2,7 +2,8 @@
 (function(root){
   "use strict";
   /* 會議上看得到投報率，也要看得到它是用什麼條件算的。只讀已存的輸入，不換算也不推論。 */
-  var ASSUMED=["基地面積","容積率","獎勵率","住宅單價","營造單價","公設比","地上樓層","標準樓板","計容比","地下樓層","地下樓板","戶數","車位數","車位單價"];
+  var ASSUMED=["基地面積","容積率","獎勵率","住宅單價","營造單價","公設比","地上樓層","標準樓板","計容比",
+    "地下樓層","地下樓板","戶數","車位數","車位單價"];
   function fields(){return root.CaseBus&&root.CaseBus.FIELDS||[];}
   function withUnit(f,value){return Number(value).toLocaleString("zh-TW")+(f.unit==="%"?"%":" "+f.unit);}
   /* 地點存在這台裝置的地圖資料裡，不在案件檔。讀不到就不列。 */
@@ -22,6 +23,8 @@
       var value=form[f.k];
       if(value!=null&&value!=="")rows.push([f.label,withUnit(f,value)]);
     });
+    var from=rec.price_source;
+    if(from&&Number(from.value)===Number(form.住宅單價))rows.push(["房價來源",String(from.text)]);
     return rows;
   }
   /* 預設值連數字一起列。建蔽率沒有存進案件（存的是推出來的樓板），還是預設值時就是欄位的預設。 */
@@ -73,7 +76,9 @@
       $("meeting-return").textContent=m.returnRate;$("meeting-cost").textContent=m.costRatio;$("meeting-core-note").textContent=m.coreNote;
       $("meeting-baseline").textContent=!activityReady?"正在讀取操作紀錄…":!activityAvailable?"操作紀錄讀不到，變更清單可能不完整。":m.baseline?"上次會議基準："+when(m.baseline)+" · 其後 "+m.changeCount+" 項已登錄變更":"尚未設定上次會議基準；以下是最近六筆已登錄紀錄。";
       $("meeting-mark").disabled=!activityReady||!activityAvailable;
-      list("meeting-changes",m.changes.slice(0,12),m.baseline?"基準之後沒有已登錄的變更。":"尚無可顯示的變更紀錄。",function(li,row){li.textContent=row.text+" · "+when(row.ts)+" · "+(row.source==="Activity"?"操作紀錄":row.source);});
+      list("meeting-changes",m.changes.slice(0,12),m.baseline?"基準之後沒有已登錄的變更。":"尚無可顯示的變更紀錄。",function(li,row){
+        li.textContent=row.text+" · "+when(row.ts)+" · "+(row.source==="Activity"?"操作紀錄":row.source);
+      });
       list("meeting-blockers",m.blocked,"目前沒有人工標記為卡住的任務。",function(li,t){li.textContent=(t.title||"未命名任務")+" · "+(t.owner_role||"未指定負責人")+" · "+root.PMWorkflow.dueText(t);});
       list("meeting-topics",m.topics,"尚未填寫本次待決策議題。",function(li,s){li.textContent=s;});
       list("meeting-actions",m.actions.slice(0,12),"尚無未完成任務。",function(li,t){li.textContent=(t.title||"未命名任務")+" · "+(root.ProjectPulse.status[t.status]||"狀態未設定")+" · "+(t.owner_role||"未指定負責人")+" · "+root.PMWorkflow.dueText(t);});

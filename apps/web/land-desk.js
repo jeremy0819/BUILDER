@@ -386,6 +386,9 @@
       zoneHit = { spot: spot, data: data, found: Z.locate(data, spot.point, spot.outline) };
     return Object.assign(view, { found: zoneHit.found, date: data.date, near: data.near });
   }
+  function roadName(s) {
+    return townLabel(s.roadTown) + s.road;
+  }
   function roadRows(s) {
     var town = s.road && roadPrices && roadPrices[s.roadTown];
     return (town && town[s.road]) || null;
@@ -515,11 +518,13 @@
     var p = pricesOf(s),
       road = roadRows(s),
       now = Number(W.form().住宅單價);
-    var button = function (v, name) {
+    var button = function (v, name, where) {
       if (!v || now === v[0]) return "";
       return (
         '<button type="button" class="sbx-btn" data-ask="房價 ' +
         v[0] +
+        '" data-from="' +
+        esc(where + name.replace(/^這段路|^全區/, "") + "中位數（" + PERIOD + "，" + num(v[3]) + " 筆）") +
         '">' +
         (spreadHtml(s) ? "還是用全區" : "用") +
         name +
@@ -529,8 +534,9 @@
       );
     };
     return (
-      (road ? button(road[0], "這段路預售") || button(!road[0] && road[1], "這段路成屋") : "") +
-      button(p && p.rows[0], road ? "全區預售" : "預售")
+      (road
+        ? button(road[0], "這段路預售", roadName(s)) || button(!road[0] && road[1], "這段路成屋", roadName(s))
+        : "") + button(p && p.rows[0], road ? "全區預售" : "預售", p && p.of)
     );
   }
   var PRICE_NOTE =
@@ -542,9 +548,17 @@
       mine = Number(W.form().住宅單價);
     if (!v || !(mine > 0)) return "";
     var where =
-      mine > v[2] ? "高於四分之三的預售成交" : mine < v[1] ? "低於四分之三的預售成交" : "在預售成交的中間一半";
+        mine > v[2] ? "高於四分之三的預售成交" : mine < v[1] ? "低於四分之三的預售成交" : "在預售成交的中間一半",
+      sample = W.unset().indexOf("住宅單價") >= 0,
+      from = W.priceSource();
     return (
-      '<div class="sbx-rows join">' + row("你的試算房價", perPing(mine) + "<small>" + where + "</small>") + "</div>"
+      '<div class="sbx-rows join">' +
+      row(sample ? "範例房價" : "你的試算房價", perPing(mine) + "<small>" + where + "</small>") +
+      "</div>" +
+      (sample ? '<p class="sbx-note">這是範例數字，不是你的基地，也不是這裡的行情。</p>' : "") +
+      (from && from.place && s.town && from.place !== s.town
+        ? '<p class="sbx-warn">試算用的房價是從別的地方帶進來的：' + esc(from.text) + "。</p>"
+        : "")
     );
   }
   /* 問了行情或分區、但位置還在查的時候，先留一格，找到位置再填。
@@ -586,11 +600,18 @@
   }
   // 同意戶數由 Core 算（分母是試算裡的地主戶數），規則來自 consent-rules.js。
   function consentHtml() {
+    var f = W.form(),
+      rule = window.ConsentRules.rule(f.case_type, f.consent_route, f.mode),
+      until = window.ConsentRules.deadlineText(rule);
     if (W.missing()) {
-      var f = W.form(),
-        rule = window.ConsentRules.rule(f.case_type, f.consent_route, f.mode);
       return Promise.resolve(
-        "<p>" + esc(rule.label) + "要" + esc(rule.text) + "同意。填好開發試算的數字後，會算出最少要幾戶。</p>" + lawLink(rule),
+        "<p>" +
+          esc(rule.label) +
+          "要" +
+          esc(rule.text) +
+          "同意。填好開發試算的數字後，會算出最少要幾戶。</p>" +
+          (until ? "<p>" + esc(until) + "</p>" : "") +
+          lawLink(rule),
       );
     }
     return whenCore(function () {
@@ -607,6 +628,7 @@
         "，最少 <b>" +
         num(need.required) +
         " 戶</b>同意。</p>" +
+        (until ? "<p>" + esc(until) + "</p>" : "") +
         '<ul class="todo">' +
         need.notes
           .map(function (t) {
@@ -901,6 +923,7 @@
     "300 坪 容積率 225 房價 95 20 戶",
     "新北市 預售房價 排行",
     "房價跌 10%",
+    "高雄市 庫存",
     "近 30 天地震",
     "第二戶房貸成數",
     "風險演練",
@@ -916,11 +939,15 @@
       "</div>"
     );
   }
+  // 按行情按鈕帶進試算的房價，要記得是哪裡、哪一種中位數。只在那一次點擊有效。
+  var priceFrom = null;
   function bindAsk(host) {
     host.querySelectorAll("[data-ask]").forEach(function (b) {
       b.addEventListener("click", function () {
         $("ask-input").value = b.getAttribute("data-ask");
+        priceFrom = b.getAttribute("data-from");
         ask(b.getAttribute("data-ask"));
+        priceFrom = null;
       });
     });
   }
@@ -1410,7 +1437,14 @@
     if (q.progress) say.push("你說的是同意進度，總戶數沒有改。這裡不記進度，存成案件後在地主整合頁逐戶登錄。");
     q.laws.forEach(function (key) {
       var rule = window.ConsentRules.data[key === "danger" ? "danger_building" : key === "negotiated" ? "negotiated" : ""] || {};
-      say.push("<p>" + esc(window.ConsentRules.data.notes[key]) + "</p>" + lawLink(rule));
+      var until = window.ConsentRules.deadlineText(rule);
+      say.push(
+        (until ? "<p><b>" + esc(until) + "</b></p>" : "") +
+          "<p>" +
+          esc(window.ConsentRules.data.notes[key]) +
+          "</p>" +
+          lawLink(rule),
+      );
     });
     if (q.skipped.length) say.push("「" + esc(q.skipped.join("」「")) + "」不是基地面積，沒有套用。這一項請到試算的「其他條件」填。");
     if (q.leftover && (q.places.length === 1 || q.where) && !missing)
@@ -1480,6 +1514,9 @@
       });
 
     // 3 房市
+    if (/交屋/.test(q.text)) say.push("本站沒有交屋戶數。下面是全國的住宅建照件數，不能當成交屋量。");
+    if (/餘屋/.test(q.text))
+      say.push("「餘屋」一般指完工後還沒賣掉的新成屋，本站沒有這項資料。下面是還沒賣掉的預售屋，兩個不一樣。");
     q.topics.forEach(function (id) {
       var t = H.topicOf(id);
       if (t)
@@ -1548,7 +1585,7 @@
         q.actions.indexOf("fit") >= 0 ||
         q.actions.indexOf("save") >= 0;
     if (keys.length) {
-      W.set(q.params);
+      W.set(q.params, priceFrom && { text: priceFrom, place: spot.town });
       say.push(
         "試算條件改成：" +
           keys
