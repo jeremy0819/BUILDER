@@ -57,6 +57,7 @@ ok(below(eng).every(f => f.計容積 === 0), "地下層不計容積（§117）")
 ok(above(eng).every(f => f.計容積 === 410 && f.樓板 === 500), "計入容積小於樓板：梯廳、安全梯與機電不計容積");
 const gross = e => e.floors.reduce((s, f) => s + f.樓板, 0) / above(e).reduce((s, f) => s + f.計容積, 0);
 ok(gross(eng) > 1.7 && gross(eng) < 2, "總樓地板約為計入容積的 1.7–2 倍，營造費不能只算計入容積的部分");
+ok([0, 2.5].every(n => B.buildEngine(Object.assign(B.defaults(), { 戶數: n })).params.戶數 === n), "填 0 戶或 2.5 戶照樣交給 Core 說明，不偷偷改成 1");
 ok(eng.params.車位數 === 42, "車位由地下室大小決定（每 50 ㎡ 一個），不是由現有戶數決定");
 ok(B.buildEngine(Object.assign(B.defaults(), { 戶數: 80 })).params.車位數 === 42, "改現有戶數不會改車位");
 ok(B.buildEngine(Object.assign(B.defaults(), { 車位數: 60 })).params.車位數 === 60, "填了車位就以填的為準");

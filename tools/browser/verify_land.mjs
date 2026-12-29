@@ -175,7 +175,7 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed,
   return { context, page, out, errors, map, until, ask, answered, said };
 }
 try {
-  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles, outline, touchOutline };
+  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles, outline, touchOutline, secondReview, simulatedPrice };
   const only = process.argv.slice(2); // 本機只想重跑幾組時，把組名接在後面
   for (const name of only) await groups[name]();
   // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
@@ -184,6 +184,7 @@ try {
     await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
     await Promise.all([marketScenario(), expertReview(), caseFiles()]);
     await Promise.all([outline(), touchOutline()]);
+    await Promise.all([secondReview(), simulatedPrice()]);
   }
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
@@ -348,6 +349,10 @@ async function desktop() {
   const box = await page.locator("#map-frame").boundingBox();
   await page.locator("#draw-site").click();
   await v.until((d) => d.drawing && !d.moving && d.pitch < 1);
+  // 起始縮放是給窄基地看的；這塊 81 × 77 公尺，先縮小一級，角落才不會被下面的工具列蓋住。
+  const near = await v.map((d) => d.zoom);
+  await page.frameLocator("#map-frame").locator("#zoom-out").click();
+  await v.until((d) => !d.moving && d.zoom <= near - 0.9);
   for (const p of [
     [121.543, 25.0326],
     [121.5438, 25.0326],
@@ -821,7 +826,7 @@ async function marketScenario() {
 
   await page.selectOption("#sim-area", "10002");
   await page.waitForFunction(() => /只推庫存，不推房價/.test(document.getElementById("sim-out").textContent), null, { timeout: 30000 });
-  check(!(await sim.innerText()).includes("那年房價"), "a county without a stable relation gets no price");
+  check(!(await sim.innerText()).includes("房價和現在比"), "a county without a stable relation gets no price");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the simulator fits a phone");
   check(v.errors.length === 0, "no unhandled errors while simulating the market");
   await v.context.browser().close();
@@ -859,6 +864,135 @@ async function expertReview() {
   await page.waitForFunction(() => /基地面積/.test(document.getElementById("prov").textContent), null, { timeout: 60000 });
   check(!/Traceback|ValueError/.test(await page.locator("#prov").innerText()), "an impossible number is explained in plain words");
   check(v.errors.length === 0, "no unhandled errors in the expert findings");
+  await v.context.browser().close();
+}
+
+// 第二輪專家測試：每一條都曾經給錯答案，或讓上一個條件的數字留下來。
+async function secondReview() {
+  const v = await visit({ sample: false }),
+    { page } = v,
+    value = (k) => page.locator("#f-" + k).inputValue(),
+    settled = () => page.waitForFunction(() => HomeWork.latest(), null, { timeout: 120000 }),
+    premises = () => page.locator("#premises").innerText();
+  await page.waitForFunction(() => HomeCore.ready(), null, { timeout: 120000 });
+  check(/往下填四個數字/.test(await v.said()), "a first visitor is told what to do before the example chips");
+  for (const [k, n] of [["基地面積", 1000], ["容積率", 300], ["住宅單價", 90], ["戶數", 48]]) await page.locator("#f-" + k).fill(String(n));
+  await settled();
+  await v.ask("會賺錢嗎");
+  await v.answered();
+  check(/基地 1,000 ㎡、容積率 300%、房價 90 萬/.test(await v.said()), "typed numbers are read back as numbers, not as dashes");
+
+  await v.ask("危老合建需要全部人同意嗎");
+  check(/沒有部分同意的做法/.test(await v.said()) && !/第 44 條/.test(await v.said()), "a dangerous-building question is answered from its own act");
+  await v.ask("同意書可以撤回嗎");
+  check(/公開展覽期滿前/.test(await v.said()), "a renewal case gets the renewal rule on withdrawing consent");
+  await v.ask("改成危老");
+  await settled();
+  await v.ask("同意書可以撤回嗎");
+  check(/危老條例沒有寫撤回/.test(await v.said()), "the same question follows the case type in the form");
+  await v.ask("危老改成都更");
+  await settled();
+  check((await page.locator('[data-val="urban_renewal"]').getAttribute("aria-pressed")) === "true", "changing from A to B ends at B");
+  await v.ask("購地貸款成數");
+  check(/其中 1 成要動工後才撥/.test(await v.said()) && !/第二戶/.test(await v.said()), "a land-loan question is not answered with the second-home rule");
+  await v.ask("基地 300 平方公尺可以自己辦都更嗎");
+  check((await value("基地面積")) === "1000" && /劃定基準/.test(await v.said()), "a question about a 300 m² site keeps the site area and names the missing check");
+
+  // 防災專案的 50% 有好幾條離開的路，每一條都要改回來。
+  const enter = async () => {
+    await v.ask("防災都更");
+    await page.locator("[data-disaster]").click();
+    await settled();
+    check((await value("獎勵率")) === "50", "the disaster programme is on");
+  };
+  for (const leave of ["改成危老", "改成合建"]) {
+    await enter();
+    await v.ask(leave);
+    await settled();
+    check((await value("獎勵率")) === "30" && /獎勵率改回 30%/.test(await premises()), "the programme's bonus does not stay after: " + leave);
+    await v.ask(leave === "改成危老" ? "改成都更" : "改成權變");
+    await settled();
+    check((await page.locator("#f-consent_route").inputValue()) === "undesignated", "nor does its route come back after: " + leave);
+  }
+  await page.locator("details.adv > summary").click();
+  await page.selectOption("#f-consent_route", "ntpc_disaster");
+  await settled();
+  await enter();
+  await page.selectOption("#f-consent_route", "renewal_area");
+  await settled();
+  check((await value("獎勵率")) === "30", "choosing the programme from the list first makes no difference");
+
+  // 自己買地：算出來的是開發商的利潤，不能說成地主分回。
+  await page.locator('[data-val="合建"]').click();
+  await page.locator("#f-土地成本").fill("50000");
+  await settled();
+  check(/開發商稅前利潤/.test(await page.locator("#ro-grid").innerText()), "with the land bought, the return is labelled as the developer's");
+  await v.ask("地主分回多少");
+  await v.answered();
+  check(/其實是開發商的稅前利潤/.test(await v.said()), "and the ask box says the same");
+  await page.locator('[data-val="全案管理"]').click();
+  await settled();
+  check(/50,000 萬沒有算進結果/.test(await premises()), "a land cost that this mode ignores is pointed out");
+  await page.locator("#f-地上樓層").fill("30");
+  await page.waitForFunction(() => /樓層超出允建容積/.test(document.getElementById("premises").textContent), null, { timeout: 60000 });
+  check(true, "floors beyond the allowance are pointed out next to the result");
+  await page.locator("#f-住宅單價").fill("700000");
+  await page.waitForFunction(() => /請確認單位是萬元/.test(document.getElementById("premises").textContent), null, { timeout: 60000 });
+  check(true, "a price typed in dollars is questioned");
+  await page.locator("#f-戶數").fill("0");
+  await page.waitForFunction(() => /地主戶數要是 1 以上的整數/.test(document.getElementById("prov").textContent), null, { timeout: 60000 });
+  check(true, "zero households is explained, not silently turned into one");
+  check(v.errors.length === 0, "no unhandled errors in the second review");
+  await v.context.browser().close();
+}
+
+// 模擬後的房價存檔再打開，原本的房價要還在；清空後不能留著上一塊地的房價；判定只講這一頁打開的案件。
+async function simulatedPrice() {
+  const v = await visit({ sample: false }),
+    { page } = v,
+    ready = () => page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+  for (const [k, n] of [["基地面積", 1000], ["容積率", 300], ["住宅單價", 66], ["戶數", 48]]) await page.locator("#f-" + k).fill(String(n));
+  await ready();
+  await v.ask("桃園市 庫存多少");
+  await page.locator("#fold-sim > summary").click();
+  await page.locator("#sim-apply").click({ timeout: 60000 });
+  const r = await page.evaluate(() => HomeCore.runtime().market({ area: "68000", price: 66 }).then((m) => m.market));
+  const shown = await page.locator(".sim-price b").innerText();
+  check(shown.startsWith((r.years[2].index * 100).toFixed(1) + "%"), "the headline is Core's own index");
+  await page.locator("#sim-use").click({ timeout: 60000 });
+  await page.locator("#sim-undo").waitFor({ timeout: 60000 });
+  await page.locator("#btn-go").click();
+  await page.waitForURL("**/dashboard.html");
+  await page.goto(origin + "/index.html#entry");
+  await ready();
+  await page.locator("#fold-sim > summary").click();
+  await page.locator("#sim-undo").waitFor({ timeout: 60000 });
+  check(/原本是 66/.test(await page.locator("#market-sim").innerText()) && (await page.locator("#sim-apply").count()) === 0, "a saved simulated price is not discounted a second time");
+  await page.locator("#sim-undo").click();
+  await page.waitForFunction(() => Number(HomeWork.form().住宅單價) === 66, null, { timeout: 60000 });
+  check(true, "the original price survives saving and reopening");
+
+  // 同一個分頁還記得剛才的案件，但首頁是空白的新地。
+  const judged = await page.evaluate(() => {
+    const rec = CaseBus.activeRecord();
+    rec.decision = { verdict: "GO", input_hash: rec.snap.input_hash, core_version: rec.snap.core_version };
+    CaseBus.replace(rec.pid, rec);
+    const d = CaseBus.stepValues(CaseBus.activeRecord()).decision;
+    return d.bound && d.items[0].value;
+  });
+  check(judged === "GO", "the previous case does have a bound verdict that could leak");
+  await page.goto(origin + "/index.html?blank=1");
+  for (const [k, n] of [["基地面積", 500], ["容積率", 200], ["住宅單價", 80], ["戶數", 10]]) await page.locator("#f-" + k).fill(String(n));
+  await ready();
+  await v.ask("可行嗎");
+  await v.answered();
+  check(/還判不出來/.test(await v.said()), "a new site is not judged with the previous case's verdict");
+  await page.locator("#fold-sim > summary").click();
+  await page.locator("#sim-apply").waitFor({ timeout: 60000 });
+  await page.locator("#btn-reset").click();
+  await page.waitForFunction(() => !document.getElementById("sim-apply") && /還沒填房價/.test(document.getElementById("market-sim").textContent), null, { timeout: 60000 });
+  check(true, "clearing the form also clears the price in the simulator");
+  check(v.errors.length === 0, "no unhandled errors with a simulated price");
   await v.context.browser().close();
 }
 

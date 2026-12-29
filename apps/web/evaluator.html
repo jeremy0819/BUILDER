@@ -6,7 +6,7 @@
 (function (m) {
   m.httpEquiv = "Content-Security-Policy";
   m.content = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
   document.head.append(m);
 })(document.createElement("meta"));</script>
 <script src="studio-theme.js"></script>
@@ -566,8 +566,8 @@ function renderOwners(j){ const o=j.owners||[],box=$('ownersBox'); if(!o.length)
   const mism=W?W.some(w=>w.code==='OWNERS_SHARE_MISMATCH'||w.code==='OWNERS_VALUE_MISMATCH')
              :(Math.abs(sumShare-1)>0.03||(typeof r.pre_renewal_value==='number'&&Math.abs(sumPre-r.pre_renewal_value)>r.pre_renewal_value*0.03));
   const mismBanner=mism?'<div class="chk warn" style="margin-bottom:10px"><span class="dot"></span><div><b>⚠️ 清冊加總與 Core 總量不符</b><span class="s">Σ持分 '+(sumShare*100).toFixed(1)+'%／Σ更新前值 '+fmt(sumPre)+' 萬 vs Core '+(typeof r.pre_renewal_value==='number'?fmt(r.pre_renewal_value):'—')+' 萬——逐戶數字<b>僅供參考</b>，請回 Core 端修正清冊後重新匯出</span></div></div>':'';
-  const 規則=ConsentRules.rule(j.project.renewal_type), 人數過=規則.num===規則.den?agreed===o.length:agreed/o.length>規則.threshold;
   const agreed=o.filter(x=>x.consent==='agreed').length, pct=agreed/o.length*100;
+  const 規則=ConsentRules.rule(j.project.renewal_type), 人數過=規則.num===規則.den?agreed===o.length:agreed/o.length>規則.threshold;
   const IC={agreed:['✅','var(--emer-d)','同意'],pending:['⏳','var(--amber)','觀望'],opposed:['✖','var(--red)','反對']};
   const rows=o.map(x=>{ const ic=IC[x.consent]||['—','var(--mute)',x.consent||'?'];
     const rv=(x.return_value!=null)?x.return_value:((typeof r.owner_return_value==='number')?r.owner_return_value*(x.pre_value||0)/sumPre:null);

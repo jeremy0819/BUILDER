@@ -3,7 +3,7 @@
 (function (m) {
   m.httpEquiv = "Content-Security-Policy";
   m.content = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
   document.head.append(m);
 })(document.createElement("meta"));</script>
 <script src="studio-theme.js"></script>
@@ -506,7 +506,7 @@ const SIMCORE = (() => {
   const TRUST_OFF = {S:-5, M:0, L:4};
   const weeksOf = cfg => 24 - (cfg.scale==="L"?2:0) - (cfg.mode==="duegeng"?2:0);
   // 危老全體；都更依劃定方式查表。條文寫「超過」，剛好等於不算，所以是整數部分再加一戶。
-  const ruleOf = cfg => ConsentRules.rule(cfg.mode==="weilao" ? "danger_building" : "urban_renewal", cfg.route);
+  const ruleOf = cfg => ConsentRules.rule(cfg.mode==="weilao" ? "danger_building" : "urban_renewal", cfg.route, cfg.build);
   const targetOf = (cfg,n) => { const r=ruleOf(cfg); return r.num===r.den ? n : Math.floor(n*r.num/r.den)+1; };
 
   function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;
@@ -819,7 +819,7 @@ const PHASE_NOW=1;   // 目前關卡索引（整合）
 /* PLAN PHASE UI */
 const MODES=[
   {k:"weilao",n:"危老重建",d:"時程快、獎勵明確。但同意門檻＝100%——一戶都不能少，關鍵戶必須攻略。",fx:["目標 48/48 全體","▲ 必須攻略","週期 24 週基準"]},
-  {k:"duegeng",n:"都更・合建",d:"未劃定地區要超過五分之四才能送件，未同意戶後續走權利變換。但行政程序更長。",fx:["目標 39/48（超過 4/5）","▲ 可繞過","−2 週（程序較長）"]},
+  {k:"duegeng",n:"都更（權利變換）",d:"未劃定地區要超過五分之四才能送件，未同意戶後續走權利變換。但行政程序更長。",fx:["目標 39/48（超過 4/5）","▲ 可繞過","−2 週（程序較長）"]},
 ];
 function scaleCard(sk){
   const sc=SIMCORE.SCEN["weilao_"+sk];
@@ -1124,7 +1124,7 @@ function applyBridge(){
   el.style.cssText="display:block;margin:12px 0 4px;padding:10px 13px;border:1px solid var(--strand);"+
     "border-radius:9px;background:rgba(120,120,255,.06);font-size:12px;line-height:1.6";
   el.innerHTML=`🗂️ 以工作區案件 <b>${UROSSecurity.esc(b.code_name||"案件")}</b> 為背景（地主 ${UROSSecurity.esc(b.owners_n||"—")} 戶 · 同意 ${UROSSecurity.esc(b.agreed||0)}/${UROSSecurity.esc(b.total||"—")} · 階段 ${UROSSecurity.esc(b.stage||"—")}${BRIDGE_OWNERS?" · 逐戶事實已載入":""}）`+
-    `<br><span style="color:var(--dim);font-size:10.5px">已依案件類型預選「${b.case_type==="danger_building"?"危老重建":"都更・合建"}」。沙盤只帶入案件事實作背景，推演結果不回寫案件（只搬狀態、不搬判斷）。</span>`+
+    `<br><span style="color:var(--dim);font-size:10.5px">已依案件類型預選「${b.case_type==="danger_building"?"危老重建":"都更（權利變換）"}」。沙盤只帶入案件事實作背景，推演結果不回寫案件（只搬狀態、不搬判斷）。</span>`+
     /* ⚠️ 這句必須留在**遊戲進行中也看得到的地方**。盤面上一格一格的戶別會讓人以為
        「這幾戶同意了、那幾戶沒有」是案件事實——當案件只有彙總同意數時，那是示意分佈。
        放在 fabric-note 不行：按下「開始整合」後那塊就不在畫面上了。 */
@@ -1227,6 +1227,7 @@ function startPlay(inherited){
   const _rec=activeCaseRec(), _scen=scenFromCase(_rec);
   if(_scen){ cfg.scenOverride=_scen; CASE_SCEN=_scen; }
   if(_rec&&_rec.snap) cfg.route=_rec.snap.consent_route;
+  if(_rec&&_rec.engine) cfg.build=_rec.engine.mode;    // 合建要全體同意，和案件頁同一個門檻
   S=SIMCORE.create(cfg);
   FLOW.hist={};                       // 新局：清空沙盤資金流紀錄
   renderProcess(); renderCore(); render();

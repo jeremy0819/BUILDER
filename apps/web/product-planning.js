@@ -39,7 +39,7 @@
       var open=!rec&&root.CaseBus&&root.CaseBus.savedCount?root.CaseBus.savedCount():0;
       host.innerHTML='<div class="product-planning"><h2>'+(open?'還沒有打開案件':'尚無可重算的產品方案')+'</h2>'
         +(open?'<p>這台裝置有存過的案件，先打開一件。</p><a href="overview.html">打開存過的案件</a> · ':'<p>請先建立案件，或匯入含樓層輸入的案件資料。</p>')
-        +'<a href="index.html?new=1#entry">建立案件</a> · <a href="workspace.html">匯入案件</a></div>';
+        +'<a href="index.html?new=1#entry">從新的地開始</a> · <a href="workspace.html">匯入案件</a></div>';
       return {dispose:function () {}};
     }
     host.innerHTML='<section class="product-planning" aria-label="產品與財務試算"><div class="pp-title"><h2>產品條件</h2><button type="button" data-pp="reset">還原案件</button></div>'

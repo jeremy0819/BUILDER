@@ -154,7 +154,7 @@
       + '<button class="uros-icon-btn" id="uros-theme" type="button" title="切換主題" aria-label="切換主題">◐</button></div>'
       + '<details class="uros-shell-prov"><summary>資料與模型資訊 · ' + esc(snap.code_name || "尚無案件") + '</summary><div><span>' + esc(snap.case_type === "danger_building" ? "危老重建" : "都市更新")
       + '</span><span>input ' + esc(shortHash(snap.input_hash) || "—") + '</span><span>core ' + esc(snap.core_version || "—") + "</span></div></details></div>";
-    var source=document.createElement("span");source.setAttribute("data-uros-runtime","");source.textContent=page.key==="people"?"快照模式":"核心未啟動";shell.querySelector(".uros-step-id").appendChild(source);
+    var source=document.createElement("span");source.setAttribute("data-uros-runtime","");source.textContent=!rec?"":page.key==="people"?"快照模式":"計算核心還沒啟動";shell.querySelector(".uros-step-id").appendChild(source);
     var stepnav = document.getElementById("uros-stepnav");
     if (stepnav && stepnav.nextSibling) stepnav.parentNode.insertBefore(shell, stepnav.nextSibling);
     else if (stepnav) stepnav.parentNode.appendChild(shell);
@@ -181,7 +181,7 @@
       decision:["核對輸入與觀察，再產生本次判讀。推演不等於實際承諾。","#strategy-workspace","檢視判讀資料"]
     };
     var next=rec?steps[page.key]:root.CaseBus&&root.CaseBus.savedCount()?["還沒有打開案件。這台裝置有存過的案件，先打開一件。","overview.html","打開存過的案件"]
-      :["還沒有案件。建立或匯入後，四步會共用同一份資料。","index.html?new=1#entry","建立案件"];
+      :["還沒有案件。建立或匯入後，四步會共用同一份資料。","index.html?new=1#entry","從新的地開始"];
     if(rec&&!rec.engine&&(page.key==="site"||page.key==="product"))next=["目前只有已存快照；匯入完整輸入後才能重新試算。","workspace.html#cases","匯入完整案件"];
     if(page.key!=="site"){
       var action=document.createElement("div");action.className="uros-action";

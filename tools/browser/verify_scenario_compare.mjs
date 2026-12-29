@@ -24,7 +24,7 @@ try{
   await context.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({status:403,body:'blocked'}));
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+'/evaluator.html');
-  await page.evaluate(record=>CaseBus.replace(record.pid,record),rec);await page.reload();
+  await page.evaluate(record=>CaseBus.upsert(record),rec);await page.reload();
   await page.waitForFunction(()=>{const b=document.querySelector('[data-sc="save"]');return b&&!b.disabled;},{},{timeout:150000});
   await page.locator('[data-sc="name"]').fill('合成基準');await page.locator('[data-sc="save"]').click();
   await page.waitForFunction(async()=>{const pid=CaseBus.activePid();return (await CaseStore.listScenarios(pid)).length===1;});

@@ -40,8 +40,8 @@ try{
   const rec=CaseBus.buildRecord(rows[2]);rec.pid='synthetic-history';rec.wf.project.project_id=rec.pid;
   rec.snap.computed_at='2026-10-01T10:00:00+08:00';rec.wf.project.snapshots=[{id:'baseline',computed_at:'2026-06-01T10:00:00+08:00',input_hash:rows[0].input_hash,core_version:'0.5.0'},{id:'missing',computed_at:'2026-08-01T10:00:00+08:00',input_hash:'sha256:unavailable',core_version:'0.5.0'}];
   rec.evidence_facts=[fact];
-  CaseBus.replace(rec.pid,rec);
-  const other=structuredClone(rec);other.pid='other-history';other.snap.code_name='Other synthetic case';other.wf.project.project_id=other.pid;other.wf.project.snapshots=[];CaseBus.replace(other.pid,other);CaseBus.setActive(rec.pid);
+  CaseBus.upsert(rec);
+  const other=structuredClone(rec);other.pid='other-history';other.snap.code_name='Other synthetic case';other.wf.project.project_id=other.pid;other.wf.project.snapshots=[];CaseBus.upsert(other);CaseBus.setActive(rec.pid);
   const dates=['2026-06-01T10:00:00+08:00','2026-07-01T10:00:00+08:00','2026-09-29T10:00:00+08:00'];
   const scenarios=rows.map((r,i)=>({scenario_id:'s'+i,name:i===1?'<img src=x onerror="window.dashboardXSS=1">':'合成方案 '+i,engine:r.engine,input_hash:r.input_hash,created_at:dates[i],authoritative:i===2}));
   await CaseStore.meta('scenario:'+rec.pid,{scenarios});
@@ -109,7 +109,7 @@ try{
  check(external.length===0,'Dashboard sends no external request with same-origin Core');
  const offline=await browser.newContext({viewport:{width:1440,height:900}});
  await offline.addInitScript(()=>{window.Worker=class{constructor(){throw Error('Worker blocked');}};});
- const down=await offline.newPage();await down.goto(origin+'/executive-dashboard.html');await down.evaluate(row=>{const rec=CaseBus.buildRecord(row);rec.snap.computed_at='2026-10-01';CaseBus.replace(rec.pid,rec);},inputs[2]);await down.reload();await settled(down);
+ const down=await offline.newPage();await down.goto(origin+'/executive-dashboard.html');await down.evaluate(row=>{const rec=CaseBus.buildRecord(row);rec.snap.computed_at='2026-10-01';CaseBus.upsert(rec);},inputs[2]);await down.reload();await settled(down);
  check((await down.locator('#executive-basis').innerText()).includes('僅顯示已存快照'),'blocked Core still permits clearly labeled stored-snapshot lookup');
  check(await down.locator('[data-kpi="total_sales"] strong').innerText()!=='—','stored Core sales remain readable offline');
  check(await down.locator('[data-point]').count()===0,'offline snapshot does not fabricate a trend or period comparison');

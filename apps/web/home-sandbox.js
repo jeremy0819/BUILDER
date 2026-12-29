@@ -454,7 +454,7 @@
           " 起實施。</p>" +
           big(esc(rate.label) + "（原 " + num(rate.previous * 100, 0) + "%）", num(rate.value * 100, 3) + "%")
         : "") +
-      '<table class="sbx-table"><thead><tr><th scope="col">購屋者</th><th scope="col">成數上限</th></tr></thead><tbody>' +
+      '<table class="sbx-table"><thead><tr><th scope="col">貸款對象</th><th scope="col">成數上限</th></tr></thead><tbody>' +
       rows
         .map(function (r) {
           return (
@@ -552,12 +552,12 @@
     return (
       '<p class="sbx-lead">這是使用者提供的報告整理出來的看法（' +
       esc(String(M.datasets.trends.updated).slice(0, 10)) +
-      "），不是統計，本站沒有驗證，也和本站的成交、庫存資料無關，兩邊可能說法相反。模型上的橘線是走到捷運的路。</p>" +
+      "），不是統計，本站沒有驗證，也和本站的成交、庫存資料無關，兩邊可能說法相反；「抗跌」「較強」都是報告的用詞。模型上的橘線是走到捷運的路。</p>" +
       '<h2 class="sbx-h3">產品</h2>' +
       list("product") +
-      '<h2 class="sbx-h3">較強的區域</h2>' +
+      '<h2 class="sbx-h3">報告認為較強的區域（沒有驗證）</h2>' +
       list("strong") +
-      '<h2 class="sbx-h3">盤整的區域</h2>' +
+      '<h2 class="sbx-h3">報告認為盤整的區域（沒有驗證）</h2>' +
       list("weak") +
       dated()
     );

@@ -47,7 +47,9 @@ async function sharedDevice(context,other){
 
   await editing.goto(origin+'/BUILDER/index.html#entry');await ready(editing);
   const cleaner=await context.newPage();let asked='';cleaner.on('dialog',d=>{asked=d.message();return d.accept();});
-  await cleaner.goto(origin+'/BUILDER/index.html');await cleaner.locator('#more-menu > summary').click();await cleaner.locator('#forget-all').click();
+  await cleaner.goto(origin+'/BUILDER/index.html');await cleaner.evaluate(()=>{window.stale=true;});
+  await cleaner.locator('#more-menu > summary').click();await cleaner.locator('#forget-all').click();
+  await cleaner.waitForFunction(()=>!window.stale&&typeof CaseBus!=='undefined'&&window.HomeWork,null,{timeout:60000}); // 清除後這一頁會重新載入
   await Promise.all([editing,other].map(p=>p.waitForURL('**/BUILDER/index.html',{timeout:60000})));
   await editing.waitForFunction(()=>typeof CaseBus!=='undefined'&&window.HomeWork&&document.getElementById('f-基地面積'));
   check(/\d+ 件案件/.test(asked)&&/其他開著這個網站的分頁/.test(asked),'the clearing question says how many cases go and that other tabs are affected');
@@ -61,6 +63,67 @@ async function sharedDevice(context,other){
   await cleaner.waitForFunction(()=>!window.stale&&window.HomeWork,null,{timeout:60000});
   check(await cleaner.evaluate(()=>CaseBus.activePid())===null,'a page brought back by the Back button reloads when its case is gone');
   await editing.close();await cleaner.close();
+}
+/* 第二輪專家測試：上一頁、貼上、清空一格、清除裝置、合建的沙盤門檻、匯入的清冊。 */
+async function secondReview(){
+  const context=await browser.newContext({viewport:{width:1280,height:900}}),page=await context.newPage(),errors=[],outside=[];
+  await context.grantPermissions(['clipboard-read','clipboard-write'],{origin});
+  await context.route('https://**',r=>{if(!r.request().frame().url().endsWith('/land-map.html'))outside.push(r.request().url());return r.fulfill({status:403,body:'blocked'});});
+  page.on('pageerror',e=>errors.push(e.message));
+  const paste=async(k,text)=>{await page.evaluate(t=>navigator.clipboard.writeText(t),text);await page.locator('#f-'+k).focus();await page.keyboard.press('ControlOrMeta+V');};
+  const same=()=>page.evaluate(keys=>keys.every(k=>document.getElementById('f-'+k).value===String(HomeWork.form()[k])),BASIC);
+  await page.goto(origin+'/BUILDER/index.html');await page.waitForFunction(()=>window.HomeWork&&window.LandAssistant);
+  await paste('基地面積','300坪');
+  check(await page.locator('#f-基地面積').inputValue()==='991.74'&&/300 坪，換算成 991.74 ㎡/.test(await page.locator('#h-基地面積').innerText()),'pasted ping are converted to square metres and said so');
+  await paste('容積率','容積率225房價90');
+  check(await page.locator('#f-容積率').inputValue()===''&&/沒有填入/.test(await page.locator('#h-容積率').innerText()),'pasted text with several numbers is refused, not glued into one');
+  await page.locator('#btn-restore').click();
+  check(await blank(page)&&await page.locator('#btn-restore').count()===0,'a half-filled form can be cleared from the same line that says what is missing');
+  await page.locator('#btn-sample').click();
+  check(await page.locator('#q-basic .sample').count()===4,'sample numbers are marked on all four fields');
+  await page.locator('#f-戶數').fill('48');check(await page.locator('#q-basic .sample').count()===3,'typing over a sample removes its mark');
+
+  await fill(page,[1000,300,70,48]);await page.goto(origin+'/BUILDER/guide.html');await page.goBack();await page.waitForFunction(()=>window.HomeWork&&document.getElementById('f-戶數'));
+  await page.waitForTimeout(300);
+  check(await same(),'after Back, what the fields show is what the page will calculate');
+  await page.locator('details.adv > summary').click();await page.locator('[data-val="合建"]').click();
+  await fill(page,[1000,300,70,36]);await ready(page);await page.locator('#btn-go').click();await page.waitForURL('**/BUILDER/dashboard.html');
+  await page.waitForFunction(()=>typeof CaseBus!=='undefined'&&!!CaseBus.activeRecord());
+
+  await page.setViewportSize({width:375,height:812});
+  check(await page.locator('.sm-results').evaluate(n=>n.scrollWidth<=n.clientWidth),'on a phone the draft column is on the screen, not off to the right');
+  await page.setViewportSize({width:1280,height:900});
+
+  await page.goto(origin+'/BUILDER/os-simulator.html?tool=simulation');await page.locator('#btn-start').click();
+  await page.waitForFunction(()=>/\/36$/.test(document.getElementById('p-num').textContent),null,{timeout:60000});
+  check(await page.locator('#p-target').textContent()==='36','the sandbox asks for everyone in a joint-build case, like the case page');
+  await page.goto(origin+'/BUILDER/index.html#entry');await ready(page);
+  await page.locator('#f-基地面積').fill('');await page.waitForFunction(()=>!!document.getElementById('btn-restore'));
+  await page.locator('#btn-restore').click();await ready(page);
+  check(await page.locator('#f-基地面積').inputValue()==='1000','emptying a field of a saved case still leaves a way back to the saved numbers');
+  await page.evaluate(()=>{window.stale=true;dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+  await page.waitForFunction(()=>!window.stale&&window.HomeWork,null,{timeout:60000});
+  check(true,'a saved case brought back by the Back button is read again instead of overwriting newer edits');
+
+  await page.goto(origin+'/BUILDER/evaluator.html');await page.waitForFunction(()=>!!document.getElementById('sampleBtn'));
+  await page.locator('.uros-product-reference > summary').click();await page.getByRole('tab',{name:'匯入比對'}).click();
+  await page.locator('#sampleBtn').click();
+  check(/權利人清冊（\d+ 戶）/.test(await page.locator('#ownersBox').textContent())&&/門檻/.test(await page.locator('#ownersBox').textContent()),'an imported file shows its owner list');
+  // 被擋下的子框會變成別的來源，讀不到網址；讀得到 briefing 就代表嵌進去了。
+  const framed=await page.evaluate(()=>new Promise(done=>{
+    const f=document.createElement('iframe');f.src='briefing.html';document.body.append(f);
+    f.onload=()=>{try{done(f.contentWindow.location.pathname);}catch(e){done('blocked: '+e.name);}};
+    setTimeout(()=>done('blocked: never loaded'),3000);
+  }));
+  check(framed.startsWith('blocked'),'a page without a policy cannot be framed to reach outside');
+
+  page.on('dialog',d=>d.accept());
+  await page.goto(origin+'/BUILDER/index.html');await page.evaluate(()=>{window.stale=true;});
+  await page.locator('#more-menu > summary').click();await page.locator('#forget-all').click();
+  await page.waitForFunction(()=>!window.stale&&window.HomeWork&&!Object.keys(localStorage).some(k=>k.startsWith('uros.')),null,{timeout:60000});
+  check(await page.evaluate(()=>!CaseBus.savedCount()&&!CaseBus.activePid()),'clearing the device leaves no case keys behind');
+  check(errors.length===0&&outside.length===0,'no unhandled errors or outside requests in the second review');
+  await context.close();
 }
 try{
   browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH}:{})});
@@ -157,6 +220,7 @@ try{
   check(external.length===0,'local icons and runtime require no external request');
   await sharedDevice(context,page);
   await context.close();
+  await secondReview();
 
   const offline=await browser.newContext({viewport:{width:390,height:844}}),down=await offline.newPage();
   await offline.addInitScript(()=>{window.Worker=class{constructor(){throw Error('Worker blocked');}};});

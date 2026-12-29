@@ -229,7 +229,8 @@ body.sbx-home #sec-dev .wrap{display:flex;flex-direction:column;width:auto;max-w
 .saved-line a{display:inline-flex;align-items:center;min-height:44px}
 .need{margin-top:16px;padding:12px 14px;border-radius:6px;background:var(--panel2);font-size:15px;line-height:1.6}
 .need:empty{display:none}.need b{color:var(--ink)}
-.need .link{display:block;min-height:44px;font-size:15px}
+.need .link{display:block;min-height:44px;font-size:15px;text-decoration-color:var(--mute)}
+.q .sample{display:inline-block;margin-left:4px;padding:1px 7px;border:1px solid currentColor;border-radius:4px;color:var(--mute);font-size:12px;font-weight:400}
 .studio-home .start h2{font-size:22px;line-height:1.35}
 .studio-home .start .sub{font-size:15px}
 .studio-home .q{display:flex;flex-direction:column;padding:0}.studio-home .q .row{margin-top:auto;padding-top:6px}.studio-home .qgrid{gap:18px 16px;grid-template-columns:repeat(2,minmax(0,1fr))}

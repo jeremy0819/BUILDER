@@ -26,8 +26,7 @@
     shown = null,
     request = 0,
     trial = 0,
-    drawnWidth = 0,
-    carried = null; // 已經把模擬後的房價放進試算：{from: 原本的房價, to: 放進去的}
+    drawnWidth = 0;
 
   // ── 計算 ───────────────────────────────────────────────
   function ask(query) {
@@ -39,11 +38,16 @@
         return got.market;
       });
   }
+  // 模擬後的房價已經放進試算時，原本的房價跟著出處一起存（存檔再打開也在）。沒放過就是 null。
+  function carried() {
+    var from = W.priceSource();
+    return from && from.base ? { from: from.base, to: Number(from.value) } : null;
+  }
   // 試算房價只有使用者填過才拿來套用。已經套用過的，要從原本的房價重新算，不然每按一次就再跌一次。
   function basePrice() {
-    var now = Number(W.form().住宅單價);
-    if (carried && now !== carried.to) carried = null;
-    if (carried) return carried.from;
+    var now = Number(W.form().住宅單價),
+      kept = carried();
+    if (kept) return kept.from.value;
     return W.unset().indexOf("住宅單價") < 0 && now > 0 && isFinite(now) ? now : null;
   }
   function query() {
@@ -193,7 +197,7 @@
       '<table class="sbx-table"><caption>' +
       esc(r.area.name) +
       '，照上面的假設連續三年</caption><thead><tr><th scope="col">之後</th><th scope="col">庫存</th><th scope="col">賣完要</th>' +
-      (priced ? '<th scope="col">那年房價</th>' : "") +
+      (priced ? '<th scope="col">房價和現在比</th>' : "") +
       "</tr></thead><tbody>" +
       r.years
         .map(function (y) {
@@ -250,24 +254,29 @@
     var one = function (v) {
         return num(v, 1);
       },
+      kept = carried(),
       got = result(r, end);
     return (
       '<p class="sim-price">三年後的房價約是現在的 <b>' +
       got.value +
       "</b><small>" +
       got.span +
-      "。就算銷售和推案都猜對，過去也只有約三分之二落在這個範圍。</small></p>" +
-      (carried
-        ? '<p class="sbx-note">試算現在用的是模擬後的 ' + one(carried.to) + " 萬／坪，原本是 " + one(carried.from) + " 萬。</p>" +
+      "。就算銷售和推案都猜對，六都合起來過去也只有約三分之二落在這個範圍，個別縣市可能更差。</small></p>" +
+      (kept
+        ? '<p class="sbx-note">試算現在用的是模擬後的 ' + one(kept.to) + " 萬／坪，原本是 " + one(kept.from.value) + " 萬。</p>" +
           '<div class="sbx-btns"><button type="button" class="sbx-btn" id="sim-undo">改回原本的房價</button></div>'
         : end.price
           ? "<p>你填的房價 " +
             one(r.start.price) +
             " 萬／坪，套用後是 <b>" +
             one(end.price) +
-            " 萬</b>。這個關係來自成屋，套到新案是假設兩者同幅度變動。</p>" +
+            " 萬" +
+            (got.low ? "或更低" : got.high ? "或更高" : "") +
+            "</b>。這個關係來自成屋，套到新案是假設兩者同幅度變動。</p>" +
             '<div class="sbx-btns"><button type="button" class="sbx-go" id="sim-apply">用這個房價重算開發試算</button></div><div id="sim-dev" aria-live="polite"></div>'
-          : '<p class="sbx-note">開發試算的房價還是預設值。先在上面填這塊地的房價，才能把模擬結果套進去。</p>')
+          : '<p class="sbx-note">' +
+            (Number(W.form().住宅單價) > 0 ? "開發試算的房價是範例數字" : "開發試算還沒填房價") +
+            "。先在上面填這塊地的房價，才能把模擬結果套進去。</p>")
     );
   }
   function method(r) {
@@ -514,9 +523,8 @@
     var undo = document.getElementById("sim-undo");
     if (undo)
       undo.addEventListener("click", function () {
-        var from = carried.from;
-        carried = null;
-        W.set({ 住宅單價: from });
+        var from = carried().from;
+        W.set({ 住宅單價: from.value }, from.text ? { text: from.text, place: from.place } : null);
       });
   }
   // 房價改變後的試算由 Core 重算；使用者按了才放進表單。
@@ -528,8 +536,13 @@
   ];
   function develop() {
     var end = shown.years[shown.years.length - 1],
-      out = document.getElementById("sim-dev"),
-      from = shown.start.price,
+      out = document.getElementById("sim-dev");
+    if (!W.latest()) {
+      out.innerHTML = '<p class="sbx-warn">開發試算現在沒有結果。' + esc(W.missing() || "請先看上面的說明") + "。</p>";
+      return;
+    }
+    var before = W.priceSource() || {},
+      from = { value: shown.start.price, text: before.text, place: before.place },
       next = { 住宅單價: Number(end.price.toFixed(1)) },
       mine = ++trial,
       engine = JSON.parse(JSON.stringify(W.latest().engine));
@@ -554,8 +567,7 @@
           pct(worse.shared_cost_ratio) +
           '。這三個幅度是演練假設，可以在「風險演練」調整。</p><div class="sbx-btns"><button type="button" class="sbx-btn" id="sim-use">把這個房價放進試算</button></div>';
         document.getElementById("sim-use").addEventListener("click", function () {
-          carried = { from: from, to: next.住宅單價 };
-          W.set(next, { text: "市況模擬，" + shown.area.name + "三年後的假設價" });
+          W.set(next, { text: "市況模擬，" + shown.area.name + "三年後的假設價", base: from });
           document.getElementById("sec-dev").scrollIntoView({ block: "start", behavior: H.glide() });
         });
       },
@@ -593,7 +605,9 @@
               result(r, end).value +
               "（" +
               result(r, end).span +
-              "）。這是假設推算，不是預測。</p>")
+              "）。這是假設推算，不是預測：只猜「維持近一年」，一年後實際落在推算範圍內的只有 " +
+              pct(r.model.tests[0].hit_same, 0) +
+              "。</p>")
         );
       },
       function (error) {
@@ -613,8 +627,11 @@
     if (out) out.textContent = "";
   });
   document.addEventListener("home-result", function () {
-    var before = carried;
-    if (!shown || shown.start.price !== basePrice() || before !== carried || !!carried !== !!document.getElementById("sim-undo")) refresh();
+    if (!shown || shown.start.price !== basePrice() || !!carried() !== !!document.getElementById("sim-undo")) refresh();
+  });
+  // 數字清空或算不出來時，不能還留著上一次的房價。
+  document.addEventListener("home-blank", function () {
+    if (shown && shown.start.price !== basePrice()) refresh();
   });
   // 收合時量不到寬度，打開後照實際寬度重畫。
   document.getElementById("fold-sim").addEventListener("toggle", function () {

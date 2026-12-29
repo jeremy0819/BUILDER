@@ -2,9 +2,11 @@
 <meta charset="utf-8">
 <script>/* 連線限制：只准用自己的檔案。寫成固定標籤，瀏覽器會改成一支一支下載，頁面慢好幾秒，所以由程式放上。 */
 (function (m) {
+  /* 子框只准嵌這幾頁：嵌進沒有政策的頁面，就能借它連到外站。 */
+  var frames = ["land-map.html", "city-stage.html"].map(function (p) { return new URL(p, location.href).href; }).join(" ");
   m.httpEquiv = "Content-Security-Policy";
   m.content = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src " + frames + "; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
   document.head.append(m);
 })(document.createElement("meta"));</script>
 <script src="studio-theme.js"></script>
@@ -196,12 +198,13 @@ details.adv .q input{font-size:14px}
         <button type="button" data-seg="case_type" data-val="danger_building" aria-pressed="false">危老重建</button>
       </div>
       <div class="seg" role="group" aria-label="實施模式">
-        <button type="button" data-seg="mode" data-val="全案管理" aria-pressed="true">全案管理</button>
-        <button type="button" data-seg="mode" data-val="合建" aria-pressed="false">合建</button>
+        <button type="button" data-seg="mode" data-val="全案管理" aria-pressed="true">全案管理（權利變換）</button>
+        <button type="button" data-seg="mode" data-val="合建" aria-pressed="false">合建（協議合建）</button>
       </div>
       <div class="q consent" id="consent-box">
         <label for="f-consent_route">劃定方式</label>
-        <div class="hint">決定要多少地主同意才能送件，不影響財務數字</div>
+        <div class="hint">決定要多少地主同意才能送件，不影響財務數字。
+          部分合建、部分權利變換的案子，送件門檻請選「全案管理」看；這種混合案的財務本站沒有算。</div>
         <div class="row"><select id="f-consent_route"></select></div>
         <div id="consent-need" aria-live="polite"></div>
       </div>
@@ -278,7 +281,7 @@ details.adv .q input{font-size:14px}
     {k:"saleable_area",        l:"銷售坪數",   u:"坪",  fmt:"num",  note:"扣公設後可售"},
     {k:"total_sales",          l:"總銷",       u:"萬元", fmt:"num", note:"住宅、店舖與車位"},
     {k:"shared_cost_ratio",    l:"共同負擔比", u:"",    fmt:"pct",  note:"共同負擔占總銷"},
-    {k:"return_rate",          l:"全案投報率", u:"",    fmt:"pct",  note:"地主分回÷共同負擔，稅前。不是建商利潤，也不是 IRR"}
+    {k:"return_rate",          l:"全案投報率", u:"",    fmt:"pct",  note:"地主分回÷共同負擔，稅前。不是建商利潤，也不是年報酬率"}
   ];
 
   /* 四個基本數字一開始是空的：預設值看起來像上一個人留下的資料。 */
@@ -309,11 +312,13 @@ details.adv .q input{font-size:14px}
   function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 
   /* ── 表單 ── */
+  /* autocomplete="off"：按「上一頁」時瀏覽器會把舊數字填回來，程式卻以為是空的。 */
   function 欄位(f){
     var v = 表單[f.k] != null ? 表單[f.k] : (f.def != null ? f.def : "");
-    return '<div class="q"><label for="f-'+f.k+'">'+f.label+'</label>'
-      + '<div class="hint">'+f.ask+'</div>'
-      + '<div class="row"><input id="f-'+f.k+'" type="number" step="'+(f.step||1)+'" value="'+esc(v)+'" '
+    var 範例 = B.BASIC.indexOf(f) >= 0 && v !== "" && !原輸入 && !動過[f.k];
+    return '<div class="q"><label for="f-'+f.k+'">'+f.label+(範例 ? ' <span class="sample">範例</span>' : "")+'</label>'
+      + '<div class="hint" id="h-'+f.k+'" aria-live="polite">'+f.ask+'</div>'
+      + '<div class="row"><input id="f-'+f.k+'" type="number" autocomplete="off" step="'+(f.step||1)+'" value="'+esc(v)+'" '
       + (B.BASIC.indexOf(f) >= 0 ? 'placeholder="例如 '+f.def+'" ' : "")
       + 'aria-label="'+f.label+(f.unit?("（"+f.unit+"）"):"")+'">'
       + (f.unit ? '<span class="u">'+f.unit+'</span>' : '') + '</div></div>';
@@ -324,10 +329,21 @@ details.adv .q input{font-size:14px}
     B.FIELDS.forEach(function(f){
       var el = $("f-"+f.k); if(!el) return;
       el.addEventListener("input", function(){
-        表單[f.k] = el.value; 動過[f.k] = true;
+        表單[f.k] = el.value === "" ? "" : Number(el.value); 動過[f.k] = true;
+        var 標記 = el.closest(".q").querySelector(".sample"); if(標記) 標記.remove();
+        $("h-"+f.k).textContent = f.ask;
         /* 樓層清空＝回到由 Core 依容積推，不是「填了空白」。 */
         if(f.k === "地上樓層" && el.value === "" && !原輸入) delete 動過[f.k];
         輸入失效(); 排程試算();
+      });
+      /* 數字欄會把「300坪」悄悄變成 300。貼上的文字自己讀：坪換算成㎡，看不懂的就不收。 */
+      el.addEventListener("paste", function(e){
+        var 文字 = (e.clipboardData && e.clipboardData.getData("text")) || "";
+        if(!文字.trim() || /^-?\d+(\.\d+)?$/.test(文字.trim())) return;
+        e.preventDefault();
+        var 讀到 = window.LandAssistant.pasted(文字, f.unit);
+        if(讀到.value != null){ el.value = 讀到.value; el.dispatchEvent(new Event("input", {bubbles:true})); }
+        $("h-"+f.k).textContent = 讀到.say;
       });
     });
     畫選項();
@@ -340,27 +356,35 @@ details.adv .q input{font-size:14px}
   }
   document.querySelectorAll("[data-seg]").forEach(function(btn){
     btn.addEventListener("click", function(){
-      var g = btn.getAttribute("data-seg");
-      表單[g] = btn.getAttribute("data-val"); 動過[g] = true;
-      離開專案();
-      畫選項();
+      var 改 = {};
+      改[btn.getAttribute("data-seg")] = btn.getAttribute("data-val");
+      換條件(改);
+      畫表單();
       輸入失效();
       排程試算();
     });
   });
-  /* 防災專案的 50% 只屬於那個專案。離開時改回原本的獎勵率，不然會以為一般都更也能拿 50%。 */
-  var 專案前 = null, 還原說明 = "";
-  function 進專案(fields){
-    if(fields.consent_route === "ntpc_disaster" && 表單.consent_route !== "ntpc_disaster") 專案前 = 表單.獎勵率;
-    還原說明 = "";
-  }
-  function 離開專案(){
-    if(專案前 == null || (目前規則().id === "ntpc_disaster" && 表單.mode !== "合建")) return;
-    if(Number(表單.獎勵率) === 50){
-      表單.獎勵率 = 專案前; $("f-獎勵率").value = 專案前;
-      還原說明 = "已離開防災都更專案，獎勵率改回 " + 專案前 + "%。";
+  /* 防災專案的 50% 只屬於那個專案。離開時（不管用按鈕、選單或對話框）改回原本的獎勵率和劃定方式，
+     不然會以為一般都更也能拿 50%。所有「改條件」都走這一個函式。 */
+  var 專案前 = {}, 還原說明 = "";
+  function 在專案(f){ return window.ConsentRules.rule(f.case_type, f.consent_route, f.mode).id === "ntpc_disaster"; }
+  function 換條件(fields){
+    var 原本 = Object.assign({}, 表單), 原動過 = !!動過.獎勵率;
+    Object.assign(表單, fields); 記動過(fields); 還原說明 = "";
+    if(在專案(表單)){
+      if(!在專案(原本)) 專案前.consent_route = 原本.consent_route;
+      if(Number(原本.獎勵率) !== 50){ 專案前.獎勵率 = 原本.獎勵率; 專案前.動過 = 原動過; }
+      return;
     }
-    專案前 = null;
+    if(!在專案(原本)) return;
+    if(表單.consent_route === "ntpc_disaster") 表單.consent_route = 專案前.consent_route || window.ConsentRules.data.default_route;
+    if(Number(表單.獎勵率) === 50 && !("獎勵率" in fields)){
+      if(專案前.獎勵率 != null){
+        表單.獎勵率 = 專案前.獎勵率; if(!專案前.動過) delete 動過.獎勵率;
+        還原說明 = "已離開防災都更專案，獎勵率改回 " + 專案前.獎勵率 + "%。";
+      } else 還原說明 = "已離開防災都更專案。50% 是那個專案的數字，一般都更要逐項申請，請確認容積獎勵。";
+    }
+    專案前 = {};
   }
 
   /* ── 同意門檻：選項來自 consent-rules.js，最少戶數由 Core 回傳 ── */
@@ -375,7 +399,7 @@ details.adv .q input{font-size:14px}
     el.disabled = 全體;
   }
   $("f-consent_route").addEventListener("change", function(){
-    表單.consent_route = this.value; 離開專案(); 輸入失效(); 排程試算();
+    換條件({consent_route: this.value}); 畫表單(); 輸入失效(); 排程試算();
   });
   function 畫同意門檻(need){
     $("consent-need").innerHTML = !need ? "" :
@@ -386,6 +410,7 @@ details.adv .q input{font-size:14px}
   /* ── Core 讀數 ── */
   function 畫讀數(R){
     if(!R) 畫送審(null);
+    var 買地 = 表單.mode === "合建" && Number(表單.土地成本) > 0;   // 沒有地主可以分，算出來的是開發商的利潤
     $("ro-grid").innerHTML = READOUT.map(function(c){
       var v = R ? R[c.k] : undefined;
       var 有 = R && v != null;
@@ -397,7 +422,7 @@ details.adv .q input{font-size:14px}
               + (有 && c.sign ? (v >= 0 ? " pos" : " neg") : "");
       return '<div class="rcell"><div class="rl">'+c.l+'</div>'
         + '<div class="'+cls+'">'+txt+(有&&c.u?' <span style="font-size:11px;color:var(--mute)">'+c.u+'</span>':'')+'</div>'
-        + '<div class="rn">'+c.note+'</div></div>';
+        + '<div class="rn">'+(買地 && c.k === "return_rate" ? "開發商稅前利潤÷含土地的總成本。不是年報酬率" : c.note)+'</div></div>';
     }).join("");
   }
 
@@ -425,6 +450,8 @@ details.adv .q input{font-size:14px}
     if(R && 最新 && 最新.engine.params.車位數 > 0)
       說明.push("總銷包含 " + fmtNum(最新.engine.params.車位數) + " 個車位，每個 " + fmtNum(最新.engine.params.車位單價) + " 萬"
         + (是預設("車位單價") ? "（預設值，不是當地行情）" : "") + "。");
+    if(R && !(Number(表單.地價) > 0) && !(表單.mode === "合建" && Number(表單.土地成本) > 0))
+      說明.push("沒填土地單價，所以看不出地主更新後的價值比現在多還是少。");
     if(R) (R.warnings || []).forEach(function(w){ if(w.code !== "VOLUME_EXCEEDED") 說明.push("Core 提醒：" + w.message + "。"); });
     if(R && 表單.mode === "全案管理" && Number(表單.土地成本) > 0)
       說明.push("全案管理模式不計土地取得成本，你填的 " + fmtNum(Number(表單.土地成本)) + " 萬沒有算進結果。");
@@ -446,6 +473,7 @@ details.adv .q input{font-size:14px}
       + '<details class="sbx-more"><summary>兩種算法差在哪</summary><table class="sbx-table"><thead><tr><th scope="col">萬元</th><th scope="col">試算</th><th scope="col">送審</th></tr></thead><tbody>'
       + v.items.map(function(i){ return '<tr><th scope="row">' + esc(i.label) + "</th><td>" + fmtNum(i.trial) + "</td><td>" + fmtNum(i.review) + "</td></tr>"; }).join("")
       + '</tbody></table><p class="sbx-note">依' + esc(v.basis.label) + "：貸款 " + fmtNum(v.terms.貸款月數) + " 個月、年利率 " + fmtPct(v.terms.貸款利率)
+      + "（" + String(v.basis.rate_as_of || "").replace("-", " 年 ") + " 月的利率）"
       + "，人事行政 " + fmtPct(v.terms.人事行政費率) + "、風險管理 " + fmtPct(v.terms.風險管理費率) + "。" + esc(v.basis.verified.tiers) + "。其他縣市的基準不同，只能參考。"
       + '<a href="' + esc(v.basis.source_url) + '" target="_blank" rel="noopener noreferrer">市府範本 ↗</a></p></details>';
   }
@@ -497,7 +525,10 @@ details.adv .q input{font-size:14px}
     var 缺 = 空欄({}), host = $("need");
     $("results").hidden = $("drill").hidden = 缺.length > 0;
     host.innerHTML = !缺.length ? "" : "還差 <b>" + 缺.map(欄名).map(esc).join("、") + "</b>。"
-      + (原輸入 ? "" : '<button type="button" class="link" id="btn-sample">先用範例數字看看</button>');
+      + (原輸入 ? '<button type="button" class="link" id="btn-restore">改回存檔時的條件</button>'
+        : '<button type="button" class="link" id="btn-sample">先用範例數字看看</button>'
+          + (Object.keys(動過).length ? '<button type="button" class="link" id="btn-restore">清空重填</button>' : ""));
+    if($("btn-restore")) $("btn-restore").addEventListener("click", 重填);
     if($("btn-sample")) $("btn-sample").addEventListener("click", function(){
       /* 範例不算使用者填的，結果下方會列成「還是預設值」。 */
       空欄({}).forEach(function(f){ 表單[f.k] = f.def; delete 動過[f.k]; });
@@ -542,6 +573,7 @@ details.adv .q input{font-size:14px}
       $("prov").textContent = 人話(e.message) + "。";
       $("btn-go").disabled = !RT.failed;
       if(RT.failed) 主動作("先儲存輸入（數字稍後補算）","plus");
+      document.dispatchEvent(new Event("home-blank"));
     }).then(function(){
       忙 = false;
       if(等待){ 等待 = false; 試算(); }
@@ -588,13 +620,17 @@ details.adv .q input{font-size:14px}
   });
 
   /* 新的地：清空。既有案件：改回存檔時的條件。 */
-  $("btn-reset").addEventListener("click", function(){
-    動過 = {}; 還原說明 = ""; 專案前 = null;
+  function 重填(){
+    動過 = {}; 還原說明 = ""; 專案前 = {};
     表單 = 原輸入 ? B.formOf(B.activeRecord()) : 空白表單();
+    帶入 = 原輸入 ? B.activeRecord().price_source || null : null;
     if(!原輸入) $("case-name").value = "";
     輸入失效(); 畫表單(); 試算();
     $("f-基地面積").focus();
-  });
+  }
+  $("btn-reset").addEventListener("click", 重填);
+  /* 存檔後按「上一頁」，瀏覽器會叫回存檔前的畫面，手上的條件可能已經比案件舊。重新載入，不拿舊的去蓋。 */
+  window.addEventListener("pageshow", function(e){ if(e.persisted && 目前pid) location.reload(); });
 
   /* 示範案：在「舊版與教學」裡，按了才載入。 */
   $("btn-demo").addEventListener("click", function(){
@@ -694,7 +730,7 @@ details.adv .q input{font-size:14px}
     unset: function(){ return 沒填的欄位().map(function(f){ return f.k; }); },
     /* from＝房價的出處 {text, place}；自己打的房價沒有出處。 */
     set: function(fields, from){
-      進專案(fields); Object.assign(表單, fields); 記動過(fields);
+      換條件(fields);
       if("住宅單價" in fields) 帶入 = from ? Object.assign({value: fields.住宅單價}, from) : null;
       輸入失效(); 畫表單(); 試算();
     },

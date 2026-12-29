@@ -147,7 +147,7 @@ try{
   check((await page.locator('#evidence-status').innerText()).includes('其他頁面變更')&&await page.evaluate(()=>localStorage.getItem(CaseBus.KEY))===beforeEvidenceConflict,'concurrent evidence append cannot be overwritten by a stale form');
   const originalEvidencePid=await page.evaluate(()=>{
     const rec=CaseBus.activeRecord(),other=structuredClone(rec);other.pid='synthetic-evidence-other';other.wf.project.project_id=other.pid;other.snap.code_name='合成隔離案件';delete other.evidence_facts;
-    CaseBus.replace(other.pid,other);return rec.pid;
+    CaseBus.upsert(other);return rec.pid;
   });
   const beforeEvidenceSwitch=await page.evaluate(()=>localStorage.getItem(CaseBus.KEY));await page.locator('#evidence-add').click();
   check((await page.locator('#evidence-status').innerText()).includes('其他頁面變更')&&await page.evaluate(()=>localStorage.getItem(CaseBus.KEY))===beforeEvidenceSwitch,'active-case switch cannot redirect evidence into another case');

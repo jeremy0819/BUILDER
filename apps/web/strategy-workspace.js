@@ -150,7 +150,7 @@
       $("analysis-empty").hidden = !!record; $("analysis-content").hidden = !record;
       if (!record) {
         $("analysis-context").textContent = "尚未選擇案件";
-        var saved = root.CaseBus.savedCount(), link = el("a", saved ? "打開存過的案件" : "建立案件");
+        var saved = root.CaseBus.savedCount(), link = el("a", saved ? "打開存過的案件" : "從新的地開始");
         link.href = saved ? "overview.html" : "index.html?new=1#entry";
         $("analysis-empty").replaceChildren(el("p", saved ? "還沒有打開案件。先打開一件，才能分析。" : "還沒有案件。建立或匯入後即可分析。"), link);
         status("還沒有打開案件"); buttons(); return;
@@ -210,7 +210,10 @@
   function renderBrief() {
     var d=analysis.decision,s=analysis.strategy,brief=$("decision-brief"),verdict={GO:"目前資料沒有擋下來的理由",CAUTION:"先處理資料與整合風險",STOP:"暫停並重新檢查方案"};
     $("brief-verdict").textContent=(verdict[d.verdict]||"需要人工判讀")+" · "+(d.verdict||"未判定");
-    $("brief-limits").textContent=(d.insufficient_fields||[]).length?"資料不足："+d.insufficient_fields.join("、")+"。判定僅供方向性參考。":"判定僅供方向性參考；完工機率尚未校準。";
+    $("brief-limits").textContent=(d.insufficient_fields||[]).length?"資料不足："+d.insufficient_fields.join("、")+"。":"";
+    var ours=d.ev["我方"].nominal,limits=$("brief-limits");
+    limits.textContent+="這是方向參考，不是「可以投錢」：期望值沒有扣掉我方已經要投入的錢，完工機率也還沒用真實案件校準。"+(typeof ours==="number"?"我方收入減投入是 "+fmt(ours)+" 萬"+(ours<0?"，照現在的數字會賠錢。":"。"):"");
+    limits.classList.toggle("is-loss",typeof ours==="number"&&ours<0);
     var actions=[].concat(s.persuasion_queue||[],s.administrative_queue||[]).sort(function(a,b){return (a.rank||999)-(b.rank||999);}).slice(0,3),list=$("brief-actions");list.replaceChildren();
     actions.forEach(function(item){var li=el("li"),title=el("strong",item.household_id+" · "+(ACTIONS[item.recommended_action]||ADMIN[item.action]||"待釐清")),reason=el("span",item.reason||lookup(BLOCKS,item.blocking_reason));li.append(title,reason);list.appendChild(li);});
     if(!actions.length)list.appendChild(el("li","本次分析未產生逐戶行動；請檢查地主清冊與觀察資料。"));
@@ -239,11 +242,17 @@
     });
     if (rows.length) selectAction(rows[0], list.firstChild); else list.appendChild(el("p", "本次分析沒有此類待辦", "analysis-empty-text"));
   }
+  function assumptionText(a) {
+    var said = ["折現率每年 " + fmt(a.r * 100) + "%", "不做更新時，土地價值每年成長 " + fmt(a.g * 100) + "%"];
+    if (a.p_haircut != null) said.push("完工機率再乘 " + a.p_haircut);
+    if (a.V0_scenario != null) said.push("更新前價值用情境值 " + fmt(a.V0_scenario) + " 萬");
+    return said.join("、") + "。都是假設，沒有經過校準。";
+  }
   function renderDecision() {
     var d = analysis.decision, target = $("decision-table"), table = el("table"), head = el("tr");
     ["利害關係人", "名目", "期望值 EV", "資料"].forEach(function (text) { head.appendChild(el("th", text)); }); table.appendChild(head);
     ["地主", "實施者", "我方"].forEach(function (key) { var value = d.ev[key], tr = el("tr"); [key, fmt(value.nominal), fmt(value.ev), value.status === "ok" ? "完整" : "不足"].forEach(function (x) { tr.appendChild(el("td", x)); }); table.appendChild(tr); });
-    target.replaceChildren(table, el("p", "缺少欄位：" + (d.insufficient_fields.join("、") || "無")), el("p", "模型假設：" + JSON.stringify(d.assumptions)), el("p", analysis.strategy.provenance_note), el("p", "Decision " + d.decision_engine_version + " · Strategy " + analysis.strategy.strategy_engine_version));
+    target.replaceChildren(table, el("p", "缺少欄位：" + (d.insufficient_fields.join("、") || "無")), el("p", "模型假設：" + assumptionText(d.assumptions)), el("p", analysis.strategy.provenance_note), el("p", "Decision " + d.decision_engine_version + " · Strategy " + analysis.strategy.strategy_engine_version));
   }
   function download(kind) {
     if (!analysis) return;

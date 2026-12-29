@@ -88,7 +88,7 @@
        層數一多，剛好用滿容積的設計就會被 Core 判成超出。 */
     var 取 = function (v) { return Math.floor(v * 100 + 1e-6) / 100; };
     var 層 = Math.max(1, Math.round(g("地上樓層"))), 地下 = Math.max(0, Math.round(g("地下樓層"))), 計容比 = g("計容比");
-    var 戶 = Math.max(1, 整(f.戶數 != null && f.戶數 !== "" ? f.戶數 : 30));
+    var 戶 = 數(f.戶數 != null && f.戶數 !== "" ? f.戶數 : 30, 0);   // 0 戶、半戶由 Core 說明，不偷偷改成 1
 
     var floors = [];
     /* 地下室外緣通常大於建築線範圍，但不會超過基地；防空避難／停車空間不計容積（§117），故計容積 0。 */

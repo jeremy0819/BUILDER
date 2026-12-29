@@ -181,7 +181,11 @@ function townAt(point) {
 }
 
 // ── 平面幾何：以地點為原點的公尺座標，只用來畫圖與量描出的範圍 ─────────
-const metres = ([lng, lat]) => [111320 * Math.cos((lat * Math.PI) / 180), 110574];
+// 一度有幾公尺，用 GRS80 橢球（TWD97 的基準）的展開式；當成正球面在臺灣會差 0.2%。
+const metres = ([, lat]) => {
+  const f = (lat * Math.PI) / 180;
+  return [111412.84 * Math.cos(f) - 93.5 * Math.cos(3 * f), 111132.92 - 559.82 * Math.cos(2 * f) + 1.175 * Math.cos(4 * f)];
+};
 const toLocal = (o, p) => {
   const [mx, my] = metres(o);
   return [(p[0] - o[0]) * mx, (p[1] - o[1]) * my];
@@ -975,7 +979,9 @@ try {
     touched = -1e9;
   const finish = () => {
     const area = sketch();
-    if (area) toParent({ type: "land-map-outline", ring: vertices, area: Math.round(area * 10) / 10 });
+    if (!area) return;
+    const { centre } = areaAndCentre(vertices.map((v) => toLocal(vertices[0], v)));
+    toParent({ type: "land-map-outline", ring: vertices, centre: toLngLat(vertices[0], centre), area: Math.round(area * 10) / 10 });
   };
   const grab = (e) => {
     // 手指點一下，瀏覽器隨後還會補送一個 mousedown；一秒內的都算手指。

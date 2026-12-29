@@ -70,12 +70,15 @@ for (const page of ["index","dashboard","evaluator","guide","os-simulator","work
   const html = source(page + ".html"), first = /<script>([\s\S]*?)<\/script>/.exec(html), added = [];
   assert.ok(first.index < html.search(/<script src|<link|<style|<body/), "放在所有程式與樣式之前");
   assert.ok(!/<meta http-equiv="Content-Security-Policy"/.test(html), "固定標籤會讓瀏覽器停止平行下載");
-  new Function("document", first[1])({ createElement: () => ({}), head: { append: (m) => added.push(m) } });
+  new Function("document", "location", first[1])(
+    { createElement: () => ({}), head: { append: (m) => added.push(m) } }, { href: "https://example.test/app/" + page + ".html" });
   assert.equal(added[0].httpEquiv, "Content-Security-Policy");
   const policy = added[0].content;
   assert.ok(policy.startsWith("default-src 'none'"));
+  const frames = /frame-src ([^;]*);/.exec(policy)[1].split(" ");
+  assert.ok(frames.every((f) => f === "'none'" || /^https:\/\/example\.test\/app\/(land-map|city-stage|spatial-prototype)\.html$/.test(f)), "子框只准嵌列出的頁面：" + frames);
   for (const rule of ["connect-src 'self'","object-src 'none'","base-uri 'none'","form-action 'none'"]) assert.ok(policy.includes(rule), rule);
-  assert.ok(!/https?:|\*|unsafe-eval/.test(policy));
+  assert.ok(!/https?:|\*|unsafe-eval/.test(policy.replaceAll("https://example.test/app/", "")));
 });
 {
   const flow = new Function(source("workflow-logic.js") + ";return WORKLOGIC;")();

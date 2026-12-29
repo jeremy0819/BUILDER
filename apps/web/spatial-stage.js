@@ -11,7 +11,7 @@
     host.querySelector('[data-stage="hash"]').textContent=snap.input_hash||"尚無計算快照";
     const resume=host.querySelector('[data-stage="resume"]');
     resume.href=rec?(rec.engine?"dashboard.html#site-massing-host":"dashboard.html"):"index.html#entry";
-    resume.textContent=rec?(rec.engine?"查看本案樓層 →":"查看本案資料 →"):"建立案件 →";
+    resume.textContent=rec?(rec.engine?"查看本案樓層 →":"查看本案資料 →"):"從新的地開始 →";
   }
   function mount(host,rec){
     if(!host)return;

@@ -387,14 +387,14 @@ try {
     const el=document.querySelector("#uros-stepnav .sn-live");
     return el ? parseFloat(getComputedStyle(el).fontSize)>=12 : false;
   }), "step figures stay readable at >=12px on phones");
-  await phonePage.evaluate(rec=>CaseBus.replace(rec.pid,rec),rec);
+  await phonePage.evaluate(rec=>CaseBus.upsert(rec),rec);
   await phonePage.reload();await phonePage.evaluate(()=>scrollTo(0,300));await phonePage.waitForTimeout(350);
   check(await phonePage.locator('.sn-cap.sn-stale').isVisible(),'stale-snapshot warning remains visible even with compact navigation');
   await phone.close();
 
   // Complete a separate four-step journey and play the sandbox through settlement.
   await page.setViewportSize({width:1440,height:1000});
-  await page.evaluate(rec=>CaseBus.replace(rec.pid,rec),adoptedSite);
+  await page.evaluate(rec=>CaseBus.upsert(rec),adoptedSite);
   await page.goto(origin+'/dashboard.html');
   await page.locator('#uros-stepnav a[href="evaluator.html"]').click();
   await page.locator('#uros-stepnav a[href="os-simulator.html"]').click();
