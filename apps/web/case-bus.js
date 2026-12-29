@@ -69,6 +69,9 @@
     return o;
   }
 
+  function 地下層(floors) { return (floors || []).filter(function (f) { return /^B/.test(String(f.樓層 || "")); }); }
+  function 推車位(floors) { return Math.round(地下層(floors).reduce(function (sum, f) { return sum + 數(f.樓板, 0); }, 0) / 50); }
+
   /* 由簡易欄位組出 Core 的 engine 輸入。**只組輸入，不算輸出。** */
   function buildEngine(f) {
     f = f || {};
@@ -106,7 +109,7 @@
     }
 
     /* 有圖說的實案，地下室都在每車位 49–50 ㎡。車位由地下室大小決定，不是由現有戶數決定。 */
-    var 車位 = f.車位數 != null && f.車位數 !== "" ? Math.max(0, 整(f.車位數)) : Math.round(地下樓板 * 地下 / 50);
+    var 車位 = f.車位數 != null && f.車位數 !== "" ? Math.max(0, 整(f.車位數)) : 推車位(floors);
     var 移轉費 = g("容積移轉費用");
 
     var engine = {
@@ -168,6 +171,7 @@
   function editEngine(engine, form, keys) {
     var next = JSON.parse(JSON.stringify(engine)), built = buildEngine(form);
     var touched = function (k) { return keys.indexOf(k) >= 0; };
+    var derivedParking = engine.params.車位數 === 推車位(engine.floors);
     var sameHouseholds = next.params.權變戶數 === next.params.戶數;
     keys.forEach(function (k) {
       var param = k === "土地成本" ? "土融土地成本" : k;
@@ -180,6 +184,8 @@
     if (["地上樓層", "地下樓層", "地下樓板", "計容比", "標準樓板"].some(touched) || (touched("建蔽率") && !form.標準樓板)) {
       next.floors = built.floors;
       delete next.params.面積表計入容積;
+      /* 車位原本是照地下室推的，地下室改了就重推；自己填過的車位數不動。 */
+      if (derivedParking && !touched("車位數")) next.params.車位數 = 推車位(next.floors);
     }
     return next;
   }

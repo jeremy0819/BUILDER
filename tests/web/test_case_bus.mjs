@@ -331,6 +331,18 @@ for (const rec of saved) {
   ok(same(taller.owners, engine.owners) && same(taller.params.財務覆寫, engine.params.財務覆寫), label + "：改樓層仍保留清冊與財務覆寫");
 }
 
+// ── 存檔後改地下室：照地下室推的車位要跟著重推，自己填的不動 ──
+{
+  const form = Object.assign(B.defaults(), { 基地面積: 1500, 容積率: 300, 住宅單價: 70, 戶數: 60 }), first = B.buildEngine(form);
+  const parking = (engine, change) => B.editEngine(engine, Object.assign({}, form, change), Object.keys(change)).params.車位數;
+  for (const n of [0, 1, 2, 5]) ok(parking(first, { 地下樓層: n }) === B.buildEngine(Object.assign({}, form, { 地下樓層: n })).params.車位數, `地下改成 ${n} 層，車位和重新建案時一樣`);
+  ok(parking(first, { 地下樓層: 0 }) === 0 && first.params.車位數 > 0, "地下 0 層就沒有地下車位可賣");
+  const typed = B.buildEngine(Object.assign({}, form, { 車位數: 40 }));
+  ok(parking(typed, { 地下樓層: 1 }) === 40, "自己填過的車位數不會被改掉");
+  ok(parking(first, { 地下樓層: 1, 車位數: 30 }) === 30, "同時改車位數時以填的為準");
+  ok(parking(first, { 住宅單價: 80 }) === first.params.車位數, "沒動地下室，車位不變");
+}
+
 // ── 刪除案件：只清這一件，別件和操作紀錄留著 ──────────────
 {
   const storage = m => ({ get length() { return m.size; }, key: i => [...m.keys()][i], getItem: k => m.has(k) ? m.get(k) : null,

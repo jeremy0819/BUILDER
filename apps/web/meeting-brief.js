@@ -2,7 +2,7 @@
 (function(root){
   "use strict";
   /* 會議上看得到投報率，也要看得到它是用什麼條件算的。只讀已存的輸入，不換算也不推論。 */
-  var ASSUMED=["基地面積","容積率","獎勵率","住宅單價","營造單價","地上樓層","戶數","車位數","車位單價"];
+  var ASSUMED=["基地面積","容積率","獎勵率","住宅單價","營造單價","地上樓層","地下樓層","地下樓板","戶數","車位數","車位單價"];
   function fields(){return root.CaseBus&&root.CaseBus.FIELDS||[];}
   function inputs(rec){
     if(!rec.engine||!fields().length)return [];

@@ -386,6 +386,12 @@
         "level": "warn",
         "message": "銷售坪數換算 6,793 m²，比總樓地板加陽台 5,530 m² 還多。公設比可能填太高，或樓板沒有畫完整",
         "field": "saleable_area"
+      },
+      {
+        "code": "PARKING_WITHOUT_BASEMENT",
+        "level": "warn",
+        "message": "沒有地下室，但總銷算進 48 個車位。如果不是平面或機械車位，請把車位數改成 0",
+        "field": "total_sales"
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",

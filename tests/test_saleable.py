@@ -111,6 +111,22 @@ def test_對不起來的輸入要提醒(change, code):
     assert code in [w["code"] for w in recompute(engine)["warnings"]]
 
 
+def _提醒(engine):
+    return [w["code"] for w in recompute(engine)["warnings"]]
+
+
+def test_地下室也不能比基地大_沒有地下室卻賣車位要提醒():
+    engine = _engine(7)
+    assert "PARKING_WITHOUT_BASEMENT" in _提醒(engine)
+    engine["floors"].append({"啟用": True, "樓層": "B1F", "樓板": 1000, "計容積": 0, "梯廳": 0, "安全梯": 0, "陽台": 0})
+    assert not {"PARKING_WITHOUT_BASEMENT", "BASEMENT_OVER_SITE"} & set(_提醒(engine))
+    engine["floors"][-1]["樓板"] = 1001
+    assert "BASEMENT_OVER_SITE" in _提醒(engine)
+    engine["floors"].pop()
+    engine["params"]["車位數"] = 0
+    assert "PARKING_WITHOUT_BASEMENT" not in _提醒(engine)
+
+
 def test_合建沒填土地成本_要說分回偏高():
     engine = _engine(7)
     engine["mode"] = "合建"

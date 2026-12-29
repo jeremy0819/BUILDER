@@ -54,6 +54,7 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
     P, out = engine["params"], []
     floors = [f for f in engine["floors"] if f.get("啟用", True)]
     地下 = sum(f.get("樓板", 0) for f in floors if is_basement(f))
+    最大地下層 = max((f.get("樓板", 0) for f in floors if is_basement(f)), default=0)
     最大層 = max((f.get("樓板", 0) for f in floors if is_above_ground(f)), default=0)
     銷售, 樓板 = 坪["銷售坪數"], 容["總樓地板面積"] + sum(f.get("陽台", 0) for f in floors)
 
@@ -62,6 +63,8 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
 
     if 最大層 > P["基地面積"] + 0.5:
         add("SLAB_OVER_SITE", "error", f"有一層樓板 {最大層:,.0f} m²，比基地 {P['基地面積']:,.0f} m² 還大，請檢查建蔽率或標準層樓板", "used_floor_area")
+    if 最大地下層 > P["基地面積"] + 0.5:
+        add("BASEMENT_OVER_SITE", "error", f"地下室有一層 {最大地下層:,.0f} m²，比基地 {P['基地面積']:,.0f} m² 還大，營造費會高估，請檢查地下室每層樓板", "shared_cost")
     if P.get("店舖坪數", 0) > 銷售 + 0.5:
         add("SHOP_OVER_SALEABLE", "error", f"店舖 {P['店舖坪數']:,.0f} 坪比全部銷售坪數 {銷售:,.0f} 坪還多，總銷會高估", "total_sales")
     if 樓板 > 0 and 銷售 * 平方米換坪 > 樓板 * 1.001:
@@ -69,6 +72,8 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
     車位 = P.get("車位數", 0)
     if 車位 > 0 and 地下 > 0 and 地下 / 車位 < 最小車位樓板:
         add("PARKING_OVER_BASEMENT", "warn", f"{車位:,.0f} 個車位平均只有 {地下 / 車位:.0f} m² 地下樓板，看過的實案約 50 m²。車位可能填多了，總銷會高估", "total_sales")
+    if 車位 > 0 and floors and 地下 <= 0:
+        add("PARKING_WITHOUT_BASEMENT", "warn", f"沒有地下室，但總銷算進 {車位:,.0f} 個車位。如果不是平面或機械車位，請把車位數改成 0", "total_sales")
     if 投["模式"] == "合建" and not 投.get("G土地成本"):
         add("DEVELOPER_SHARE_MISSING", "warn", "合建沒有扣掉建商要分的那一份，地主分回和投報率都偏高，不能拿來和權利變換比", "owner_return_value")
     return out
