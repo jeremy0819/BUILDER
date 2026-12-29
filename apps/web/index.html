@@ -409,9 +409,15 @@ details.adv .q input{font-size:14px}
       說明.push("還有 " + fmtNum(R.remaining_floor_area) + " ㎡ 容積沒有畫進樓層，這部分沒有算進銷售坪數。");
     if(R && R.remaining_floor_area < 0)
       說明.push("樓層超出允建容積 " + fmtNum(-R.remaining_floor_area) + " ㎡。超出的部分不能賣，但營造費照算。");
+    var 是預設 = function(k){ return 沒填.some(function(f){ return f.k === k; }); }, 用到 = R && 最新 ? B.formOf({engine: 最新.engine}) : null;
+    if(用到)
+      說明.push("造價用每坪 " + fmtNum(用到.營造單價) + " 萬" + (是預設("營造單價") ? "（預設值）" : "") + "、地下 " + 用到.地下樓層 + " 層" + (是預設("地下樓層") ? "（預設值）" : "")
+        + "估算，沒有算拆除、鑽探和鄰房鑑定。工期是固定的，延後的影響看「風險演練」。");
+    /* 留空的欄位會自動推，把推出來的數字顯示在欄位裡，才看得到用了多少。 */
+    ["標準樓板", "地下樓板", "車位數"].forEach(function(k){ $("f-" + k).placeholder = 用到 && 用到[k] != null ? "目前用 " + fmtNum(用到[k]) : ""; });
     if(R && 最新 && 最新.engine.params.車位數 > 0)
       說明.push("總銷包含 " + fmtNum(最新.engine.params.車位數) + " 個車位，每個 " + fmtNum(最新.engine.params.車位單價) + " 萬"
-        + (沒填.some(function(f){ return f.k === "車位單價"; }) ? "（預設值，不是當地行情）" : "") + "。");
+        + (是預設("車位單價") ? "（預設值，不是當地行情）" : "") + "。");
     if(R) (R.warnings || []).forEach(function(w){ if(w.code !== "VOLUME_EXCEEDED") 說明.push("Core 提醒：" + w.message + "。"); });
     if(R && 表單.mode === "全案管理" && Number(表單.土地成本) > 0)
       說明.push("全案管理模式不計土地取得成本，你填的 " + fmtNum(Number(表單.土地成本)) + " 萬沒有算進結果。");

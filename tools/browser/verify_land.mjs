@@ -973,6 +973,15 @@ async function riskDrill() {
     /12 項還是預設值/.test(await page.locator("#premises").innerText()),
     "inputs nobody filled in are called defaults, not site data",
   );
+  const basis = await page.locator("#premises").innerText();
+  check(
+    /造價用每坪 20 萬（預設值）、地下 3 層（預設值）/.test(basis) && /沒有算拆除、鑽探和鄰房鑑定/.test(basis),
+    "the cost assumptions are visible without opening anything",
+  );
+  check(
+    /^目前用 \d+$/.test(await page.locator("#f-地下樓板").getAttribute("placeholder")),
+    "a field left blank shows the value that is being used",
+  );
   await page.locator("#f-容積率").fill("225");
   await page.waitForFunction(() => /11 項還是預設值/.test(document.getElementById("premises").textContent), null, {
     timeout: 60000,
