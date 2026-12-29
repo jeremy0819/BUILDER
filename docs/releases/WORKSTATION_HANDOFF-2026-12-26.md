@@ -19,9 +19,10 @@
 | `main` `43feb67` | Core 0.7.2 危老獎勵表、分區與計畫範圍自動判斷（E16、E17）、被守衛擋掉的路段行情、CI 逾時修正 | 2026-12-27 經使用者同意合併，main 的 CI 與網站部署都成功 |
 | 同上 | Core 0.8.0：容積移轉費用、送審口徑的共同負擔、首頁預設量體、防災都更（E18–E20） | 同上 |
 | `main` `3b49c2c` | 首頁「市況模擬」：庫存、推案、銷售與房價的三年推算 | 2026-12-27 經使用者同意合併，main 的 CI 與網站部署都成功 |
-| `main` `9909c18` | Core 0.9.0 與十二種專業角色測試後的修正（審查文件 E21–E30、§5 待決事項） | 2026-12-28 經使用者同意合併，main 的 CI 成功；**網站部署在 GitHub 端失敗**（找不到剛上傳的成品），要在 Actions 按「Re-run failed jobs」 |
-| `claude/clean-start` | 測試人員回報後的修正：進站空白、首頁精簡、重做描基地範圍（審查文件 E31–E35） | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/expert-review`、`claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| `main` `9909c18` | Core 0.9.0 與十二種專業角色測試後的修正（審查文件 E21–E30、§5 待決事項） | 2026-12-28 經使用者同意合併，main 的 CI 成功；**網站部署在 GitHub 端失敗**（找不到剛上傳的成品） |
+| `main` `a5c8185` | 測試人員回報後的修正：進站空白、首頁精簡、重做描基地範圍（審查文件 E31–E35） | 2026-12-29 經使用者同意合併，main 的 CI 成功；**網站部署又失敗，原因相同，公開網站停在 `3b49c2c`**。重跑要用 Actions 的「Run workflow」；「Re-run failed jobs」會留下兩份成品，一樣失敗。長期修法是把 `pages.yml` 拆成建置與部署兩個工作並重試一次（草稿未進版控，改部署設定先問使用者） |
+| `claude/second-review` | Core 0.9.1 與十二種專業角色第二輪測試後的修正（審查文件 E36–E45） | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/clean-start`、`claude/expert-review`、`claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；
@@ -54,6 +55,7 @@
 7. `law_db.BONUS_危老` 已在 Core 0.7.2 改成現行條文。同檔的 `BONUS_都更` 條號看起來也過期，要不要核對等使用者決定。
 8. 要不要付費申請全國圖資：逐筆地籍向國土測繪中心，都市計畫分區向國土管理署（簽約服務，受理到 116-11-30）。這是其他縣市能自動判斷分區的最快做法。
 9. 高雄市開放資料主機拒絕本環境連線。使用者若能自行下載分區圖檔，照台北市的腳本就能轉。
+10. 兩輪專家測試留下的公式、費率與部署問題：審查文件 §5 第 3–18 項。
 
 ## 5. 定期工作
 
@@ -66,10 +68,10 @@
 export PYTHON=python3 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
 python tools/prepare_spatial_prototype.py   # 含 MapLibre
 python tools/prepare_pyodide.py
-python -m pytest -q                         # 406 passed
+python -m pytest -q                         # 504 passed
 for f in tests/web/*.mjs; do node "$f" || break; done   # 28 支
-node tools/browser/verify_land.mjs          # 83 passed
-node tools/browser/verify_home.mjs          # 100 passed
+node tools/browser/verify_land.mjs          # 183 passed；後面可接組名，分幾路同時跑
+node tools/browser/verify_home.mjs          # 114 passed
 node tools/browser/verify_pages.mjs         # 67 passed
 bash check_no_real_names.sh
 ```

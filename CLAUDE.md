@@ -4,11 +4,11 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2026-12-28｜main `9909c18`＋分支 `claude/clean-start`）
+> ### 現況（2026-12-29｜main `a5c8185`＋分支 `claude/second-review`）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|
-> | CORE_VERSION | **0.9.0** | `grep CORE_VERSION core/redcf/_version.py` |
+> | CORE_VERSION | **0.9.1** | `grep CORE_VERSION core/redcf/_version.py` |
 > | 最新 release tag | **os-v0.6.0** | `git tag -l \| tail -1` |
 > | 凍結 schema | **24 檔** | `python tools/check_schema_freeze.py` |
 > | CI Gate steps | **29 steps**（28 個 Gate 編號） | `grep -c 'name: "Gate' .github/workflows/ci.yml` |
@@ -39,7 +39,7 @@
 > M8.5 改為連線圖資（`docs/architecture/ADR_LIVE_LAND_MAP.md` 取代方案 B）。
 > `input_hash` 已數值正規化；Decision v0.2 綁定 `input_hash` × `core_version`。
 >
-> **部署**：合併到 main 且動到 `apps/web/` 就更新公開網站，每次先問使用者。正式站的 Pyodide 仍走 CDN。
+> **部署**：合併到 main 且動到 `apps/web/` 就更新公開網站，每次先問使用者。2026-12-28 起兩次部署失敗，公開網站停在 `3b49c2c`（見交接文件 §2）。正式站的 Pyodide 仍走 CDN。
 > **待裁決**：見交接文件 §4。`local_calibration/` 已無檔案進版控，Gate 0 會擋；**git 歷史仍含舊報告**，是否改寫歷史待使用者決定。
 > **P3 未開工**——卡在「stage_tree 存活率僅 n=1 錨定」與「真實清冊 PII 隔離方案未定案」。
 
