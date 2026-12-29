@@ -44,7 +44,8 @@ def _組p(params: dict) -> dict:
     """從參數 dict 組出財務 p（複刻 generate_examples._算 的 p 組法）。"""
     p = {**財務率預設,
          **{k: params[k] for k in ("住宅單價", "店舖坪數", "店舖單價", "車位數", "車位單價",
-                                   "營造單價", "戶數", "權變戶數", "容積移轉費用") if k in params},
+                                   "營造單價", "戶數", "權變戶數", "容積移轉費用", "拆除費用", "其他工程費用",
+                                   "鑽探費用", "鄰房鑑定費用", "地主分配比例") if k in params},
          "土地成本": params.get("土融土地成本", 0.0)}
     p.update(params.get("財務覆寫", {}))
     return p
@@ -78,8 +79,14 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
         add("PARKING_OVER_BASEMENT", "warn", f"{車位:,.0f} 個車位平均只有 {地下 / 車位:.0f} m² 地下樓板，看過的實案約 50 m²。車位可能填多了，總銷會高估", "total_sales")
     if 車位 > 0 and floors and 地下 <= 0:
         add("PARKING_WITHOUT_BASEMENT", "warn", f"沒有地下室，但總銷算進 {車位:,.0f} 個車位。如果不是平面或機械車位，請把車位數改成 0", "total_sales")
-    if 投["模式"] == "合建" and not 投.get("G土地成本"):
-        add("DEVELOPER_SHARE_MISSING", "warn", "合建沒有扣掉建商要分的那一份，地主分回和投報率都偏高，不能拿來和權利變換比", "owner_return_value")
+    比例, 利潤 = P.get("地主分配比例"), 投["建商利潤"]
+    if 利潤 is not None:
+        add("JOINT_SPLIT", "info" if 利潤 >= 0 else "error", f"按總銷分，地主 {比例 * 100:.4g}%、建商 {100 - 比例 * 100:.4g}%。成本由建商出，扣掉後建商{'賺' if 利潤 >= 0 else '虧'} {abs(利潤):,.0f} 萬，"
+            f"投報率是建商的。地主分到 {max(0.0, 1 - 投['共負比']):.1%} 時建商剛好打平", "return_rate")
+    elif 比例 is not None:
+        add("SPLIT_NOT_USED", "warn", "地主分配比例只用在合建，這次沒有算進去", "owner_return_value")
+    elif 投["模式"] == "合建" and not 投.get("G土地成本"):
+        add("DEVELOPER_SHARE_MISSING", "warn", "合建還沒填地主分配比例，沒有扣掉建商要分的那一份，地主分回和投報率都偏高，不能拿來和權利變換比", "owner_return_value")
     return out
 
 
@@ -122,7 +129,7 @@ def recompute_review(engine: dict) -> dict:
                       sum(map(is_above_ground, floors)), sum(map(is_basement, floors)))
     basis = load_review_basis()
     return {**head, "applicable": True,
-            "basis": {k: basis[k] for k in ("basis_id", "label", "source", "source_url", "verified")} | {"rate_as_of": basis["loan"]["rate_as_of"]},
+            "basis": {k: basis[k] for k in ("basis_id", "label", "source", "source_url", "verified", "vat")} | {"rate_as_of": basis["loan"]["rate_as_of"]},
             "shared_cost": round(審["共同負擔"], 0), "shared_cost_ratio": round(審["共負比"], 4),
             "owner_return_value": round(審["地主分回價值"], 0),
             "ratio_gap": round(審["共負比"] - 投["共負比"], 4),

@@ -29,7 +29,7 @@ STAGE_TREE_PATH = _此處 / "stage_tree.json"
 DECISION_CONFIG_PATH = _此處 / "decision_config.json"
 DECISION_SCHEMA_PATH = _根 / "schemas" / "decision.schema.v0.2.json"
 DECISION_SCHEMA_VERSION = "decision-0.2"
-ENGINE_VERSION = "0.2.0"
+ENGINE_VERSION = "0.3.0"
 UNKNOWN_CORE = "unknown"      # result 未帶 core_version 時的誠實標記（不臆造）
 
 
@@ -63,10 +63,15 @@ def calc_完工機率(wf_stage: str, tree: dict = None, p_haircut: float = 1.0) 
 
 
 def _讀result(result: dict) -> tuple:
-    """從 Core result 讀 verbatim；缺欄記入 insufficient（不補算）。"""
+    """從 Core result 讀 verbatim；缺欄記入 insufficient（不補算）。
+
+    地主分回優先讀 owner_return_value：合建談定分配比例時，地主拿到的不是「總銷扣掉共同負擔」。"""
     缺 = []
     V = result.get("total_sales")
     c = result.get("shared_cost_ratio")
+    分回 = result.get("owner_return_value")
+    if 分回 is None and V is not None and c is not None:
+        分回 = V * (1 - c)
     allocs = result.get("owner_allocations") or []
     V0 = None
     if allocs and all(a.get("pre_value") is not None for a in allocs):
@@ -74,7 +79,7 @@ def _讀result(result: dict) -> tuple:
     if V is None: 缺.append("total_sales")
     if c is None: 缺.append("shared_cost_ratio")
     if V0 is None: 缺.append("owner_allocations[].pre_value")
-    return V, c, V0, 缺
+    return 分回, V0, 缺
 
 
 def decide(result: dict, workflow: dict, inputs: dict = None,
@@ -90,7 +95,7 @@ def decide(result: dict, workflow: dict, inputs: dict = None,
     帶寬 = cfg.get("landowner_ev_zero_band", 0.02)
 
     # ── 輸入契約（§1）──
-    V, c, V0, 缺 = _讀result(result)
+    分回, V0, 缺 = _讀result(result)
     if inputs.get("V0_scenario") is not None:      # 情境覆寫（如 案例B 地價翻倍）＝建模假設，須揭露
         V0 = inputs["V0_scenario"]
         缺 = [x for x in 缺 if x != "owner_allocations[].pre_value"]
@@ -100,14 +105,15 @@ def decide(result: dict, workflow: dict, inputs: dict = None,
     df = 1.0 / (1.0 + r) ** T
 
     # ── 三方 EV（§3）——缺欄即 insufficient_data，不臆造 ──
+    # 投入的錢不管成不成功都已經花掉，所以整筆扣，不乘 (1−p)。這樣才會滿足：
+    # 一定完工又不折現時 EV＝名目損益；名目不賺錢時 EV 一定不大於 0，也就不會判成 GO。
     def entry(nominal, ev):
         return {"nominal": None if nominal is None else round(nominal, 2),
                 "ev": None if ev is None else round(ev, 2),
                 "status": "ok" if ev is not None else "insufficient_data"}
 
     # 地主
-    if V is not None and c is not None and V0 is not None:
-        分回 = V * (1 - c)
+    if 分回 is not None and V0 is not None:
         地主名目 = 分回 - V0
         地主EV = p * df * 分回 - V0 * ((1 + g) ** T) * df
         地主 = entry(地主名目, 地主EV)
@@ -119,7 +125,7 @@ def decide(result: dict, workflow: dict, inputs: dict = None,
     adv, op = inputs.get("advance"), inputs.get("operating", 0.0)
     if mf is not None and adv is not None:
         實名 = (mf + pi_) - adv - op
-        實EV = p * df * (mf + pi_) - (1 - p) * adv - df * op
+        實EV = p * df * (mf + pi_) - adv - df * op
         實施者 = entry(實名, 實EV)
     else:
         實施者 = entry(None, None)
@@ -129,7 +135,7 @@ def decide(result: dict, workflow: dict, inputs: dict = None,
     收, 投 = inputs.get("我方收入"), inputs.get("我方投入")
     if 收 is not None and 投 is not None:
         我名 = 收 - 投
-        我EV = p * df * 收 - (1 - p) * 投
+        我EV = p * df * 收 - 投
         我方 = entry(我名, 我EV)
     else:
         我方 = entry(None, None)

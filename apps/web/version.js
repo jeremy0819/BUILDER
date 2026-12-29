@@ -6,10 +6,10 @@
 (function () {
   "use strict";
   var V = {
-    core: "0.9.1",          // ← 對齊 core/redcf/_version.py（Gate 10 守衛）
+    core: "0.10.0",         // ← 對齊 core/redcf/_version.py（Gate 10 守衛）
     schema: "v2.1",
     release: "os-v0.6.0",   // ← 對齊 os-v0.6.0 release tag
-    engine: "0.2.0",        // Decision Engine（core.redcf.decision.ENGINE_VERSION，Gate 10 守衛）
+    engine: "0.3.0",        // Decision Engine（core.redcf.decision.ENGINE_VERSION，Gate 10 守衛）
     strategy: "0.2.0",      // Strategy Engine（core.redcf.strategy.STRATEGY_ENGINE_VERSION，Gate 10 守衛）
     intake: "0.1.0"         // Local intake UI; independent of Core / OS release
   };

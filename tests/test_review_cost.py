@@ -87,6 +87,29 @@ def test_review_cost_follows_the_published_formulas():
     assert 審["共負比"] == pytest.approx(審["共同負擔"] / 投["總銷"])
 
 
+def test_business_tax_follows_the_2020_ruling():
+    """財政部 109.9.14 台財稅字第 10900611910 號令第 1 點第 1 款：
+    （總價值−共同負擔）×（不含營業稅的共同負擔÷總價值）×5%。"""
+    for price in (45.0, 70.0, 120.0):
+        投 = calc_投報全案(1800.0, 2200.0, {**財務率預設, "營造單價": 20.0, "住宅單價": price, "店舖坪數": 0, "店舖單價": 0,
+                                     "車位數": 40, "車位單價": 230.0, "戶數": 30})
+        審 = calc_送審共同負擔(投, 1200.0, 2200.0, 30, 9, 3)
+        V, S, 稅 = 投["總銷"], 審["共同負擔"], 審["_明細"]["營業稅"]
+        assert 稅 == pytest.approx((V - S) * ((S - 稅) / V) * 0.05)
+        assert 審["E稅捐"] == pytest.approx(稅 + V * 0.001)
+        assert 0 < 稅 / V <= 0.0125                     # x(1−x) 最大四分之一，再乘 5%
+    basis = load_review_basis()["vat"]
+    assert "10900611910" in basis["source"] and basis["source_url"].startswith("https://law-out.mof.gov.tw/")
+    assert recompute_review(engine())["basis"]["vat"] == basis
+
+
+def test_no_tax_is_charged_when_costs_already_exceed_the_sales():
+    投 = calc_投報全案(300.0, 2200.0, {**財務率預設, "營造單價": 30.0, "住宅單價": 30.0, "店舖坪數": 0, "店舖單價": 0,
+                                "車位數": 0, "車位單價": 0.0, "戶數": 30})
+    審 = calc_送審共同負擔(投, 1200.0, 2200.0, 30, 9, 3)
+    assert 審["共負比"] > 1 and 審["_明細"]["營業稅"] == 0
+
+
 def test_fee_tiers_never_exceed_the_published_caps():
     basis = load_review_basis()
     assert max(max(row) for row in basis["personnel"]["rates"]) <= 0.06

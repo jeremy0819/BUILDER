@@ -1238,10 +1238,10 @@
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",
-    "core_version": "0.9.1"
+    "core_version": "0.10.0"
   },
   "provenance": {
-    "core_version": "0.9.1",
+    "core_version": "0.10.0",
     "computed_at": "2026-07-01T00:00:00+00:00",
     "input_hash": "sha256:cb5985fa22a34dc957822957fecac24a17cc9e2e83fcab58fa12b2bfc57d77b2",
     "law_db_version": "builtin-2026-07"

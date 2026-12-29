@@ -66,6 +66,43 @@ def test_GO案存在_後期低V0():
     assert d["verdict"] == "GO" and d["breakpoint_stakeholder"] is None
 
 
+# ── 不賺錢的案子不得 GO（引擎 0.3.0）──
+
+@pytest.mark.parametrize("stage", [f"S{i}" for i in range(1, 12)])
+@pytest.mark.parametrize("收,投", [(2500, 3000), (9000, 9500), (3000, 3000), (0, 100)])
+def test_名目不賺錢_任何階段都不是GO(stage, 收, 投):
+    """0.2.0 在成功時沒有扣掉投入，收 2,500 投 3,000（賠 500）在 S9 以後會判成 GO。"""
+    d = decide(_result(V0=20000), _wf(stage=stage, agreed=48, total=48), {**IMPL, "我方收入": 收, "我方投入": 投})
+    assert d["ev"]["我方"]["nominal"] <= 0
+    assert d["ev"]["我方"]["ev"] <= 0
+    assert d["verdict"] == "STOP"
+
+
+def test_三方名目不賺錢_期望值一定不大於零():
+    for stage in ("S1", "S6", "S9", "S11"):
+        for 收入, 墊付, 營運 in ((5000, 4000, 1000), (100, 0, 150), (0, 0, 0), (8000, 9000, 500)):
+            for V0 in (76871, 90000):     # 226089×(1−0.66)＝76870
+                d = decide(_result(V0=V0), _wf(stage=stage),
+                           {"mgmt_fee": 收入, "advance": 墊付, "operating": 營運, **OUR})
+                for 方 in ("地主", "實施者"):
+                    assert d["ev"][方]["nominal"] <= 0 and d["ev"][方]["ev"] <= 0, (stage, 方)
+                assert d["verdict"] != "GO"
+
+
+def test_一定完工又不折現時_期望值等於名目損益():
+    樹 = {"wf_stage_map": {"S1": "T1"}, "stage_tree": [{"id": "T1", "p_survival": 1.0, "duration_yr": 0.0}]}
+    d = decide(_result(), _wf(), {**IMPL, **OUR}, tree=樹)
+    for 方, 值 in d["ev"].items():
+        assert 值["ev"] == pytest.approx(值["nominal"]), 方
+
+
+def test_地主分回照Core的結果_不自己用共負比回推():
+    """合建談定分配比例後，地主拿到的不是總銷扣掉共同負擔。"""
+    談定 = {**_result(), "owner_return_value": 100000}
+    assert decide(談定, _wf(), {**IMPL, **OUR})["ev"]["地主"]["nominal"] == pytest.approx(100000 - 36000)
+    assert decide(_result(), _wf(), {**IMPL, **OUR})["ev"]["地主"]["nominal"] == pytest.approx(226089 * 0.34 - 36000)
+
+
 def test_urgency_單調於同意缺口():
     d差 = decide(_result(), _wf(agreed=10, total=48), {**IMPL, **OUR})
     d近 = decide(_result(), _wf(agreed=46, total=48), {**IMPL, **OUR})
