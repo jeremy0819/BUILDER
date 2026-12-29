@@ -212,7 +212,7 @@
     $("brief-verdict").textContent=(verdict[d.verdict]||"需要人工判讀")+" · "+(d.verdict||"未判定");
     $("brief-limits").textContent=(d.insufficient_fields||[]).length?"資料不足："+d.insufficient_fields.join("、")+"。":"";
     var ours=d.ev["我方"].nominal,limits=$("brief-limits");
-    limits.textContent+="這是方向參考，不是「可以投錢」：期望值沒有扣掉我方已經要投入的錢，完工機率也還沒用真實案件校準。"+(typeof ours==="number"?"我方收入減投入是 "+fmt(ours)+" 萬"+(ours<0?"，照現在的數字會賠錢。":"。"):"");
+    limits.textContent+="這是方向參考，不是「可以投錢」：完工機率還沒用真實案件校準。期望值已經扣掉我方全部的投入，不賺錢的案子不會判成 GO。"+(typeof ours==="number"?"我方收入減投入是 "+fmt(ours)+" 萬"+(ours<0?"，照現在的數字會賠錢。":"。"):"");
     limits.classList.toggle("is-loss",typeof ours==="number"&&ours<0);
     var actions=[].concat(s.persuasion_queue||[],s.administrative_queue||[]).sort(function(a,b){return (a.rank||999)-(b.rank||999);}).slice(0,3),list=$("brief-actions");list.replaceChildren();
     actions.forEach(function(item){var li=el("li"),title=el("strong",item.household_id+" · "+(ACTIONS[item.recommended_action]||ADMIN[item.action]||"待釐清")),reason=el("span",item.reason||lookup(BLOCKS,item.blocking_reason));li.append(title,reason);list.appendChild(li);});

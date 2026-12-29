@@ -57,7 +57,19 @@
     { k: "地價", label: "土地單價", unit: "萬/坪", def: 0, step: 5, ask: "填了才會算更新前價值；不知道就留 0" },
     { k: "土地成本", label: "土地取得成本", unit: "萬", def: 0, step: 1000, ask: "買地才填；權變由地主出地，填 0" }
   ];
-  var FIELDS = BASIC.concat(ADVANCED);
+  /* 談條件和估價之後才會有的數字。沒有預設值，留空就是沒算，畫面要說出來。 */
+  var SPLIT = [
+    { k: "地主分配比例", label: "地主分配比例", unit: "%", def: null, step: 1, pct: true, ask: "地主分到總銷的多少，其餘歸建商；成本由建商出。按坪數談的，請先換算成價值" }
+  ];
+  var COSTS = [
+    { k: "拆除費用", label: "拆除費用", unit: "萬", def: null, step: 10, short: "拆除", ask: "舊建物拆除與清運。權變時，代拆的費用會從地主的補償扣回，那部分不要重複填" },
+    { k: "鑽探費用", label: "鑽探費用", unit: "萬", def: null, step: 1, short: "鑽探", ask: "新北市的範本是每孔 75,000 元" },
+    { k: "鄰房鑑定費用", label: "鄰房鑑定費用", unit: "萬", def: null, step: 1, short: "鄰房鑑定", ask: "鑑定戶數×鑑定機構的收費標準。不含損鄰賠償" },
+    { k: "其他工程費用", label: "其他工程費用", unit: "萬", def: null, step: 10, ask: "地質改良、特殊基礎、制震、外接水電瓦斯。營造單價已經包含的不要重複填" }
+  ];
+  var FIELDS = BASIC.concat(ADVANCED, SPLIT, COSTS);
+  /* 有填才放進計算輸入的欄位。沒填就不放，舊案件的 input_hash 才不會變。 */
+  var OPTIONAL = ["容積移轉費用", "地主分配比例"].concat(COSTS.map(function (c) { return c.k; }));
 
   function defaults() {
     var o = {};
@@ -110,8 +122,6 @@
 
     /* 有圖說的實案，地下室都在每車位 49–50 ㎡。車位由地下室大小決定，不是由現有戶數決定。 */
     var 車位 = f.車位數 != null && f.車位數 !== "" ? Math.max(0, 整(f.車位數)) : 推車位(floors);
-    var 移轉費 = g("容積移轉費用");
-
     var engine = {
       params: {
         案件名稱: f.案件名稱 || "我的案件",
@@ -130,7 +140,9 @@
       mode: f.mode || "全案管理",
       owners: []
     };
-    if (移轉費 > 0) engine.params.容積移轉費用 = 移轉費;   // 沒填就不放，舊案件的 input_hash 不變
+    OPTIONAL.forEach(function (k) {
+      if (k === "地主分配比例" ? engine.mode === "合建" && f[k] != null && f[k] !== "" : g(k) !== 0) engine.params[k] = g(k);
+    });
     return engine;
   }
 
@@ -142,11 +154,14 @@
     var basement = floors.filter(function (f) { return /^B/.test(name(f)); })[0];
     var typical = floors.filter(function (f) { return /^\d+F$/.test(name(f)); })[0];
     var percent = function (v) { return Math.round((v || 0) * 1e6) / 1e4; };
+    var 有 = function (v) { return v != null ? v : ""; };
     return {
       案件名稱: P.案件名稱, 基地面積: P.基地面積, 人行廣場: P.人行廣場,
       容積率: percent(P.容積率), 獎勵率: percent(P.獎勵率), 公設比: percent(P.公設比),
       容積移轉: P.容積移轉, 容積移轉費用: P.容積移轉費用 || 0, 戶數: P.戶數, 車位數: P.車位數, 車位單價: P.車位單價, 地下樓板: basement ? basement.樓板 : null, 住宅單價: P.住宅單價, 營造單價: P.營造單價,
       地價: P.地價, 土地成本: P.土融土地成本,
+      地主分配比例: P.地主分配比例 != null ? percent(P.地主分配比例) : "",
+      拆除費用: 有(P.拆除費用), 鑽探費用: 有(P.鑽探費用), 鄰房鑑定費用: 有(P.鄰房鑑定費用), 其他工程費用: 有(P.其他工程費用),
       地上樓層: above || defaults().地上樓層, 地下樓層: below, 標準樓板: typical ? typical.樓板 : null, 建蔽率: defaults().建蔽率,
       計容比: typical && typical.計容積 > 0 ? percent(typical.計容積 / typical.樓板) : defaults().計容比,
       case_type: (rec.snap && rec.snap.case_type) || "urban_renewal",
@@ -177,8 +192,13 @@
       var param = k === "土地成本" ? "土融土地成本" : k;
       if (k === "mode" || k === "case_type") next[k] = built[k];
       else if (param in built.params) next.params[param] = built.params[param];
-      else if (param === "容積移轉費用") delete next.params[param];
+      else if (OPTIONAL.indexOf(param) >= 0) delete next.params[param];
     });
+    /* 分配比例只屬於合建：離開合建就拿掉，換回來再放回去。 */
+    if (touched("mode")) {
+      if ("地主分配比例" in built.params) next.params.地主分配比例 = built.params.地主分配比例;
+      else delete next.params.地主分配比例;
+    }
     if (touched("戶數") && sameHouseholds) next.params.權變戶數 = built.params.戶數;
     /* 只有改到樓層數或標準層，才以標準樓層表取代原本的逐層樓板；舊的面積表計入容積也就不再對應。 */
     if (["地上樓層", "地下樓層", "地下樓板", "計容比", "標準樓板"].some(touched) || (touched("建蔽率") && !form.標準樓板)) {
@@ -673,7 +693,7 @@
     label: label, savedCount: savedCount,
     forgetAll: forgetAll,
     forget: forget,
-    BASIC: BASIC, ADVANCED: ADVANCED, FIELDS: FIELDS, STEP_ORDER: STEP_ORDER,
+    BASIC: BASIC, ADVANCED: ADVANCED, SPLIT: SPLIT, COSTS: COSTS, FIELDS: FIELDS, STEP_ORDER: STEP_ORDER,
     VIEW_KEYS: VIEW_KEYS, DERIVED_OUTPUTS: DERIVED_OUTPUTS,
     defaults: defaults, buildEngine: buildEngine, formOf: formOf, editEngine: editEngine, buildRecord: buildRecord,
     decisionBinds: decisionBinds, BIND_NOTE: BIND_NOTE,

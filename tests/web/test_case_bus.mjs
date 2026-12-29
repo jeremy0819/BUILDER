@@ -332,6 +332,22 @@ for (const rec of saved) {
   ok(same(taller.owners, engine.owners) && same(taller.params.財務覆寫, engine.params.財務覆寫), label + "：改樓層仍保留清冊與財務覆寫");
 }
 
+// ── 合建分配與拆除等費用：有填才進計算輸入，清空就拿掉 ──
+{
+  const make = extra => B.buildEngine(Object.assign(B.defaults(), extra)), names = B.COSTS.map(f => f.k).concat("地主分配比例");
+  ok(names.every(k => !(k in make({}).params)), "沒填的分配比例和費用不放進輸入，舊案件的 input_hash 不變");
+  ok(make({ mode: "合建", 地主分配比例: 55 }).params.地主分配比例 === 0.55, "分配比例以小數交給 Core");
+  ok(!("地主分配比例" in make({ 地主分配比例: 55 }).params), "權利變換不帶合建的分配比例");
+  ok(make({ mode: "合建", 地主分配比例: 0 }).params.地主分配比例 === 0 && make({ 拆除費用: -5 }).params.拆除費用 === -5, "填錯的數字交給 Core 說明，不默默當成沒填");
+  const saved = { engine: make({ mode: "合建", 地主分配比例: 55, 拆除費用: 800 }), snap: {} }, form = B.formOf(saved);
+  ok(form.地主分配比例 === 55 && form.拆除費用 === 800 && form.鑽探費用 === "", "打開存檔看得到填過的數字，沒填的是空白");
+  ok(same(B.editEngine(saved.engine, form, []), saved.engine), "打開後沒改任何欄位，輸入完全不變");
+  ok(!("拆除費用" in B.editEngine(saved.engine, Object.assign({}, form, { 拆除費用: "" }), ["拆除費用"]).params), "清空費用就從輸入拿掉");
+  const away = B.editEngine(saved.engine, Object.assign({}, form, { mode: "全案管理" }), ["mode"]);
+  ok(!("地主分配比例" in away.params) && away.params.拆除費用 === 800, "改成權利變換會拿掉分配比例，費用留著");
+  ok(B.editEngine(away, form, ["mode"]).params.地主分配比例 === 0.55, "換回合建，分配比例也回來");
+}
+
 // ── 存檔後改地下室：照地下室推的車位要跟著重推，自己填的不動 ──
 {
   const form = Object.assign(B.defaults(), { 基地面積: 1500, 容積率: 300, 住宅單價: 70, 戶數: 60 }), first = B.buildEngine(form);

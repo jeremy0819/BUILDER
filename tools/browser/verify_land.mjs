@@ -175,7 +175,8 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed,
   return { context, page, out, errors, map, until, ask, answered, said };
 }
 try {
-  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles, outline, touchOutline, secondReview, simulatedPrice };
+  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles,
+    outline, touchOutline, secondReview, simulatedPrice, jointAndCosts };
   const only = process.argv.slice(2); // 本機只想重跑幾組時，把組名接在後面
   for (const name of only) await groups[name]();
   // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
@@ -947,6 +948,68 @@ async function secondReview() {
 }
 
 // 模擬後的房價存檔再打開，原本的房價要還在；清空後不能留著上一塊地的房價；判定只講這一頁打開的案件。
+/* 合建分配、拆除等費用、送審營業稅：填了就要反映在數字和說明上，存檔再打開還在。 */
+async function jointAndCosts() {
+  const v = await visit({ viewport: { width: 390, height: 844 }, sample: false }),
+    { page } = v,
+    fill = async (k, n) => {
+      await page.locator("#f-" + k).fill(String(n));
+      await page.waitForFunction(([k, n]) => HomeWork.latest() && String(HomeWork.form()[k]) === String(n), [k, n], { timeout: 120000 });
+    },
+    latest = () => page.evaluate(() => ({ r: HomeWork.latest().result, p: HomeWork.latest().engine.params })),
+    text = (s) => page.locator(s).innerText();
+  for (const [k, n] of [["基地面積", 1000], ["容積率", 225], ["住宅單價", 80], ["戶數", 30]]) await page.locator("#f-" + k).fill(String(n));
+  await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+  const plain = await latest();
+  check(/沒有算拆除、鑽探、鄰房鑑定/.test(await text("#premises")), "unfilled site costs are named as not counted");
+  await page.locator("#review-cost summary").click();
+  check(/送審的營業稅 [\d,]+ 萬，照財政部 109 年 9 月 14 日/.test(await text("#review-cost")), "the review basis shows the business tax and the ruling it follows");
+  check((await page.locator('#review-cost a[href*="law-out.mof.gov.tw"]').count()) === 1, "the ruling is linked to the ministry's own page");
+
+  await page.locator("details.adv > summary").click();
+  check(await page.locator("#q-split").isHidden(), "the split is not asked for in a rights transformation");
+  await page.locator("#more-costs > summary").click();
+  await fill("拆除費用", 800);
+  const cost = await latest();
+  check(cost.r.shared_cost > plain.r.shared_cost + 799 && cost.r.return_rate < plain.r.return_rate, "a demolition cost raises the shared cost");
+  check(/另外加上拆除費用 800 萬，沒有算鑽探、鄰房鑑定/.test(await text("#premises")), "the premises say which costs are in and which are not");
+
+  await page.locator('[data-val="合建"]').click();
+  await page.waitForFunction(() => /還沒填地主分配比例/.test(document.getElementById("premises").textContent), null, { timeout: 60000 });
+  check(/全案投報率/.test(await text("#ro-grid")), "without a split the return is still labelled as the whole project's");
+  await fill("地主分配比例", 45);
+  const split = await latest();
+  check(split.p.地主分配比例 === 0.45 && Math.abs(split.r.owner_return_value - split.r.total_sales * 0.45) < 1, "the owners get the agreed share of the sales");
+  check(/建商投報率/.test(await text("#ro-grid")) && !/全案投報率/.test(await text("#ro-grid")), "with a split the return is labelled as the developer's");
+  check(/扣掉後建商賺/.test(await text("#premises")) && !/還沒填地主分配比例/.test(await text("#premises")), "the premises say what is left for the developer");
+  await fill("地主分配比例", 95);
+  check(/扣掉後建商虧/.test(await page.locator("#premises .sbx-warn").allInnerTexts().then((t) => t.join())), "a split that loses money is a warning, not a footnote");
+  await page.locator("#f-地主分配比例").fill("100");
+  await page.waitForFunction(() => /地主分配比例要大於/.test(document.getElementById("prov").textContent), null, { timeout: 60000 });
+  check(await page.locator("#btn-go").isDisabled(), "an impossible split is explained and cannot be saved");
+  check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, "the new fields fit a phone");
+
+  await v.ask("建商分 5 成");
+  await v.answered();
+  await page.waitForFunction(() => HomeWork.latest() && HomeWork.latest().engine.params.地主分配比例 === 0.5, null, { timeout: 60000 });
+  await v.ask("投報率多少");
+  await v.answered();
+  check(/建商投報率/.test(await v.said()) && /建商分到的價值扣掉成本/.test(await v.said()), "the ask box explains whose return it is");
+
+  await page.locator("#btn-go").click();
+  await page.waitForURL("**/dashboard.html");
+  await page.goto(origin + "/index.html#entry");
+  await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });
+  const again = await latest();
+  const shownSplit = await page.locator("#f-地主分配比例").inputValue();
+  check(again.p.地主分配比例 === 0.5 && again.p.拆除費用 === 800 && shownSplit === "50", "the split and the costs survive saving and reopening");
+  await page.locator("details.adv > summary").click();
+  await page.locator('[data-val="全案管理"]').click();
+  await page.waitForFunction(() => HomeWork.latest() && HomeWork.latest().engine.mode === "全案管理", null, { timeout: 60000 });
+  check(!("地主分配比例" in (await latest()).p), "leaving joint building drops the split");
+  check(v.errors.length === 0, "no unhandled errors with a split and site costs");
+}
+
 async function simulatedPrice() {
   const v = await visit({ sample: false }),
     { page } = v,

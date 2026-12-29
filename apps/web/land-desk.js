@@ -936,6 +936,11 @@
     owner_return_value: ["地主分回", "萬元"],
     value_multiple: ["地主更新後是更新前的", "倍"],
   };
+  // 買地自己蓋，或合建談定分配比例時，投報率是建商的。
+  var metricLabel = function (k) {
+    var f = W.form();
+    return k === "return_rate" && f.mode === "合建" && (Number(f.土地成本) > 0 || Number(f.地主分配比例) > 0) ? "建商投報率" : METRIC[k][0];
+  };
   var figure = function (r, k) {
     if (k === "value_multiple" && r && r[k] != null) return num(r[k], 2) + " 倍";
     return r && r[k] != null ? (METRIC[k][1] ? num(r[k]) + " " + METRIC[k][1] : pct(r[k])) : "—";
@@ -1045,7 +1050,7 @@
             '<div class="sbx-row' +
             (k === "remaining_floor_area" && r[k] < 0 ? " neg" : "") +
             '"><span>' +
-            METRIC[k][0] +
+            metricLabel(k) +
             "</span><b>" +
             figure(r, k) +
             "</b></div>"
@@ -1115,7 +1120,7 @@
           }).map(function (k) {
             return (
               '<tr><th scope="row">' +
-              METRIC[k][0] +
+              metricLabel(k) +
               (METRIC[k][1] ? "<small>" + METRIC[k][1] + "</small>" : "") +
               "</th><td>" +
               figure(a, k).replace(" 萬元", "") +
@@ -1769,16 +1774,22 @@
   function meaning(metrics) {
     var unset = W.unset(),
       say = [];
-    var bought = W.form().mode === "合建" && Number(W.form().土地成本) > 0; // 買地自己蓋：沒有地主，算出來的是開發商的利潤
+    var joint = W.form().mode === "合建",
+      split = joint && Number(W.form().地主分配比例) > 0, // 談定分配比例：投報率是建商的，地主分回照比例
+      bought = joint && !split && Number(W.form().土地成本) > 0; // 買地自己蓋：沒有地主，算出來的是開發商的利潤
     if (metrics.indexOf("return_rate") >= 0)
       say.push(
-        bought
+        split
+          ? "這是建商的投報率：建商分到的價值扣掉成本，再除以成本，稅前。不是年報酬。"
+          : bought
           ? "你填了土地取得成本，所以這裡的投報率是開發商的稅前利潤除以含土地的總成本，不是年報酬。"
           : "投報率是地主分回除以共同負擔，稅前；不是建商的利潤，也不是年報酬。",
       );
     if (metrics.indexOf("owner_return_value") >= 0)
       say.push(
-        bought
+        split
+          ? "地主分回是總銷乘上你填的分配比例，全體地主合計，不是一戶分到的。"
+          : bought
           ? "你填了土地取得成本，所以「地主分回」這個數字其實是開發商的稅前利潤。"
           : "地主分回是全體地主合計，不是一戶分到的；送審的算法不同，在開發試算有並列。",
       );

@@ -201,6 +201,7 @@ details.adv .q input{font-size:14px}
         <button type="button" data-seg="mode" data-val="全案管理" aria-pressed="true">全案管理（權利變換）</button>
         <button type="button" data-seg="mode" data-val="合建" aria-pressed="false">合建（協議合建）</button>
       </div>
+      <div class="qgrid" id="q-split" hidden></div>
       <div class="q consent" id="consent-box">
         <label for="f-consent_route">劃定方式</label>
         <div class="hint">決定要多少地主同意才能送件，不影響財務數字。
@@ -209,6 +210,10 @@ details.adv .q input{font-size:14px}
         <div id="consent-need" aria-live="polite"></div>
       </div>
       <div class="qgrid" id="q-adv"></div>
+      <details class="sbx-more" id="more-costs">
+        <summary>拆除、鑽探、鄰房鑑定等費用（沒填就沒算）</summary>
+        <div class="qgrid" id="q-costs"></div>
+      </details>
     </details>
 
     <!-- 四個數字填齊才出現。這一區的每個數字都由 core/redcf 產出 -->
@@ -326,6 +331,9 @@ details.adv .q input{font-size:14px}
   function 畫表單(){
     $("q-basic").innerHTML = B.BASIC.map(欄位).join("");
     $("q-adv").innerHTML = B.ADVANCED.map(欄位).join("");
+    $("q-split").innerHTML = B.SPLIT.map(欄位).join("");
+    $("q-split").hidden = 表單.mode !== "合建";
+    $("q-costs").innerHTML = B.COSTS.map(欄位).join("");
     B.FIELDS.forEach(function(f){
       var el = $("f-"+f.k); if(!el) return;
       el.addEventListener("input", function(){
@@ -410,7 +418,8 @@ details.adv .q input{font-size:14px}
   /* ── Core 讀數 ── */
   function 畫讀數(R){
     if(!R) 畫送審(null);
-    var 買地 = 表單.mode === "合建" && Number(表單.土地成本) > 0;   // 沒有地主可以分，算出來的是開發商的利潤
+    /* 買地自己蓋，或合建談定了分配比例：算出來的是建商的利潤，不是地主分回。 */
+    var 買地 = 表單.mode === "合建" && Number(表單.土地成本) > 0, 建商的 = 買地 || 有分配();
     $("ro-grid").innerHTML = READOUT.map(function(c){
       var v = R ? R[c.k] : undefined;
       var 有 = R && v != null;
@@ -420,11 +429,14 @@ details.adv .q input{font-size:14px}
               : (c.fmt==="pct" ? fmtPct(v) : c.fmt==="x" ? fmtX(v) : fmtNum(v));
       var cls = "rv" + (有 ? "" : " pending")
               + (有 && c.sign ? (v >= 0 ? " pos" : " neg") : "");
-      return '<div class="rcell"><div class="rl">'+c.l+'</div>'
+      var 投報 = 建商的 && c.k === "return_rate";
+      return '<div class="rcell"><div class="rl">'+(投報 ? "建商投報率" : c.l)+'</div>'
         + '<div class="'+cls+'">'+txt+(有&&c.u?' <span style="font-size:11px;color:var(--mute)">'+c.u+'</span>':'')+'</div>'
-        + '<div class="rn">'+(買地 && c.k === "return_rate" ? "開發商稅前利潤÷含土地的總成本。不是年報酬率" : c.note)+'</div></div>';
+        + '<div class="rn">'+(投報 ? "建商稅前利潤÷"+(買地 ? "含土地的" : "")+"總成本。不是年報酬率" : c.note)+'</div></div>';
     }).join("");
   }
+
+  function 有分配(){ return 表單.mode === "合建" && String(表單.地主分配比例 == null ? "" : 表單.地主分配比例).trim() !== ""; }
 
   /* ── 數字的前提：預設值不能看起來像這塊地的資料 ── */
   function 沒填的欄位(){
@@ -442,9 +454,11 @@ details.adv .q input{font-size:14px}
     if(R && R.remaining_floor_area < 0)
       說明.push("樓層超出允建容積 " + fmtNum(-R.remaining_floor_area) + " ㎡。超出的部分不能賣，但營造費照算。");
     var 是預設 = function(k){ return 沒填.some(function(f){ return f.k === k; }); }, 用到 = R && 最新 ? B.formOf({engine: 最新.engine}) : null;
+    var 沒算 = B.COSTS.filter(function(f){ return f.short && !(用到 && Number(用到[f.k]) > 0); }).map(function(f){ return f.short; });
+    var 另計 = B.COSTS.filter(function(f){ return 用到 && Number(用到[f.k]) > 0; }).map(function(f){ return f.label + " " + fmtNum(用到[f.k]) + " 萬"; });
     if(用到)
       說明.push("造價用每坪 " + fmtNum(用到.營造單價) + " 萬" + (是預設("營造單價") ? "（預設值）" : "") + "、地下 " + 用到.地下樓層 + " 層" + (是預設("地下樓層") ? "（預設值）" : "")
-        + "估算，沒有算拆除、鑽探和鄰房鑑定。工期是固定的，延後的影響看「風險演練」。");
+        + "估算" + (另計.length ? "，另外加上" + 另計.join("、") : "") + (沒算.length ? "，沒有算" + 沒算.join("、") : "") + "。工期是固定的，延後的影響看「風險演練」。");
     /* 留空的欄位會自動推，把推出來的數字顯示在欄位裡，才看得到用了多少。 */
     ["標準樓板", "地下樓板", "車位數"].forEach(function(k){ $("f-" + k).placeholder = 用到 && 用到[k] != null ? "目前用 " + fmtNum(用到[k]) : ""; });
     if(R && 最新 && 最新.engine.params.車位數 > 0)
@@ -452,7 +466,10 @@ details.adv .q input{font-size:14px}
         + (是預設("車位單價") ? "（預設值，不是當地行情）" : "") + "。");
     if(R && !(Number(表單.地價) > 0) && !(表單.mode === "合建" && Number(表單.土地成本) > 0))
       說明.push("沒填土地單價，所以看不出地主更新後的價值比現在多還是少。");
-    if(R) (R.warnings || []).forEach(function(w){ if(w.code !== "VOLUME_EXCEEDED") 說明.push("Core 提醒：" + w.message + "。"); });
+    if(R) (R.warnings || []).forEach(function(w){
+      if(w.code === "JOINT_SPLIT") (w.level === "error" ? 警示 : 說明).push(w.message + "。");
+      else if(w.code !== "VOLUME_EXCEEDED") 說明.push("Core 提醒：" + w.message + "。");
+    });
     if(R && 表單.mode === "全案管理" && Number(表單.土地成本) > 0)
       說明.push("全案管理模式不計土地取得成本，你填的 " + fmtNum(Number(表單.土地成本)) + " 萬沒有算進結果。");
     $("premises").innerHTML =
@@ -475,7 +492,9 @@ details.adv .q input{font-size:14px}
       + '</tbody></table><p class="sbx-note">依' + esc(v.basis.label) + "：貸款 " + fmtNum(v.terms.貸款月數) + " 個月、年利率 " + fmtPct(v.terms.貸款利率)
       + "（" + String(v.basis.rate_as_of || "").replace("-", " 年 ") + " 月的利率）"
       + "，人事行政 " + fmtPct(v.terms.人事行政費率) + "、風險管理 " + fmtPct(v.terms.風險管理費率) + "。" + esc(v.basis.verified.tiers) + "。其他縣市的基準不同，只能參考。"
-      + '<a href="' + esc(v.basis.source_url) + '" target="_blank" rel="noopener noreferrer">市府範本 ↗</a></p></details>';
+      + '<a href="' + esc(v.basis.source_url) + '" target="_blank" rel="noopener noreferrer">市府範本 ↗</a></p>'
+      + '<p class="sbx-note">送審的營業稅 ' + fmtNum(v.terms.營業稅) + " 萬，照" + esc(v.basis.vat.source) + "計算，適用" + esc(v.basis.vat.applies) + "。" + esc(v.basis.vat.alternative) + "。"
+      + "試算用的是房屋總銷（不含車位）的 2%。" + '<a href="' + esc(v.basis.vat.source_url) + '" target="_blank" rel="noopener noreferrer">財政部原文 ↗</a></p></details>';
   }
 
   /* 錯誤訊息人話化已抽到 core-runtime.js——原本這裡是私有拷貝，

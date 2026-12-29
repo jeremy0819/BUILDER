@@ -25,6 +25,17 @@ check("the dangerous-building deadline is compared with the reader's own date", 
   assert.equal(C.deadlineText(C.rule("都更")), "");
 });
 
+check("a joint-building split and site costs are read as inputs, not as results", () => {
+  const p = q => ask(q).params;
+  for (const [q, share] of [["地主分六成", 60], ["地主分 55%", 55], ["建商分 4 成", 60], ["合建 地主可以分到6成", 60]])
+    assert.deepEqual(p(q), { 地主分配比例: share, mode: "合建" }, q);
+  for (const q of ["地主分回 60%", "地主分回多少", "地主分 0 成", "地主分 100%", "建商分多少"]) assert.ok(!("地主分配比例" in p(q)), q);
+  assert.deepEqual(p("拆除費用800萬 鑽探費30萬 鄰房鑑定費 60 萬"), { 拆除費用: 800, 鑽探費用: 30, 鄰房鑑定費用: 60 });
+  assert.deepEqual(p("地質改良 1200 萬"), { 其他工程費用: 1200 });
+  assert.equal(p("拆除工程 0.1 億").拆除費用, 1000);
+  assert.ok(!("拆除費用" in p("拆除 5 戶")), "a count of buildings is not a cost");
+});
+
 // ── parsing ──
 check("place names: full, short, nested and ambiguous", () => {
   assert.deepEqual(names("板橋區"), ["新北市 板橋區"]);

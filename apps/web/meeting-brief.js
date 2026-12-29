@@ -3,7 +3,7 @@
   "use strict";
   /* 會議上看得到投報率，也要看得到它是用什麼條件算的。只讀已存的輸入，不換算也不推論。 */
   var ASSUMED=["基地面積","容積率","獎勵率","住宅單價","營造單價","公設比","地上樓層","標準樓板","計容比",
-    "地下樓層","地下樓板","戶數","車位數","車位單價"];
+    "地下樓層","地下樓板","戶數","車位數","車位單價","容積移轉費用","地主分配比例","拆除費用","鑽探費用","鄰房鑑定費用","其他工程費用"];
   function fields(){return root.CaseBus&&root.CaseBus.FIELDS||[];}
   function withUnit(f,value){return Number(value).toLocaleString("zh-TW")+(f.unit==="%"?"%":" "+f.unit);}
   /* 地點存在這台裝置的地圖資料裡，不在案件檔。讀不到就不列。 */
@@ -21,8 +21,10 @@
     }
     fields().filter(function(f){return ASSUMED.indexOf(f.k)>=0;}).forEach(function(f){
       var value=form[f.k];
-      if(value!=null&&value!=="")rows.push([f.label,withUnit(f,value)]);
+      if(value!=null&&value!==""&&!(f.unit==="萬"&&!Number(value)))rows.push([f.label,withUnit(f,value)]);
     });
+    var skipped=(root.CaseBus.COSTS||[]).filter(function(f){return f.short&&!Number(form[f.k]);}).map(function(f){return f.short;});
+    if(skipped.length)rows.push(["沒有算進去的費用",skipped.join("、")]);
     var from=rec.price_source;
     if(from&&Number(from.value)===Number(form.住宅單價))rows.push(["房價來源",String(from.text)]);
     return rows;
