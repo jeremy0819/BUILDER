@@ -27,12 +27,11 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# 組裝與部署分成兩個工作（GitHub 官方範本的做法）。2026-12-28 起，剛上傳的成品要過一會兒才查得到，
+# 同一個工作裡接著部署會回報「找不到成品」；分開之後只重跑部署也不會多出第二份同名成品。
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,5 +46,20 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/builder-pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait for GitHub to list the uploaded artifact
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
