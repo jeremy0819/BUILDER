@@ -103,11 +103,19 @@ df = 1 / (1 + r)^T_remaining
 
 ### 期望值層
 ```
-地主 EV   = p_complete · df · [V(1−c)] − V0 · (1+g)^T · df
-實施者 EV = p_complete · df · (mgmt_fee + profit_impl)
-            − (1 − p_complete) · advance − df · 營運成本
-我方 EV   = 依 role 套同框架
+地主 EV   = p_complete · df · 地主分回 − V0 · (1+g)^T · df
+實施者 EV = p_complete · df · (mgmt_fee + profit_impl) − advance − df · 營運成本
+我方 EV   = p_complete · df · 我方收入 − 我方投入
 ```
+
+地主分回讀 Core 的 `owner_return_value`；沒有這個欄位時才用 `V(1−c)`。合建談定分配比例後，兩者不相等。
+
+**投入整筆扣，不乘 (1−p)**（引擎 0.3.0，2026-12-29）。0.2.0 以前寫成 `−(1−p)·投入`，等於成功時投入免費，
+收 2,500 投 3,000（賠 500）的案子在後期階段會判成 GO。改正後三方都滿足：
+- 一定完工又不折現時，EV＝名目損益。
+- 名目不大於 0，EV 一定不大於 0，所以不賺錢的案子不可能是 GO。
+
+由 `tests/test_decision.py` 守住。墊付款成功後會收回的案子，收回的金額要一起填在收入裡。
 
 ### ⚠️ 建模決策（須校準，不當定論）
 - 地主 EV 的 **status quo 基準**（`V0·(1+g)^T·df` = 抱舊房自然增值的 PV）是一個**建模選擇**。
@@ -168,7 +176,7 @@ urgency = w1·verdict_severity   (STOP>CAUTION>GO)
 `decision.schema.v0.1.json`（Backward Compatible，遵 Schema First）：
 ```json
 {
-  "decision_engine_version": "0.1.0",
+  "decision_engine_version": "0.3.0",
   "input_hash": "<指回 Core result>",
   "verdict": "GO|CAUTION|STOP",
   "breakpoint_stakeholder": "地主|實施者|我方|null",
