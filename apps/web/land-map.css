@@ -23,7 +23,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--mat);color:var(-
 #view button[aria-pressed=true]{color:var(--act)}
 #view svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 button:focus-visible{outline:3px solid var(--act);outline-offset:-3px}
-#draw{position:absolute;left:calc((100% - var(--inset-r,0px))/2);bottom:80px;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:max-content;max-width:calc(100% - var(--inset-r,0px) - 32px);padding:8px 8px 8px 16px;border-radius:8px;background:var(--paper);box-shadow:0 4px 20px rgb(0 0 0/.35)}
+#draw{position:absolute;z-index:3;left:calc((100% - var(--inset-r,0px))/2);bottom:80px;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:max-content;max-width:calc(100% - var(--inset-r,0px) - 32px);padding:8px 8px 8px 16px;border-radius:8px;background:var(--paper);box-shadow:0 4px 20px rgb(0 0 0/.35)}
 #draw p{flex:1 1 12em;margin:0;font-size:15px}
 #draw button{min-height:44px;padding:0 14px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
 #draw .go{border-color:var(--act);background:var(--act);color:#2a1200;font-weight:700}

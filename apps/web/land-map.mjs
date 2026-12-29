@@ -637,7 +637,8 @@ function syncCases(before) {
   });
 }
 /* 描範圍要看得到一棟一棟的房子才描得準。縮得太小時，點地圖只會放大，不會標點。 */
-const DRAW_ZOOM = 16;
+const DRAW_ZOOM = 16,
+  SITE_ZOOM = 19; // 放到這裡，四公尺的邊約 29 px，手指也不會點成同一個角
 const drawable = () => map.getZoom() >= DRAW_ZOOM - 0.05;
 const PING = 0.3025; // 1 ㎡ ＝ 0.3025 坪
 const sizeText = (m2) =>
@@ -696,23 +697,36 @@ function apply(before, fresh) {
   // setPadding 會中斷進行中的飛行，所以只有版面真的變了才設。
   if (fresh || JSON.stringify(before.inset) !== JSON.stringify(state.inset)) map.setPadding(state.inset);
   if (before.drawing !== state.drawing) {
-    // 已經描過的，從上次的形狀接著改。
-    vertices = state.drawing && state.outline ? state.outline.map((v) => [...v]) : [];
+    // 已經描過的，從上次的形狀接著改；只是換了深淺色就留著描到一半的角。
+    if (!fresh || !vertices.length || !state.drawing)
+      vertices = state.drawing && state.outline ? state.outline.map((v) => [...v]) : [];
     $("draw").hidden = !state.drawing;
     $("map").classList.toggle("is-drawing", state.drawing);
     map.doubleClickZoom[state.drawing ? "disable" : "enable"]();
-    if (state.drawing)
+    if (state.drawing) {
+      foldSources(); // 不然手機上會蓋住描範圍的按鈕
       map.easeTo({
+        ...(state.outline
+          ? map.cameraForBounds(boundsOf(state.outline), { padding: 60, maxZoom: SITE_ZOOM })
+          : state.point || drawable()
+            ? { center: state.point || map.getCenter(), zoom: Math.max(map.getZoom(), SITE_ZOOM) }
+            : {}),
         pitch: 0,
         bearing: 0,
-        ...(state.point && !drawable() ? { center: state.point, zoom: 18 } : {}),
         duration: still() ? 0 : 500,
       });
+    }
     sketch();
   }
   syncLayers();
   syncShapes();
   syncCases(before);
+}
+const boundsOf = (ring) => [0, 1].map((side) => [0, 1].map((k) => Math[side ? "max" : "min"](...ring.map((p) => p[k]))));
+function foldSources() {
+  const a = document.querySelector(".maplibregl-ctrl-attrib");
+  a?.classList.remove("maplibregl-compact-show");
+  a?.removeAttribute("open");
 }
 const still = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 function fly(d) {
@@ -915,11 +929,7 @@ try {
   });
   map.addControl(new maplibre.AttributionControl({ compact: true }), "bottom-left");
   // 來源標示先完整顯示，八秒後收成按鈕，不擋住手機上的地圖。
-  setTimeout(() => {
-    const a = document.querySelector(".maplibregl-ctrl-attrib");
-    a?.classList.remove("maplibregl-compact-show");
-    a?.removeAttribute("open");
-  }, 8000);
+  setTimeout(foldSources, 8000);
   map.getCanvas().setAttribute("aria-label", $("map").getAttribute("aria-label"));
   $("map").removeAttribute("aria-label");
   let first = true;
@@ -950,28 +960,36 @@ try {
     missed[id] = 0;
     report(id, "ok");
   });
-  // 滑鼠 14 px、手指 26 px 以內算點到那個角。
-  const cornerAt = (point, touch) => {
+  const cornerAt = (point, reach) => {
     const near = vertices
       .map((v, i) => [map.project(v).dist(point), i])
-      .filter((x) => x[0] <= (touch ? 26 : 14))
+      .filter((x) => x[0] <= reach)
       .sort((a, b) => a[0] - b[0])[0];
     return near ? near[1] : -1;
   };
+  // 幾個 px 以內算同一個角。抓來拖動可以寬一點；標新的點要窄，不然面寬四、五公尺的基地標不出來。
+  const reach = (kind) => ({ drag: [14, 26], close: [10, 22], same: [4, 8] })[kind][byTouch ? 1 : 0];
   let held = -1,
-    byTouch = false;
+    from = null,
+    byTouch = false,
+    touched = -1e9;
   const finish = () => {
     const area = sketch();
     if (area) toParent({ type: "land-map-outline", ring: vertices, area: Math.round(area * 10) / 10 });
   };
   const grab = (e) => {
-    byTouch = e.type === "touchstart";
-    if (!state.drawing || !drawable() || (byTouch && e.points.length > 1)) return;
-    held = cornerAt(e.point, byTouch);
+    // 手指點一下，瀏覽器隨後還會補送一個 mousedown；一秒內的都算手指。
+    if (e.type === "touchstart") touched = performance.now();
+    byTouch = performance.now() - touched < 1000;
+    held = -1; // 第二根手指放下來是要縮放，不是拖角
+    if (!state.drawing || !drawable() || (byTouch && e.points?.length > 1)) return;
+    held = cornerAt(e.point, reach("drag"));
+    from = e.point;
     if (held >= 0) e.preventDefault(); // 抓著角點時地圖不跟著移動
   };
   const drag = (e) => {
-    if (held < 0) return;
+    if (held < 0 || (from && from.dist(e.point) < 4)) return; // 手抖一下不算拖動
+    from = null;
     vertices[held] = [e.lngLat.lng, e.lngLat.lat];
     sketch();
   };
@@ -985,12 +1003,15 @@ try {
   const choose = ({ lng, lat }) => {
     if (state.drawing) {
       if (!drawable()) {
-        map.easeTo({ center: [lng, lat], zoom: Math.min(map.getZoom() + 4, 18), duration: still() ? 0 : 700 });
+        map.easeTo({ center: [lng, lat], zoom: Math.min(map.getZoom() + 4, SITE_ZOOM), duration: still() ? 0 : 700 });
         return;
       }
-      const corner = cornerAt(map.project([lng, lat]), byTouch);
-      if (corner === 0 && vertices.length > 2) finish();
-      if (corner >= 0) return;
+      const at = map.project([lng, lat]);
+      if (vertices.length > 2 && map.project(vertices[0]).dist(at) <= reach("close")) return finish();
+      if (cornerAt(at, reach("same")) >= 0) {
+        $("draw-hint").textContent = "這裡已經有一個角了。基地很窄的話，放大一點再標。";
+        return;
+      }
       if (vertices.length < 60) {
         vertices.push([lng, lat]);
         sketch();
@@ -1026,6 +1047,9 @@ try {
   };
   $("draw-done").onclick = finish;
   $("draw-cancel").onclick = () => toParent({ type: "land-map-outline", ring: null });
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.drawing) $("draw-cancel").click();
+  });
   window.landDiagnostics = () => ({
     ready,
     moving: map.isMoving(),

@@ -58,7 +58,7 @@ function tile(rgba) {
 const cors = { "access-control-allow-origin": "*" },
   FLAT = tile([128, 40, 0, 255]),
   RED = tile([200, 60, 40, 255]);
-async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed, sample = true } = {}) {
+async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed, sample = true, touch = false } = {}) {
   // 每組用自己的瀏覽器：同一個瀏覽器的 3D 頁面共用一個繪圖程序，會互相排隊，慢的主機上一次點擊等過 30 秒。
   const browser = await chromium.launch({
     headless: true,
@@ -66,7 +66,7 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed,
     ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}),
   });
   browsers.push(browser);
-  const context = await browser.newContext({ viewport }),
+  const context = await browser.newContext({ viewport, hasTouch: touch }),
     page = await context.newPage(),
     out = [],
     errors = [];
@@ -175,14 +175,15 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed,
   return { context, page, out, errors, map, until, ask, answered, said };
 }
 try {
-  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles, outline };
+  const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles, outline, touchOutline };
   const only = process.argv.slice(2); // 本機只想重跑幾組時，把組名接在後面
   for (const name of only) await groups[name]();
   // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
   if (!only.length) {
     await Promise.all([desktop(), offlinePhone(), riskDrill()]);
     await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
-    await Promise.all([marketScenario(), expertReview(), caseFiles(), outline()]);
+    await Promise.all([marketScenario(), expertReview(), caseFiles()]);
+    await Promise.all([outline(), touchOutline()]);
   }
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
@@ -987,7 +988,80 @@ async function outline() {
   await frame.locator("#draw-cancel").click();
   await v.until((d) => !d.drawing && d.outline && d.outline.length === 4);
   check((await page.locator("#f-基地面積").inputValue()) === kept, "cancelling keeps the earlier outline and area");
+
+  // 四公尺寬的街屋基地；描到一半換地方就不留半套。
+  await page.locator("#f-基地面積").fill("3000");
+  await page.waitForFunction(() => /試算用你填的 3,000 ㎡，和描出的 [\d,]+ ㎡ 差超過一成/.test(document.getElementById("sec-place").textContent), null, { timeout: 20000 });
+  check(true, "an area that does not match the outline is pointed out beside the place");
+  await page.locator("#clear-spot").click();
+  await v.until((d) => !d.moving && d.zoom < 10);
+  await page.locator("#draw-site").click();
+  await v.until((d) => d.drawing && !d.moving);
+  for (let i = 0; i < 6 && (await v.map((d) => d.zoom < 18)); i++) {
+    const zoom = await v.map((d) => d.zoom);
+    await tap(target);
+    await v.until((d) => !d.moving && d.zoom > zoom);
+  }
+  const wide = 4 / 100930,
+    deep = 30 / 110790;
+  for (const p of [target, [target[0] + wide, target[1]], [target[0] + wide, target[1] + deep], [target[0], target[1] + deep]]) {
+    await tap(p);
+    await page.waitForTimeout(350);
+  }
+  check((await v.map((d) => d.vertices)) === 4 && Math.abs((await size()) - 120) < 12, "a plot four metres wide can be outlined (" + (await size()) + ")");
+  await v.ask("高雄市左營區 房價");
+  await v.until((d) => !d.drawing);
+  check(await v.map((d) => d.vertices === 0 && !d.outline), "asking about another place drops a half-drawn outline");
   check(v.errors.length === 0, "no unhandled errors while drawing");
+  await v.context.browser().close();
+}
+
+// Drawing with a finger: the buttons must be reachable from the first moment, and a near miss still closes the shape.
+async function touchOutline() {
+  const v = await visit({ viewport: { width: 390, height: 844 }, sample: false, touch: true }),
+    { page } = v,
+    frame = page.frameLocator("#map-frame");
+  const at = async (p) => {
+    const box = await page.locator("#map-frame").boundingBox(),
+      xy = await page.evaluate((q) => document.getElementById("map-frame").contentWindow.landProject(q), p);
+    return [box.x + xy[0], box.y + xy[1]];
+  };
+  const tap = async ([x, y]) => {
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(400);
+  };
+  await page.locator("#draw-site").tap();
+  await v.until((d) => d.drawing && !d.moving);
+  const covered = await page.evaluate(() => {
+    const doc = document.getElementById("map-frame").contentDocument;
+    return ["draw-undo", "draw-clear", "draw-done", "draw-cancel"].filter((id) => {
+      const r = doc.getElementById(id).getBoundingClientRect(),
+        top = doc.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !top || top.id !== id;
+    });
+  });
+  check(covered.length === 0, "every drawing button can be tapped as soon as drawing starts" + covered.join());
+  await page.keyboard.press("Escape");
+  await v.until((d) => !d.drawing);
+  check(true, "Escape stops drawing");
+
+  await page.locator("#draw-site").tap();
+  await v.until((d) => d.drawing && !d.moving);
+  for (let i = 0; i < 5 && (await v.map((d) => d.zoom < 16)); i++) {
+    const zoom = await v.map((d) => d.zoom);
+    await tap(await at([121.5434, 25.033]));
+    await v.until((d) => !d.moving && d.zoom > zoom);
+  }
+  const [w, s, e, n] = [121.5432, 25.0328, 121.5436, 25.0332];
+  for (const p of [[w, s], [e, s], [e, n], [w, n]]) await tap(await at(p));
+  await v.until((d) => d.vertices === 4);
+  const [x, y] = await at([w, s]);
+  await tap([x - 13, y + 13]);
+  await v.until((d) => !d.drawing && d.outline);
+  check((await v.map((d) => d.outline.length)) === 4, "a tap within a fingertip of the first corner closes the shape instead of adding another");
+  await v.until((d) => !d.moving);
+  check(await v.map((d) => d.pitch < 5 && d.siteShown), "the finished outline is seen from above until there is a building to show");
+  check(v.errors.length === 0, "no unhandled errors while drawing with a finger");
   await v.context.browser().close();
 }
 

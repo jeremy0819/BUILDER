@@ -348,7 +348,7 @@
 
   window.HomeDrill = {
     start: function () {
-      host.scrollIntoView({ block: "start", behavior: "smooth" });
+      host.scrollIntoView({ block: "start", behavior: window.HomeDesk.glide() });
       return start(Date.now());
     },
   };

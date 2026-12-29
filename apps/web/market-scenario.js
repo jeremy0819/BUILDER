@@ -556,7 +556,7 @@
         document.getElementById("sim-use").addEventListener("click", function () {
           carried = { from: from, to: next.住宅單價 };
           W.set(next, { text: "市況模擬，" + shown.area.name + "三年後的假設價" });
-          document.getElementById("sec-dev").scrollIntoView({ block: "start", behavior: "smooth" });
+          document.getElementById("sec-dev").scrollIntoView({ block: "start", behavior: H.glide() });
         });
       },
       function (error) {

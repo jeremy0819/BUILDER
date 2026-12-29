@@ -125,7 +125,12 @@
     });
     return base.length ? base : ["PHOTO2"];
   }
+  var flat = false;
   function sync() {
+    if (flat && spot.outline && plan()) {
+      flat = false;
+      fly({ centre: spot.point, zoom: 17.2, pitch: 58, bearing: -20 });
+    }
     $("sec-place").closest(".sbx-shell").classList.toggle("is-drawing", drawing);
     send({
       type: "land-map-state",
@@ -222,7 +227,7 @@
       '" target="_blank" rel="noopener noreferrer">在官方圖台打開這一點 ↗<small>國土測繪圖資服務雲，可勾選逐筆地籍圖與都市計畫分區</small></a></li></ul>' +
       (facts && facts.failed ? '<p class="sbx-note">國土測繪中心沒有回應。地段可到下方的官方系統查。</p>' : "") +
       (spot.area
-        ? '<p class="sbx-note">範圍是你自己描的，不是地籍測量成果；面積以謄本為準。</p>'
+        ? '<div id="area-gap"></div><p class="sbx-note">範圍是你自己描的，不是地籍測量成果；面積以謄本為準。</p>'
         : '<p class="sbx-note">還沒描範圍，地圖上的量體是同面積的正方形，只是示意，不是這塊地的形狀或配置。</p>')
     );
   }
@@ -235,6 +240,16 @@
     "<li><b>地圖上的樓層</b>：照你描的形狀示意，不是配置建議。</li>" +
     "<li><b>不會影響</b>：容積率、房價和戶數，這三個要自己填。</li></ul>" +
     '<p class="sbx-note">手上有謄本，直接在開發試算填面積就好，不一定要描。</p>';
+  // 填的面積和描的對不上時，地圖上的樓層會超出框或只占一角，要講清楚是照哪一個。
+  function fillGap() {
+    var filled = Number(W.form().基地面積),
+      host = $("area-gap");
+    if (host)
+      host.innerHTML =
+        filled > 0 && Math.abs(filled / spot.area - 1) > 0.1
+          ? '<p class="sbx-warn">試算用你填的 ' + num(filled) + " ㎡，和描出的 " + num(spot.area) + " ㎡ 差超過一成。地圖上的樓層照填的面積畫，會和框對不上。</p>"
+          : "";
+  }
   function drawLabel() {
     return drawing ? "停止描範圍" : spot.outline ? "調整基地範圍" : "描出基地範圍";
   }
@@ -278,7 +293,7 @@
       "</h1>" +
       (spot.point || spot.label
         ? '<div class="facts">' + factRows() + "</div>"
-        : '<p class="sbx-lead">點地圖，或在上面輸入地址。</p>') +
+        : '<p class="sbx-lead">點地圖，或輸入地址。</p>') +
       '<div class="sbx-btns"><button type="button" class="sbx-btn" id="draw-site" aria-pressed="' +
       drawing +
       '">' +
@@ -329,6 +344,7 @@
         setSpot(blank());
         fly({ home: true });
       });
+    fillGap();
     renderPrice();
     renderLayerNotes();
     fillSummary();
@@ -817,6 +833,7 @@
     return t ? t[1] + t[2] : "";
   }
   function setSpot(next, move) {
+    if (drawing) setDrawing(false); // 換了地方，描到一半的角就不算數
     spot = next;
     lost = false;
     facts = null;
@@ -984,7 +1001,7 @@
         var target = $(b.getAttribute("data-to")),
           fold = target.closest("details");
         if (fold) fold.open = true;
-        target.scrollIntoView({ block: "start", behavior: "smooth" });
+        target.scrollIntoView({ block: "start", behavior: H.glide() });
       });
     });
   }
@@ -1911,7 +1928,9 @@
             develop({ params: {}, changes: [], metrics: [] }, ++asked);
           });
         develop({ params: kept ? {} : { 基地面積: d.area }, changes: [], metrics: [] }, ++asked);
-        fly({ centre: c, zoom: 17.2, pitch: 58, bearing: -20 });
+        // 還沒有樓層可看時保持俯視，不然剛描好的範圍會被旁邊的建物擋住。
+        flat = !!W.missing();
+        fly({ centre: c, zoom: 17.2, pitch: flat ? 0 : 58, bearing: flat ? 0 : -20 });
       }
       renderPlace();
       sync();
@@ -1943,6 +1962,7 @@
   document.addEventListener("home-result", sync);
   document.addEventListener("home-blank", sync);
   document.addEventListener("home-input", function () {
+    fillGap();
     renderPrice();
     runScenario(null);
     $("scn")
@@ -1960,6 +1980,10 @@
   });
   document.addEventListener("desk-view", sync);
   window.addEventListener("resize", sync);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && drawing) setDrawing(false);
+  });
 
   renderScenarios();
   renderPlace();

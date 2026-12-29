@@ -1312,6 +1312,10 @@
     num: num,
     pct: pct,
     inset: inset,
+    // 捲動要尊重作業系統的「減少動態」設定。
+    glide: function () {
+      return window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth";
+    },
     topicOf: topicOf,
     openTopic: openTopic,
     openDemo: openDemo,
