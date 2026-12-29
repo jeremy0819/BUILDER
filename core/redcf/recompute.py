@@ -35,6 +35,7 @@ from core.redcf.review_cost import REVIEW_ITEMS, calc_送審共同負擔, load_r
 _容差_絕對 = 0.5
 _容差_比率 = 1e-6
 最小車位樓板 = 30.0   # m²／個。實案約 50，機械車位較小；低於這個值多半是填錯
+單價上限 = (("住宅單價", 1000, "坪"), ("車位單價", 5000, "個"), ("營造單價", 200, "坪"))   # 超過多半是把元當成萬元填
 _比率欄位 = {"efficiency_ratio", "shared_cost_ratio", "owner_return_ratio",
              "return_rate", "value_multiple"}
 
@@ -61,6 +62,9 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
     def add(code, level, message, field):
         out.append({"code": code, "level": level, "message": message, "field": field})
 
+    for 欄, 上限, 單位 in 單價上限:
+        if P.get(欄, 0) > 上限:
+            add("PRICE_UNIT", "warn", f"{欄} {P[欄]:,.0f} 萬／{單位}，遠高於一般行情，請確認單位是萬元，不是元", "total_sales" if 欄 != "營造單價" else "shared_cost")
     if 最大層 > P["基地面積"] + 0.5:
         add("SLAB_OVER_SITE", "error", f"有一層樓板 {最大層:,.0f} m²，比基地 {P['基地面積']:,.0f} m² 還大，請檢查建蔽率或標準層樓板", "used_floor_area")
     if 最大地下層 > P["基地面積"] + 0.5:
@@ -68,7 +72,7 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
     if P.get("店舖坪數", 0) > 銷售 + 0.5:
         add("SHOP_OVER_SALEABLE", "error", f"店舖 {P['店舖坪數']:,.0f} 坪比全部銷售坪數 {銷售:,.0f} 坪還多，總銷會高估", "total_sales")
     if 樓板 > 0 and 銷售 * 平方米換坪 > 樓板 * 1.001:
-        add("SALEABLE_OVER_FLOOR", "warn", f"銷售坪數換算 {銷售 * 平方米換坪:,.0f} m²，比總樓地板加陽台 {樓板:,.0f} m² 還多。公設比可能填太高，或樓板沒有畫完整", "saleable_area")
+        add("SALEABLE_OVER_FLOOR", "warn", f"銷售坪數換算 {銷售 * 平方米換坪:,.0f} m²，比總樓地板加陽台 {樓板:,.0f} m² 還多。公設比可能填太高，或地下室層數太少（目前 {sum(map(is_basement, floors))} 層）", "saleable_area")
     車位 = P.get("車位數", 0)
     if 車位 > 0 and 地下 > 0 and 地下 / 車位 < 最小車位樓板:
         add("PARKING_OVER_BASEMENT", "warn", f"{車位:,.0f} 個車位平均只有 {地下 / 車位:.0f} m² 地下樓板，看過的實案約 50 m²。車位可能填多了，總銷會高估", "total_sales")
@@ -118,7 +122,7 @@ def recompute_review(engine: dict) -> dict:
                       sum(map(is_above_ground, floors)), sum(map(is_basement, floors)))
     basis = load_review_basis()
     return {**head, "applicable": True,
-            "basis": {k: basis[k] for k in ("basis_id", "label", "source", "source_url", "verified")},
+            "basis": {k: basis[k] for k in ("basis_id", "label", "source", "source_url", "verified")} | {"rate_as_of": basis["loan"]["rate_as_of"]},
             "shared_cost": round(審["共同負擔"], 0), "shared_cost_ratio": round(審["共負比"], 4),
             "owner_return_value": round(審["地主分回價值"], 0),
             "ratio_gap": round(審["共負比"] - 投["共負比"], 4),

@@ -63,7 +63,7 @@ def _presets(area: dict) -> list:
         {"id": "same", "label": "維持近一年", "sales": sales, "supply": supply},
         {"id": "weaker", "label": "買氣再少三成", "sales": round(sales * 0.7), "supply": supply},
         {"id": "half", "label": "買氣再少一半", "sales": round(sales * 0.5), "supply": supply},
-        {"id": "usual", "label": "買氣回到近五年中位數", "sales": usual, "supply": supply},
+        {"id": "usual", "label": "買氣回到近五年中位數" + (f"（近一年的 {usual / sales:.1f} 倍）" if sales > 0 else ""), "sales": usual, "supply": supply},
         {"id": "fewer", "label": "推案減半", "sales": sales, "supply": round(supply * 0.5)},
         {"id": "more", "label": "推案增加五成", "sales": sales, "supply": round(supply * 1.5)},
     ]

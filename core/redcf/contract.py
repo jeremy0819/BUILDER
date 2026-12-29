@@ -99,11 +99,12 @@ def _build_warnings(容: dict, 坪: dict, 投: dict = None, 前: dict = None,
 
     if 投 is not None:
         區間 = _共負區間(案件類型, 投報模式)
+        難談 = "" if 投報模式 == "合建" and 投.get("G土地成本") else "，地主通常較難接受"   # 買地自建沒有地主要說服
         共負比 = 投.get("共負比", 0.0)
         if 共負比 > 區間["warn"]:
             warnings.append({
                 "code": "SHARED_COST_HIGH", "level": "error",
-                "message": f"共負比 {共負比:.1%} 超過本工具的警示線 {區間['warn']:.0%}，地主通常較難接受。{_參考線}",
+                "message": f"共負比 {共負比:.1%} 超過本工具的警示線 {區間['warn']:.0%}{難談}。{_參考線}",
                 "field": "shared_cost_ratio",
             })
         elif 共負比 > 區間["high"]:

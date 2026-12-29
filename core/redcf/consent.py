@@ -21,7 +21,8 @@ def load_consent_rules() -> dict:
 def consent_rule(case_type: str = "都更", route: str = None, mode: str = None) -> dict:
     """案件類型＋劃定方式＋實施模式 → 適用的那一條。沒有指定劃定方式就用最高的五分之四，不低估。
 
-    第 37 條的多數決只管權利變換；合建是契約，沒簽的人不受拘束，所以要全體同意。
+    第 37 條管的是事業計畫報核，不分實施方式。全部採協議合建時，第 43 條另外要全體同意，所以取較嚴的。
+    部分合建、部分權利變換的混合案（第 44 條）本模組沒有算。
     """
     if case_type in _DANGER:
         return dict(_RULES["danger_building"])

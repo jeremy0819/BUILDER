@@ -582,10 +582,10 @@
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",
-    "core_version": "0.9.0"
+    "core_version": "0.9.1"
   },
   "provenance": {
-    "core_version": "0.9.0",
+    "core_version": "0.9.1",
     "computed_at": "2026-07-01T00:00:00+00:00",
     "input_hash": "sha256:86143a0c1438bd4f39a8a301567b1d21a6aa07f054198272e70d5605adaea347",
     "law_db_version": "builtin-2026-07"

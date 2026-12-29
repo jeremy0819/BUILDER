@@ -1227,7 +1227,7 @@
       {
         "code": "SHARED_COST_HIGH",
         "level": "error",
-        "message": "共負比 66.0% 超過本工具的警示線 60%，地主通常較難接受。這條線來自少數試算案，不是法規標準，房價高低會影響它",
+        "message": "共負比 66.0% 超過本工具的警示線 60%。這條線來自少數試算案，不是法規標準，房價高低會影響它",
         "field": "shared_cost_ratio"
       },
       {
@@ -1238,10 +1238,10 @@
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",
-    "core_version": "0.9.0"
+    "core_version": "0.9.1"
   },
   "provenance": {
-    "core_version": "0.9.0",
+    "core_version": "0.9.1",
     "computed_at": "2026-07-01T00:00:00+00:00",
     "input_hash": "sha256:cb5985fa22a34dc957822957fecac24a17cc9e2e83fcab58fa12b2bfc57d77b2",
     "law_db_version": "builtin-2026-07"

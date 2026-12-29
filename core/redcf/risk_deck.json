@@ -1,6 +1,6 @@
 {
   "_note": "風險演練的事件牌。題材取自《整合人》V4 沙盤。size 與對策的幅度都是演練假設：不是發生機率、不是預測，也沒有經過真實案件校準。Core 只負責套用後重算。",
-  "deck_version": "0.2.0",
+  "deck_version": "0.3.0",
   "stages": ["整合", "審議", "融資", "施工", "銷售"],
   "events": [
     {
@@ -85,7 +85,7 @@
       "responses": [
         {"id": "float", "label": "維持機動利率", "assume": "升幅全部承受"},
         {"id": "fix", "label": "簽約時談利率上限", "assume": "改付 0.3 個百分點的代價", "relief": 1,
-         "effects": [{"at": "finance", "param": "建融利率", "op": "add", "amount": 0.003}],
+         "effects": [{"at": "finance", "param": "建融利率", "op": "add", "amount": 0.003}, {"at": "finance", "param": "土融利率", "op": "add", "amount": 0.003}],
          "todo": "詢問兩家以上銀行的利率上限條件與費用。"}
       ]
     },
@@ -139,12 +139,14 @@
       "responses": [
         {"id": "sell", "label": "照市價賣", "assume": "跌幅全部承受"},
         {"id": "hold", "label": "晚一年賣，賭價格回來一半", "assume": "跌幅減半，多付 12 個月貸款利息", "relief": 0.5,
+         "effects": [{"at": "finance", "param": "建融年期", "op": "add", "amount": 1}, {"at": "finance", "param": "土融年期", "op": "add", "amount": 1}]},
+        {"id": "hold_lost", "label": "晚一年賣，結果價格沒回來", "assume": "跌幅全部承受，再多付 12 個月貸款利息",
          "effects": [{"at": "finance", "param": "建融年期", "op": "add", "amount": 1}, {"at": "finance", "param": "土融年期", "op": "add", "amount": 1}]}
       ]
     },
     {
       "id": "slow_sales", "stage": "銷售", "title": "賣得比預期慢", "concept": "去化風險",
-      "why": "房子蓋好了，錢還沒回來。這裡只算多付的貸款利息，不是完整的銷售現金流。",
+      "why": "房子蓋好了，錢還沒回來。這裡只算多付的貸款利息，不是完整的銷售現金流。建築貸款照平均動用一半算，完工後通常動用更多，所以會偏低。",
       "size": 12, "unit": "個月", "max": 48, "size_label": "銷售回收延後",
       "effects": [{"at": "finance", "param": "建融年期", "op": "add", "per": 0.08333333333333333},
         {"at": "finance", "param": "土融年期", "op": "add", "per": 0.08333333333333333}],

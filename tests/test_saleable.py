@@ -102,6 +102,7 @@ def test_危老獎勵上限看基地大小(site, cap):
     ({"店舖坪數": 5000, "店舖單價": 100}, "SHOP_OVER_SALEABLE"),
     ({"公設比": .6}, "SALEABLE_OVER_FLOOR"),
     ({"基地面積": 500}, "SLAB_OVER_SITE"),
+    ({"住宅單價": 700000}, "PRICE_UNIT"), ({"車位單價": 2300000}, "PRICE_UNIT"), ({"營造單價": 200000}, "PRICE_UNIT"),
 ])
 def test_對不起來的輸入要提醒(change, code):
     engine = _engine(7)
@@ -135,9 +136,19 @@ def test_合建沒填土地成本_要說分回偏高():
     assert "DEVELOPER_SHARE_MISSING" not in [w["code"] for w in recompute(engine)["warnings"]]
 
 
+def test_買地自己蓋_共負偏高時不說地主難接受():
+    engine = _engine(7)
+    engine["mode"], engine["params"]["土融土地成本"] = "合建", 60000
+    high = lambda: [w["message"] for w in recompute(engine)["warnings"] if w["code"] == "SHARED_COST_HIGH"][0]
+    assert "地主" not in high()
+    engine["mode"], engine["params"]["營造單價"] = "全案管理", 60
+    assert "地主通常較難接受" in high()
+
+
 @pytest.mark.parametrize("change, message", [
     ({"基地面積": 0}, "基地面積要大於 0"), ({"基地面積": -5}, "基地面積"), ({"住宅單價": -70}, "住宅單價"), ({"容積率": -1}, "容積率"),
     ({"營造單價": float("nan")}, "營造單價"), ({"住宅單價": 1e308}, "住宅單價"), ({"公設比": 1}, "公設比"), ({"人行廣場": 1200}, "人行廣場"),
+    ({"戶數": 0}, "地主戶數"), ({"戶數": 2.5}, "地主戶數"),
 ])
 def test_不可能的輸入直接說清楚(change, message):
     engine = _engine(7)

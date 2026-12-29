@@ -22,3 +22,6 @@ def check_inputs(P: dict) -> None:
         raise ValueError("退縮／人行廣場不能比基地還大")
     if P.get("公設比", 0) >= 1:
         raise ValueError("公設比要小於 100%")
+    戶 = P.get("戶數")
+    if 戶 is not None and (戶 < 1 or 戶 != int(戶)):
+        raise ValueError("地主戶數要是 1 以上的整數")

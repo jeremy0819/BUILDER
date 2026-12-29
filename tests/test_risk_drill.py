@@ -127,6 +127,14 @@ def test_買地的案子_延後也要多付土地貸款利息(engine):
     assert {c["input"]: round(c["after"] - c["before"], 6) for c in changes} == {"建融年期": 1, "土融年期": 1}
 
 
+def test_利率上限的代價也算在土地貸款_價格沒回來比照賣更差(engine):
+    engine["mode"], engine["params"]["土融土地成本"] = "合建", 100000
+    step = run_risk_drill(engine, [{"event": "rate_up", "size": 1, "response": "fix"}])["steps"][0]
+    assert {c["input"] for c in step["changes"]} == {"建融利率", "土融利率"}
+    after = lambda choice: run_risk_drill(engine, [{"event": "price_drop", "size": 10, "response": choice}])["final"]["return_rate"]
+    assert after("hold_lost") < after("sell") < after("hold")
+
+
 def test_不改動傳入的案件(engine):
     before = copy.deepcopy(engine)
     run_risk_drill(engine, [{"event": e["id"], "response": e["responses"][-1]["id"]} for e in DECK["events"]])
@@ -158,7 +166,8 @@ def test_事件牌格式():
     assert len(EVENTS) == len(DECK["events"])
     for event in DECK["events"]:
         assert event["stage"] in DECK["stages"] and event["why"] and event["concept"]
-        assert len(event["responses"]) == 2 and len({r["id"] for r in event["responses"]}) == 2
+        ids = [r["id"] for r in event["responses"]]
+        assert 2 <= len(ids) <= 3 and len(set(ids)) == len(ids)
         for effect in event.get("effects", []) + [e for r in event["responses"] for e in r.get("effects", [])]:
             if effect["at"] == "finance":
                 assert effect["param"] in 財務率預設, "財務參數名稱打錯會被 Core 默默忽略"

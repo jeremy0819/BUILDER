@@ -384,7 +384,7 @@
       {
         "code": "SALEABLE_OVER_FLOOR",
         "level": "warn",
-        "message": "銷售坪數換算 6,793 m²，比總樓地板加陽台 5,530 m² 還多。公設比可能填太高，或樓板沒有畫完整",
+        "message": "銷售坪數換算 6,793 m²，比總樓地板加陽台 5,530 m² 還多。公設比可能填太高，或地下室層數太少（目前 0 層）",
         "field": "saleable_area"
       },
       {
@@ -395,10 +395,10 @@
       }
     ],
     "computed_at": "2026-07-01T00:00:00+00:00",
-    "core_version": "0.9.0"
+    "core_version": "0.9.1"
   },
   "provenance": {
-    "core_version": "0.9.0",
+    "core_version": "0.9.1",
     "computed_at": "2026-07-01T00:00:00+00:00",
     "input_hash": "sha256:3e38ceb1c0dd09eba3c872f46a0a7aea71d17221c1fe5f75f9ff314e20602111",
     "law_db_version": "builtin-2026-07"
