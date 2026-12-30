@@ -63,7 +63,7 @@
 | `CLAUDE.md` 現況段寫「PR #42 待使用者審核」 | 已過時（#42 於 10-07、#41 於 10-10 合併）；本分支已更新，舊版備份於 `docs/backups/CLAUDE-2026-12-11.md` |
 | `CLAUDE.md` 寫「真實校準一律 `/local_calibration/`（gitignored）」 | 與第 3 節事實不符，待第 3 節處理後即一致 |
 | `dashboard.html`、`workspace.html`、`os-simulator.html` 沒有 `<!doctype html>`（`index.html` 已隨沙盒首頁補上） | 以 quirks mode 渲染；補上前需逐頁實測版面，列為後續 |
-| `apps/web/demo-cases.js` 5,076 行（124 KB）內嵌合成示範資料 | 可改為獨立 JSON 並按需載入，非急迫 |
+| `apps/web/demo-cases.js` 5,076 行（124 KB）內嵌合成示範資料 | 2026-12-30 依使用者指示刪除 |
 
 ## 6. 進行中的工作
 

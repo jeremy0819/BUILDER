@@ -75,7 +75,8 @@ def test_each_cost_lands_in_its_official_category_once(name, item):
     assert after[item] - before[item] == pytest.approx(1000.0)
     assert after["B管維費用"] == before["B管維費用"]
     利息 = 1000.0 * 0.7 * 0.03 * 3 * 0.5 if item[0] == "A" else 0.0     # 工程款要先借，照建融的算法
-    assert after["共同負擔"] - before["共同負擔"] == pytest.approx(1000.0 + 利息)
+    稅差 = after["_明細"]["營業稅"] - before["_明細"]["營業稅"]            # 權利變換的營業稅跟著成本走，不是固定比率
+    assert after["共同負擔"] - before["共同負擔"] == pytest.approx(1000.0 + 利息 + 稅差) and 0 < abs(稅差) < 50
     assert input_hash(engine()) != input_hash(engine(**{name: 1000.0}))
 
 

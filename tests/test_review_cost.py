@@ -6,7 +6,7 @@ import pathlib
 
 import pytest
 
-from core.redcf import (calc_共同負擔, calc_投報全案, calc_現金流分期, fit_typical_floors, input_hash,
+from core.redcf import (calc_共同負擔, calc_投報全案, calc_權變營業稅, calc_現金流分期, fit_typical_floors, input_hash,
                         load_review_basis, recompute, recompute_review, 財務率預設)
 from core.redcf.capacity import calc_容積查核
 from core.redcf.contract import GROSS_FLOOR_LOW
@@ -37,16 +37,17 @@ def test_transfer_cost_defaults_to_zero_and_adds_exactly_once():
     before = calc_共同負擔(100000.0, 95000.0, 2000.0, p)
     after = calc_共同負擔(100000.0, 95000.0, 2000.0, {**p, "容積移轉費用": 5000.0})
     assert before["H容積移轉費用"] == 0
-    assert after["共同負擔"] - before["共同負擔"] == pytest.approx(5000.0)
+    assert after["共同負擔"] - before["共同負擔"] == pytest.approx(5000.0 + after["E稅捐"] - before["E稅捐"])   # 營業稅跟著成本變
     for key in before:
-        if key not in ("H容積移轉費用", "共同負擔"):
+        if key not in ("H容積移轉費用", "E稅捐", "共同負擔", "_明細"):
             assert before[key] == after[key], key
 
 
 def test_transfer_cost_reaches_the_result_and_the_cashflow():
     plain, paid = engine(容積移轉=600.0), engine(容積移轉=600.0, 容積移轉費用=6000.0)
-    assert recompute(paid)["shared_cost"] - recompute(plain)["shared_cost"] == pytest.approx(6000, abs=1)
-    投 = _analysis(paid)[3]
+    投, 沒付 = _analysis(paid)[3], _analysis(plain)[3]
+    稅差 = 投["E稅捐"] - 沒付["E稅捐"]
+    assert recompute(paid)["shared_cost"] - recompute(plain)["shared_cost"] == pytest.approx(6000 + 稅差, abs=1)
     flow = calc_現金流分期(投)
     assert flow["科目"]["H容積移轉費用"] == 6000.0
     assert flow["峰值資金"] == pytest.approx(投["共同負擔"], abs=0.01)
@@ -103,11 +104,32 @@ def test_business_tax_follows_the_2020_ruling():
     assert recompute_review(engine())["basis"]["vat"] == basis
 
 
+def test_trial_uses_the_same_ruling_only_for_rights_transformation():
+    投 = _analysis(engine())[3]
+    V, S, 稅 = 投["總銷"], 投["共同負擔"], 投["_明細"]["營業稅"]
+    assert 稅 == pytest.approx((V - S) * ((S - 稅) / V) * 0.05)
+    assert recompute_review(engine())["trial_vat"] == {"amount": round(稅, 0), "rate": None, "typed": False}
+    for other in ({"mode": "合建"}, {"mode": "買賣"}, {"case_type": "危老"}, {"case_type": "危老", "mode": "合建"}):
+        投 = _analysis(engine(**other))[3]
+        assert 投["_明細"]["營業稅"] == pytest.approx(投["房地總銷"] * 0.02), other
+        assert recompute_review(engine(**other))["trial_vat"]["rate"] == 0.02
+
+
+@pytest.mark.parametrize("change", [{}, {"mode": "合建"}, {"case_type": "危老"}])
+def test_a_rate_typed_into_the_case_is_always_respected(change):
+    typed = engine(財務覆寫={"營業稅率": 0.05}, **change)
+    投 = _analysis(typed)[3]
+    assert 投["_明細"]["營業稅"] == pytest.approx(投["房地總銷"] * 0.05)
+    assert recompute_review(typed)["trial_vat"] == {"amount": round(投["_明細"]["營業稅"], 0), "rate": 0.05, "typed": True}
+
+
 def test_no_tax_is_charged_when_costs_already_exceed_the_sales():
     投 = calc_投報全案(300.0, 2200.0, {**財務率預設, "營造單價": 30.0, "住宅單價": 30.0, "店舖坪數": 0, "店舖單價": 0,
                                 "車位數": 0, "車位單價": 0.0, "戶數": 30})
     審 = calc_送審共同負擔(投, 1200.0, 2200.0, 30, 9, 3)
     assert 審["共負比"] > 1 and 審["_明細"]["營業稅"] == 0
+    assert 投["共負比"] > 1 and 投["_明細"]["營業稅"] == 0
+    assert calc_權變營業稅(0.0, 0.0) == calc_權變營業稅(100.0, 100.0) == 0
 
 
 def test_fee_tiers_never_exceed_the_published_caps():

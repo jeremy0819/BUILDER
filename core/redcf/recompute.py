@@ -22,7 +22,7 @@ import json
 
 from core.redcf.capacity import calc_容積查核, 平方米換坪
 from core.redcf.efficiency import calc_坪效
-from core.redcf.finance import calc_投報全案, 財務率預設
+from core.redcf.finance import calc_投報全案, 營業稅適用率, 財務率預設
 from core.redcf.valuation import calc_更新前價值
 from core.redcf.contract import build_result_json
 from core.redcf.rights import calc_權利變換, calc_找補
@@ -96,8 +96,9 @@ def _analysis(engine: dict):
     check_inputs(P)
     容 = calc_容積查核(P, engine["floors"])
     坪 = calc_坪效(容["允建容積"], 容["陽台免計面積"], P["公設比"], 計入容積=容["計入容積_修正後"])
-    投 = calc_投報全案(坪["銷售坪數"], 容["總樓地板面積"] / 平方米換坪,
-                       _組p(P), engine.get("mode", "全案管理"))
+    p, 模式 = _組p(P), engine.get("mode", "全案管理")
+    p["營業稅率"] = 營業稅適用率(p["營業稅率"], 模式, engine.get("case_type", "都更"))   # 危老不走權利變換，只能概算
+    投 = calc_投報全案(坪["銷售坪數"], 容["總樓地板面積"] / 平方米換坪, p, 模式)
     return P, 容, 坪, 投
 
 
@@ -122,7 +123,10 @@ def recompute_review(engine: dict) -> dict:
     from core.redcf._version import CORE_VERSION
     P, 容, _, 投 = _analysis(engine)
     head = {"schema_version": "review-cost-0.1", "input_hash": input_hash(engine), "core_version": CORE_VERSION}
-    if engine.get("case_type", "都更") != "都更" or 投["模式"] != "全案管理":
+    案件類型, 自填 = engine.get("case_type", "都更"), P.get("財務覆寫", {}).get("營業稅率")
+    head["trial_vat"] = {"amount": round(投["_明細"]["營業稅"], 0), "typed": 自填 is not None,
+                         "rate": 營業稅適用率(自填, 投["模式"], 案件類型)}      # None＝照財政部公式；數字＝房地總銷×rate
+    if 案件類型 != "都更" or 投["模式"] != "全案管理":
         return {**head, "applicable": False, "reason": "送審口徑只用在都更的權利變換（全案管理）。"}
     floors = [f for f in engine["floors"] if f.get("啟用", True)]
     審 = calc_送審共同負擔(投, P["基地面積"], 容["總樓地板面積"] / 平方米換坪, P.get("權變戶數", P.get("戶數", 0)),

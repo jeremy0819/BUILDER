@@ -6,7 +6,7 @@
 //   · 四步讀同一份紀錄——同一個 input_hash、同一個 core_version
 //   · 輸入一改，input_hash 就變；舊 decision 必須卸下（N1 二元組規則）
 // 執行：node tests/web/test_case_bus.mjs
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -317,10 +317,10 @@ ok(!/面積表計入容積\s*:/.test(dashboardSrc),
 // ── 首頁修改既有案件：沒動過的欄位一個位元都不能變 ─────────────────
 // 2026-12-26 前首頁會用表單重組整份輸入，清掉清冊、店舖、車位與財務覆寫，投報率跟著變，畫面沒有提示。
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const cases = {};
-for (const file of ["demo-cases.js", "demo-case.js"]) new Function("self", readFileSync(join(root, "apps/web", file), "utf8"))(cases);
-const saved = [].concat(cases.DEMO_CASES || [], cases.DEMO_CASE ? [cases.DEMO_CASE] : []);
-ok(saved.length >= 4, "示範案件可作為既有案件的測試資料");
+const readJson = path => JSON.parse(readFileSync(join(root, path), "utf8")), examples = "schemas/examples/v2/";
+const saved = [readJson("tests/web/fixtures/saved-case.json")].concat(readdirSync(join(root, examples)).filter(f => f.endsWith(".json"))
+  .map(f => ({ engine: readJson(examples + f).engine, snap: { code_name: f } })));
+ok(saved.length >= 6 && saved.some(r => r.engine.owners.length) && saved.some(r => r.engine.params.財務覆寫), "舊存檔與範例檔可作為既有案件的測試資料");
 for (const rec of saved) {
   const engine = JSON.parse(JSON.stringify(rec.engine)), form = B.formOf(rec), label = rec.snap.code_name;
   ok(same(B.editEngine(engine, form, []), engine), label + "：打開後沒改任何欄位，輸入完全不變");

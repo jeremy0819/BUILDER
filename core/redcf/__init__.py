@@ -27,7 +27,7 @@ from core.redcf.capacity import (
 from core.redcf.efficiency import calc_坪效, calc_開發評效
 from core.redcf.finance import (
     財務率預設, calc_總銷, calc_共同負擔, calc_分回,
-    calc_投報全案, calc_投報敏感度,
+    calc_投報全案, calc_投報敏感度, calc_權變營業稅, 營業稅適用率,
 )
 from core.redcf.valuation import (calc_更新前價值,
     load_coefficients, calc_戶價值, build_owner_matrix)
@@ -86,7 +86,7 @@ __all__ = [
     "calc_坪效", "calc_開發評效",
     # 財務（L6）
     "財務率預設", "calc_總銷", "calc_共同負擔", "calc_分回",
-    "calc_投報全案", "calc_投報敏感度",
+    "calc_投報全案", "calc_投報敏感度", "calc_權變營業稅", "營業稅適用率",
     # 估值（L7）＋ B 系列更新前價值係數矩陣
     "calc_更新前價值", "load_coefficients", "calc_戶價值", "build_owner_matrix",
     # 權利變換／找補（M3）

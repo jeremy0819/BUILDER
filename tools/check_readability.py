@@ -15,7 +15,7 @@ BASELINE = pathlib.Path(__file__).with_name("readability_baseline.json")
 MAX_LINE = 200
 SOURCES = re.compile(r"^(apps/web|core|tools|tests)/.*\.(js|mjs|css|html|py)$")
 GENERATED = {f"apps/web/{name}.js" for name in (
-    "core-bundle", "demo-case", "demo-cases", "demo-block", "land-gazetteer", "land-prices",
+    "core-bundle", "demo-case", "demo-block", "land-gazetteer", "land-prices",
     "land-road-prices", "land-zones-taipei", "land-zones-taoyuan", "market-snapshot", "calibration-data", "chart-contracts")}
 SWALLOWED = re.compile(r"catch\s*(?:\([^)]*\))?\s*\{\s*\}|except[^\n:]*:\s*\n?\s*pass\b")
 

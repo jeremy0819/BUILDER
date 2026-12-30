@@ -6,8 +6,7 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 
 const root=fileURLToPath(new URL('../../',import.meta.url)),web=resolve(root,'apps/web'),artifacts=resolve(root,'tools/browser/artifacts');
-const fixture={};new Function('self',readFileSync(resolve(web,'demo-cases.js'),'utf8'))(fixture);
-const rec=structuredClone(fixture.DEMO_CASES[0]);rec.pid=rec.wf.project.project_id;
+const rec=JSON.parse(readFileSync(resolve(root,'tests/web/fixtures/saved-case.json'),'utf8'));rec.pid=rec.wf.project.project_id;
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.css':'text/css; charset=utf-8','.wasm':'application/wasm'};
 const server=createServer((req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);

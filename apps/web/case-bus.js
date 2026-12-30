@@ -408,7 +408,7 @@
   /* ── N1 二元組綁定：decision 對不上目前快照就不得顯示 ────────────────
      這裡曾經有個洞：stepValues() 直接讀 rec.decision.verdict，**完全沒檢查**
      那份 decision 綁不綁得上目前的快照。於是導覽列會顯示一個
-     「照 N1 規則根本不該綁定」的判定——例如示範案的 STOP 是 core 0.4.0 算的，
+     「照 N1 規則根本不該綁定」的判定——例如舊存檔的 STOP 是 core 0.4.0 算的，
      而現行 Core 已經換版，二元組規則明文說跨版本一律不相符。
      N1 把誤綁擋在 matchDecision()，卻在顯示層又開了同一個洞。此處補上。
      規則與 core/redcf/decision.py 的 snapshot_matches() 一致（三條從嚴）。 */
@@ -441,7 +441,7 @@
          0.4.0 的判定配 0.4.0 的快照，是一致的歷史配對，**綁得上**。
        · 陳舊（stale）＝ 這份快照是不是由**現行** Core 算的。
          0.4.0 的快照在現行 Core 之下就是舊的——數字沒錯，但公式已經換過。
-     示範案就是「綁得上但陳舊」：畫面同時出現現行 core 徽章與 0.4.0 的 STOP，
+     示範案就是「綁得上但陳舊」：畫面同時出現現行 core 徽章與舊版的 STOP，
      不標出來會讓人以為那是現在這版算的。 */
   function runningCore() {
     try { return (self.UROS_VERSION && self.UROS_VERSION.core) || ""; } catch (e) { return ""; }

@@ -17,7 +17,7 @@
  },
  "apps/web/dashboard.html": {
   "long_lines": 5,
-  "swallowed_errors": 12
+  "swallowed_errors": 11
  },
  "apps/web/data-notices.css": {
   "long_lines": 2
@@ -197,7 +197,7 @@
   "long_lines": 9
  },
  "tools/browser/verify_home.mjs": {
-  "long_lines": 13
+  "long_lines": 12
  },
  "tools/browser/verify_pages.mjs": {
   "long_lines": 12

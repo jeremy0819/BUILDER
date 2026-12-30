@@ -268,7 +268,6 @@ details.adv .q input{font-size:14px}
 <script src="pm-workflow.js"></script>
 <script src="home-onboarding.js"></script>
 <script src="core-runtime.js"></script>
-<script src="demo-cases.js"></script>
 <script src="demo-case.js"></script>
 <script>
 /* ── 起始介面控制器：只組輸入、只搬 Core 的輸出。零公式。 ───────────────── */
@@ -483,7 +482,13 @@ details.adv .q input{font-size:14px}
   /* ── 送審口徑：和試算並列，不取代試算。差多少由 Core 算好 ── */
   function 畫送審(v){
     var host = $("review-cost");
-    if(!v || !v.applicable){ host.innerHTML = ""; return; }
+    var 稅 = v && v.trial_vat, 稅率 = 稅 && 稅.rate != null ? fmtPct(稅.rate).replace(".0%", "%") : "";
+    var 照填 = "這件案子自己填了營業稅率 " + 稅率 + "，試算照填的算，是 ", 稅額 = 稅 ? fmtNum(稅.amount) + " 萬。" : "";
+    if(!v || !v.applicable){
+      host.innerHTML = 稅 ? '<p class="sbx-note">' + (稅.typed ? 照填 : "營業稅用房屋總銷（不含車位）的 " + 稅率 + " 概算，是 ") + 稅額
+        + (稅.typed ? "" : "財政部的公式只用在權利變換，合建和危老要看合約怎麼分。") + "</p>" : "";
+      return;
+    }
     var 高低 = Math.abs(v.ratio_gap) < 0.0005 ? "和上面相同" : "比上面" + (v.ratio_gap > 0 ? "高 " : "低 ") + (Math.abs(v.ratio_gap)*100).toFixed(1) + " 個百分點";
     host.innerHTML = '<p class="sbx-note"><b>送審口徑的共同負擔比：' + fmtPct(v.shared_cost_ratio) + "</b>（" + 高低 + "），地主分回 "
       + fmtNum(v.owner_return_value) + " 萬。地主在公聽會看到的是這種算法。</p>"
@@ -494,7 +499,7 @@ details.adv .q input{font-size:14px}
       + "，人事行政 " + fmtPct(v.terms.人事行政費率) + "、風險管理 " + fmtPct(v.terms.風險管理費率) + "。" + esc(v.basis.verified.tiers) + "。其他縣市的基準不同，只能參考。"
       + '<a href="' + esc(v.basis.source_url) + '" target="_blank" rel="noopener noreferrer">市府範本 ↗</a></p>'
       + '<p class="sbx-note">送審的營業稅 ' + fmtNum(v.terms.營業稅) + " 萬，照" + esc(v.basis.vat.source) + "計算，適用" + esc(v.basis.vat.applies) + "。" + esc(v.basis.vat.alternative) + "。"
-      + "試算用的是房屋總銷（不含車位）的 2%。" + '<a href="' + esc(v.basis.vat.source_url) + '" target="_blank" rel="noopener noreferrer">財政部原文 ↗</a></p></details>';
+      + (稅.typed ? 照填 : "試算用同一個公式，共同負擔不同，所以稅額是 ") + 稅額 + '<a href="' + esc(v.basis.vat.source_url) + '" target="_blank" rel="noopener noreferrer">財政部原文 ↗</a></p></details>';
   }
 
   /* 錯誤訊息人話化已抽到 core-runtime.js——原本這裡是私有拷貝，
@@ -653,19 +658,16 @@ details.adv .q input{font-size:14px}
 
   /* 示範案：在「舊版與教學」裡，按了才載入。 */
   $("btn-demo").addEventListener("click", function(){
-    var list = [].concat(window.DEMO_CASES || [], window.DEMO_CASE ? [window.DEMO_CASE] : []);
-    if(!list.length) return alert("示範案未載入");
+    var d = window.DEMO_CASE;
+    if(!d) return alert("示範案未載入");
     var s = B.readStore();
-    list.forEach(function(d){
-      if(!d || !d.pid) return;
-      if(!s.projects[d.pid]){
-        s.projects[d.pid] = {wf:d.wf, snap:d.snap, engine:d.engine, decision:d.decision,
-          roster:d.roster||null, view:d.view||null, cashflow:d.cashflow||null, demo:true};
-        s.order.push(d.pid);
-      }
-    });
+    if(!s.projects[d.pid]){
+      s.projects[d.pid] = {wf:d.wf, snap:d.snap, engine:d.engine, decision:d.decision,
+        roster:d.roster||null, view:d.view||null, cashflow:d.cashflow||null, demo:true};
+      s.order.push(d.pid);
+    }
     B.writeStore(s);
-    B.setActive(list[0].pid);
+    B.setActive(d.pid);
     location.href = "dashboard.html";
   });
 

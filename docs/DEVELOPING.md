@@ -68,7 +68,7 @@ bash check_no_real_names.sh && python -m pytest -q && python min_example.py \
 
 ```bash
 python tools/build_core_bundle.py      # 打包 core → apps/web/core-bundle.js（Pyodide 用；改 core 後必跑）
-python tools/build_demo_rosters.py     # 重新生成合成示範案 A/B/C（含產權清冊、view、cashflow）
+node tools/build_demo_case.mjs         # 重新生成合成示範案（案例D）
 ```
 
 > 兩者皆為**衍生產物**，由 Gate 9 / 測試守衛，不得手改。

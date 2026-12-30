@@ -8,8 +8,7 @@ import {spawnSync} from "node:child_process";
 const root = fileURLToPath(new URL("../../",import.meta.url)), web=resolve(root,"apps/web"), artifacts=resolve(root,"tools/browser/artifacts");
 mkdirSync(artifacts,{recursive:true});
 const CORE_VERSION=/CORE_VERSION = "([^"]+)"/.exec(readFileSync(resolve(root,"core/redcf/_version.py"),"utf8"))[1];
-const data={};new Function("self",readFileSync(resolve(web,"demo-cases.js"),"utf8"))(data);
-const rec=structuredClone(data.DEMO_CASES[0]);rec.pid=rec.wf.project.project_id;
+const rec=JSON.parse(readFileSync(resolve(root,"tests/web/fixtures/saved-case.json"),"utf8"));rec.pid=rec.wf.project.project_id;
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".wasm":"application/wasm"};
 const server=createServer((req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname);
@@ -135,7 +134,7 @@ try {
   check(await page.locator('#site-workflow-records').getAttribute('open')===null,'case record panel begins collapsed in Site');
   check((await page.locator('.si-caption').innerText()).includes('不參與量體或 Core 計算'),'reference sketch clearly has no planning binding');
   check(await page.locator('.si-canvas image').count()===1,'local cadastral attachment is reused as a tracing background');
-  check(await page.evaluate(()=>!!CaseBus.activeRecord().assets.cadastral),'demo collection upgrades preserve user attachments');
+  check(await page.evaluate(()=>!!CaseBus.activeRecord().assets.cadastral),'opening the workspace again preserves user attachments');
   await page.locator('.si-background input').uncheck();
   check(await page.locator('.si-canvas image').count()===0,'background visibility does not alter parcel coordinates');
   await page.locator('.si-background input').check();

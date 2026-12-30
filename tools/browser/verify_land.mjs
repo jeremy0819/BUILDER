@@ -965,6 +965,7 @@ async function jointAndCosts() {
   await page.locator("#review-cost summary").click();
   check(/送審的營業稅 [\d,]+ 萬，照財政部 109 年 9 月 14 日/.test(await text("#review-cost")), "the review basis shows the business tax and the ruling it follows");
   check((await page.locator('#review-cost a[href*="law-out.mof.gov.tw"]').count()) === 1, "the ruling is linked to the ministry's own page");
+  check(/試算用同一個公式，共同負擔不同，所以稅額是 [\d,]+ 萬/.test(await text("#review-cost")), "and the trial says it follows the same ruling");
 
   await page.locator("details.adv > summary").click();
   check(await page.locator("#q-split").isHidden(), "the split is not asked for in a rights transformation");
@@ -976,6 +977,7 @@ async function jointAndCosts() {
 
   await page.locator('[data-val="合建"]').click();
   await page.waitForFunction(() => /還沒填地主分配比例/.test(document.getElementById("premises").textContent), null, { timeout: 60000 });
+  check(/營業稅用房屋總銷（不含車位）的 2% 概算，是 [\d,]+ 萬/.test(await text("#review-cost")), "joint building says its tax is a 2% estimate");
   check(/全案投報率/.test(await text("#ro-grid")), "without a split the return is still labelled as the whole project's");
   await fill("地主分配比例", 45);
   const split = await latest();

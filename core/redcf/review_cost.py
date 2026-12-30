@@ -9,13 +9,14 @@ core/redcf/review_cost.py — 送審口徑的共同負擔
 工程、管維、權變三項沿用 finance 的結果，本模組只重算利息、營業稅與管理費，再加上容積移轉費用：
   D 利息 ＝（拆遷補償＋H）×利率×年期 ＋（A＋C−拆遷補償）×利率×年期×0.5
   人事行政＝（A＋C）×費率；風險＝（A＋C＋D＋信託＋人事行政＋H）×費率
-  營業稅＝（總價值−共同負擔）×（不含營業稅的共同負擔÷總價值）×5%，財政部 109 年 9 月 14 日台財稅字第
-  10900611910 號令第 1 點第 1 款。公共設施用地負擔本模組沒有這個輸入，當作 0。
+  營業稅用 finance.calc_權變營業稅，和試算是同一個公式；共同負擔不同，所以稅額不同
   銷售管理＝實施者分得的價值×費率。實施者以房地折價抵付，分得的價值就是共同負擔，所以營業稅和銷售管理要解聯立。
 費率與級距只寫在 review_cost_basis.json。目前只有新北市的基準，其他縣市只能當參考。
 """
 import json
 import pathlib
+
+from core.redcf.finance import calc_權變營業稅
 
 _BASIS = json.loads(pathlib.Path(__file__).with_name("review_cost_basis.json").read_text(encoding="utf-8"))
 _REVIEW_MODE = "全案管理"
@@ -68,7 +69,7 @@ def calc_送審共同負擔(投: dict, 基地面積: float, 總樓地板坪: flo
     共同負擔 = 固定
     for _ in range(60):          # 銷售費率最高 6%、營業稅 5%，每次誤差縮小十倍左右，60 次遠多於需要
         銷售 = _sales_fee(共同負擔)
-        營業稅 = max(0.0, 總銷 - 共同負擔) * (固定 + 銷售) / 總銷 * _BASIS["vat"]["rate"] if 總銷 else 0.0
+        營業稅 = calc_權變營業稅(總銷, 固定 + 銷售)
         共同負擔 = 固定 + 銷售 + 營業稅
     E = 營業稅 + 明細["印花稅"]
     return {

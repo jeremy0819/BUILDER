@@ -241,9 +241,9 @@ try{
   await down.goto(origin+'/BUILDER/index.html');await down.locator('#more-menu > summary').click();
   await down.locator('.sbx-old > summary').click();await down.locator('#btn-demo').click();await down.waitForURL('**/BUILDER/dashboard.html');await down.waitForFunction(()=>typeof CaseBus!=='undefined'&&!!CaseBus.activeRecord());
   check(await down.evaluate(pid=>{const s=CaseBus.readStore();return s.projects[pid]&&s.order.some(id=>s.projects[id].demo);},pending.pid),'explicit demo request preserves the user-created case');
-  const missingDemo=await down.evaluate(()=>{const s=CaseBus.readStore(),id=s.order.find(p=>s.projects[p].demo);delete s.projects[id];s.order=s.order.filter(p=>p!==id);CaseBus.writeStore(s);localStorage.removeItem('uros.demo_seed_v');return id;});
-  await down.reload();await down.waitForFunction(id=>typeof CaseBus!=='undefined'&&!!CaseBus.readStore().projects[id],missingDemo);
-  check(await down.evaluate(pid=>CaseBus.readStore().projects[pid].snap.input_hash.startsWith('pending:'),pending.pid),'previously requested demo collection still upgrades without altering user cases');
+  const demoGone=await down.evaluate(()=>{const s=CaseBus.readStore(),id=s.order.find(p=>s.projects[p].demo);delete s.projects[id];s.order=s.order.filter(p=>p!==id);CaseBus.writeStore(s);return id;});
+  await down.reload();await down.waitForFunction(()=>typeof CaseBus!=='undefined'&&typeof openNewCase==='function');
+  check(await down.evaluate(({id,pid})=>{const s=CaseBus.readStore();return !s.projects[id]&&s.projects[pid].snap.input_hash.startsWith('pending:');},{id:demoGone,pid:pending.pid}),'a deleted demo stays deleted and the user case is untouched');
   await down.goto(origin+'/BUILDER/index.html#demo');
   await down.locator('#demo-steps [data-step="site"]').click();
   await down.waitForFunction(()=>/無法使用/.test(document.getElementById('demo-out')?.textContent||''),null,{timeout:60000});

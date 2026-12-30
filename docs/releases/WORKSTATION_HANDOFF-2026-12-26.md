@@ -22,7 +22,7 @@
 | `main` `9909c18` | Core 0.9.0 與十二種專業角色測試後的修正（審查文件 E21–E30、§5 待決事項） | 2026-12-28 經使用者同意合併，main 的 CI 成功；**網站部署在 GitHub 端失敗**（找不到剛上傳的成品） |
 | `main` `a5c8185` | 測試人員回報後的修正：進站空白、首頁精簡、重做描基地範圍（審查文件 E31–E35） | 2026-12-29 經使用者同意合併，main 的 CI 成功；網站部署又失敗，原因相同，隨下一列一起上線 |
 | `main` `993de73` | Core 0.9.1 與第二輪測試後的修正（審查文件 E36–E45）；`pages.yml` 拆成建置與部署兩個工作並重試一次 | 2026-12-29 經使用者同意合併，**網站部署一次成功，公開網站已是這一版** |
-| `claude/profit-and-costs` | Core 0.10.0：不賺錢的案子不會是 GO、合建分配比例、拆除等費用欄位、送審營業稅照財政部原文 | **未合併；合併會更新公開網站，先問使用者** |
+| `claude/profit-and-costs` | Core 0.10.0：不賺錢的案子不會是 GO、合建分配比例、拆除等費用欄位、權利變換的營業稅照財政部原文；刪除示範案 A、B、C | **未合併；合併會更新公開網站，先問使用者** |
 | `claude/second-review`、`claude/clean-start`、`claude/expert-review`、`claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
@@ -50,13 +50,13 @@
 2. 銷售速度的定義（基線文件 §6 第 1 項）。
 3. 是否把四層分工寫進 `ARCHITECTURE.md` 成為 D7。
 4. 第 37 條已於 2026-12-26 對照全國法規資料庫，內容與 `core/redcf/consent_rules.json` 一致。還要決定：要不要打 `os-v0.7.0` 標籤；`governance/VERSION_POLICY.md` 的「現值」仍寫 0.6.0（該資料夾要先問）。
-5. 示範案要不要用 0.7.0 重算（`tools/build_demo_rosters.py`）。`demo-cases.js` 仍是 0.4.0 的快照，畫面會標示舊版。用 Core 0.10.0 重算，
-   三件的判定都是 STOP（舊快照的 B、C 是 CAUTION），因為期望值改成投入整筆扣。
+5. 示範案 A、B、C 已在 2026-12-30 依使用者指示刪除（`demo-cases.js` 與產生它的工具）；案例 A 的虛構資料移到 `tests/web/fixtures/saved-case.json`，只給測試當舊存檔用。
+   還剩案例 D（`demo-case.js`，Core 0.3.0 的快照），「載入示範案件」按鈕現在只載入它。要不要也刪，等使用者決定。
 6. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
 7. `law_db.BONUS_危老` 已在 Core 0.7.2 改成現行條文。同檔的 `BONUS_都更` 條號看起來也過期，要不要核對等使用者決定。
 8. 要不要付費申請全國圖資：逐筆地籍向國土測繪中心，都市計畫分區向國土管理署（簽約服務，受理到 116-11-30）。這是其他縣市能自動判斷分區的最快做法。
 9. 高雄市開放資料主機拒絕本環境連線。使用者若能自行下載分區圖檔，照台北市的腳本就能轉。
-10. 兩輪專家測試留下的公式、費率與部署問題：審查文件 §5 沒有標「已改」的項目；最優先的是第 15 項（試算的營業稅）。
+10. 兩輪專家測試留下的公式、費率與部署問題：審查文件 §5 沒有標「已改」的項目。
 
 ## 5. 定期工作
 
@@ -69,9 +69,9 @@
 export PYTHON=python3 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
 python tools/prepare_spatial_prototype.py   # 含 MapLibre
 python tools/prepare_pyodide.py
-python -m pytest -q                         # 574 passed
+python -m pytest -q                         # 578 passed
 for f in tests/web/*.mjs; do node "$f" || break; done   # 29 支
-node tools/browser/verify_land.mjs          # 200 passed；後面可接組名，分幾路同時跑
+node tools/browser/verify_land.mjs          # 202 passed；後面可接組名，分幾路同時跑
 node tools/browser/verify_home.mjs          # 114 passed
 node tools/browser/verify_pages.mjs         # 67 passed
 bash check_no_real_names.sh

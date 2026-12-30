@@ -148,8 +148,6 @@ footer{margin-top:36px;padding-top:17px;border-top:1px solid var(--line);font-si
   <footer><span>數字來源：core/redcf Result JSON</span><span>Urban Renewal OS · <a href="https://github.com/jeremy0819/BUILDER" target="_blank" rel="noopener">BUILDER</a></span></footer>
 </div>
 
-<script src="demo-case.js"></script>
-<script src="demo-cases.js"></script>
 <script src="case-store.js"></script>
 <script src="core-runtime.js"></script>
 <!-- case-bus 必須在 stepnav 之前：四步導覽列的即時數字由它提供（取不到則退回純導覽） -->
@@ -399,8 +397,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
             <span>作用中案件</span><select id="cw-switch">${caseOpts}</select>
             ${rec.demo?`<span class="cw-demo-tag">合成示範</span>`:""}
             <a href="workspace.html">＋ 匯入／管理案件 →</a>
-            <a href="index.html?new=1#entry" title="前往統一建案入口"><b>建立另一案件</b></a>
-            <a href="#" onclick="reloadDemoCases();return false" title="重新載入 A/B/C/D 四個合成示範案（不會刪除你自己匯入的案件）">↻ 重載示範案</a></div></div>
+            <a href="index.html?new=1#entry" title="前往統一建案入口"><b>建立另一案件</b></a></div></div>
         <div style="text-align:right">
           ${dec?`<div class="cw-verdict" style="color:${VC[dec.verdict]||'var(--mute)'};font-size:22px">${esc(dec.verdict)}</div>
                  <div style="font-size:10.5px;color:var(--mute)">Decision Engine ${esc(dec.decision_engine_version)}${dec.breakpoint_stakeholder?` · 引爆點 ${esc(dec.breakpoint_stakeholder)}`:""}<br>
@@ -988,72 +985,14 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
   }
   self.editRoster=editRoster; self.addRosterRow=addRosterRow; self.exportRoster=exportRoster;
 
-  // ── B1.5-1 零步啟動：store 為空時預載合成示範案，令空狀態＝可運作狀態 ──
-  // 四案 A/B/C/D 全部植入工作區（A/B/C 來自 demo-cases.js＝合成產權清冊，謄本欄位結構；
-  // D 為既有權變示範）。領域回饋：產權名冊是「一開始就該有的輸入」，故開頁即備妥。
-  // 只在「完全沒有案件」時植入；一旦使用者匯入自己的案件即不再覆蓋。零真實資料（全合成）。
-  // 示範案版本：改動集合時 +1；自動只補缺案，已有紀錄可能含使用者附圖，禁止覆蓋。
-  const DEMO_SEED_V="3";
-  function demoRecords(){
-    const list=[].concat(self.DEMO_CASES||[], self.DEMO_CASE?[self.DEMO_CASE]:[]);
-    const out=[];
-    list.forEach(d=>{ if(d&&d.pid&&!out.some(x=>x.pid===d.pid)) out.push(d); });
-    return out;
-  }
-  function asRecord(d){
-    const ex=(self.DEMO_VIEWS||{})[d.pid]||{};      // 既有示範案（案例D）的視圖補算
-    return {wf:d.wf, snap:d.snap, engine:d.engine, decision:d.decision,
-            roster:d.roster||null, view:d.view||ex.view||null,
-            cashflow:d.cashflow||ex.cashflow||null, demo:true};
-  }
-  /* 補齊示範案（B1.5 零步啟動的修正版）。
-     病灶：原本只在「完全沒有案件」時植入 → 早期開過頁的人 localStorage 已有案例D，
-     新增的 A/B/C 永遠不會出現（同業複測看不到案例的真因）。
-     修正：以 DEMO_SEED_V 判斷示範集合是否更新；
-       · 全新使用者 → 植入全部示範案
-       · 已有案件 → 只補缺案，包含示範案上的使用者修改也保留
-       · 使用者確認重載 → 才清除示範案並重建 */
-  function seedDemoIfEmpty(explicitReload){
-    try{
-      const recs=demoRecords();
-      if(!recs.length) return;
-      const s=load()||{order:[],projects:{}};
-      const seedV=localStorage.getItem("uros.demo_seed_v");
-      // Only upgrade a previously requested demo collection, never a newly saved real case.
-      const hasDemo=recs.some(d=>s.projects&&s.projects[d.pid]&&s.projects[d.pid].demo);
-      if(!hasDemo && !explicitReload) return;
-      if(seedV===DEMO_SEED_V) return;                  // 已是最新示範集合
-      let 變動=false;
-      recs.forEach(d=>{
-        if(!s.projects[d.pid]){ s.projects[d.pid]=asRecord(d); s.order.push(d.pid); 變動=true; }
-      });
-      if(變動) save(s);
-      localStorage.setItem("uros.demo_seed_v",DEMO_SEED_V);
-    }catch(e){}
-  }
   /* ── 新增案件（手動輸入）──────────────────────────────────────────
-     同業回饋：進來沒有地方輸入自己的案子（只能匯入 JSON 或用示範案）。
+     同業回饋：進來沒有地方輸入自己的案子（只能匯入 JSON）。
      設計原則：欄位少、看得懂、**輸入當下就顯示 Core 算出的允建容積**——
      那個數字就是之後每一頁看到的同一個數字（同專案同數字），因為它由 Core 算、存進案件。
      UI 零計算：允建容積等一切數字都來自 Core recompute，本表單只組輸入。 */
   function openNewCase(){ location.href="index.html?new=1#entry"; }
   self.openNewCase=openNewCase;
 
-  // 手動重載示範案（顧問端救援：清掉示範資料重新植入，使用者自有案件保留）
-  function reloadDemoCases(){
-    if(!confirm("重載會清除示範案上的修改、附圖與紀錄。請先匯出備份；自建案件不受影響。確定重載？"))return;
-    try{
-      const s=load()||{order:[],projects:{}};
-      Object.keys(s.projects||{}).forEach(k=>{ if(s.projects[k]&&s.projects[k].demo){
-        delete s.projects[k]; s.order=(s.order||[]).filter(x=>x!==k); } });
-      save(s);
-      localStorage.removeItem("uros.demo_seed_v");
-      seedDemoIfEmpty(true);
-      location.reload();
-    }catch(e){ alert("重載失敗："+e.message); }
-  }
-  self.reloadDemoCases=reloadDemoCases;
-  seedDemoIfEmpty();
   render();
   /* 從別頁連到收合區塊裡的項目時，把外層打開，不然點過來什麼都看不到。 */
   function openTarget(){
