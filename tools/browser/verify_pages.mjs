@@ -44,7 +44,7 @@ try{
   const build=await (await context.request.get(base+"build-info.json")).json();
   check(/^[0-9a-f]{40}$/.test(build.commit),"published build has commit provenance");
   await page.setViewportSize({width:1440,height:1000});
-  // A fresh browser has no case: enter through the visible synthetic-demo action.
+  // A fresh browser has no case; the workspace checks below open a synthetic saved one.
   await page.goto(base+"index.html");
   await page.waitForFunction(()=>{try{return !!document.getElementById('map-frame').contentWindow.landDiagnostics?.().ready;}catch(e){return false;}},{},{timeout:60000});
   check(await page.evaluate(()=>document.getElementById('map-frame').contentWindow.location.pathname.endsWith('/BUILDER/land-map.html')&&typeof window.THREE==='undefined'),'published homepage loads the Taiwan map under the project prefix, even with every outside host blocked');
@@ -54,8 +54,8 @@ try{
   await page.waitForFunction(()=>!document.getElementById('btn-go').disabled,{},{timeout:120000});
   check(/儲存為案件|先儲存輸入/.test(await page.locator('#btn-go').innerText())&&
     await page.evaluate(()=>!localStorage.getItem('uros.workflow.v1')),'a preview creates no case, and says so when the core is offline');
-  await page.locator('#more-menu > summary').click();await page.locator('.sbx-old > summary').click();
-  await page.locator('#btn-demo').click();
+  const saved=JSON.parse(readFileSync(resolve(root,"tests/web/fixtures/saved-case.json"),"utf8"));
+  await page.evaluate(rec=>{CaseBus.upsert(rec);location.href='dashboard.html';},{...saved,demo:false});
   await page.waitForURL(base+'dashboard.html');await page.locator("body.uros-unified").waitFor();
   check(await page.locator('html').getAttribute('data-theme')==='dark','new workspace defaults to dark');
   check(await page.locator('.sm-layer-heading h2').allTextContents().then(v=>v.join('|')==='基地輸入與參考草圖|樓層與標準樓板|Core 容積結果'),'published Site follows the three-layer hierarchy');

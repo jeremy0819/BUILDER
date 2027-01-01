@@ -1401,15 +1401,14 @@ async function riskDrill() {
 async function savedCase() {
   const v = await visit(),
     { page } = v;
-  await page.evaluate(() => document.getElementById("btn-demo").click()); // 按鈕收在選單裡，verify_home 會照畫面點
-  await page.waitForURL("**/dashboard.html");
-  const before = await page.evaluate(() => {
-    const store = CaseBus.readStore(),
-      pid = store.order.find((id) => store.projects[id].engine.params.財務覆寫);
-    CaseBus.setActive(pid);
-    return { pid, engine: store.projects[pid].engine };
-  });
-  assert.ok(before.engine.owners.length > 0);
+  const example = JSON.parse(readFileSync(resolve(root, "schemas/examples/v2/v2_1_案例D_權變示範.json"), "utf8")); // 有清冊也有財務覆寫的合成範例
+  const before = await page.evaluate(({ engine, result, input_hash }) => {
+    const rec = CaseBus.buildRecord({ engine, result, input_hash });
+    CaseBus.upsert(rec);
+    return { pid: rec.pid, engine: CaseBus.readStore().projects[rec.pid].engine };
+  }, { engine: example.engine, result: example.result, input_hash: example.provenance.input_hash });
+  assert.ok(before.engine.owners.length > 0 && before.engine.params.財務覆寫);
+  await page.goto(origin + "/dashboard.html"); // 使用者是從案件頁回首頁調整條件的
   await page.goto(origin + "/index.html#entry");
   await v.until((d) => d.ready); // 地圖第一次繪製會卡住頁面，等它好了再點
   await page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 });

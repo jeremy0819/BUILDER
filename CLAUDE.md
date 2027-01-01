@@ -4,7 +4,7 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2026-12-29｜main `993de73`＋分支 `claude/profit-and-costs`）
+> ### 現況（2027-01-01｜`main` 已含 `claude/profit-and-costs`，沒有待合併的分支）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|

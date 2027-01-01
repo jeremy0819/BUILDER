@@ -142,7 +142,6 @@ details.adv .q input{font-size:14px}
         <li><button type="button" id="forget-all">清除這台裝置的資料<small>換人使用前按這裡</small></button></li>
       </ul>
       <details class="sbx-old"><summary>舊版與教學</summary><ul>
-        <li><button type="button" id="btn-demo">載入示範案件</button></li>
         <li><a href="evaluator.html">坪效與投報試算<small>教學示意</small></a></li>
         <li><a href="city-context-lab.html">合成街廓</a></li>
         <li><a href="https://claude.ai/artifact/YEM9AHxjfc1mSkHV8nzyVj" target="_blank" rel="noopener">城市更新教學沙盒 ↗<small>教學公式，與 Core 不同時以 Core 為準</small></a></li>
@@ -268,7 +267,6 @@ details.adv .q input{font-size:14px}
 <script src="pm-workflow.js"></script>
 <script src="home-onboarding.js"></script>
 <script src="core-runtime.js"></script>
-<script src="demo-case.js"></script>
 <script>
 /* ── 起始介面控制器：只組輸入、只搬 Core 的輸出。零公式。 ───────────────── */
 (function(){
@@ -655,21 +653,6 @@ details.adv .q input{font-size:14px}
   $("btn-reset").addEventListener("click", 重填);
   /* 存檔後按「上一頁」，瀏覽器會叫回存檔前的畫面，手上的條件可能已經比案件舊。重新載入，不拿舊的去蓋。 */
   window.addEventListener("pageshow", function(e){ if(e.persisted && 目前pid) location.reload(); });
-
-  /* 示範案：在「舊版與教學」裡，按了才載入。 */
-  $("btn-demo").addEventListener("click", function(){
-    var d = window.DEMO_CASE;
-    if(!d) return alert("示範案未載入");
-    var s = B.readStore();
-    if(!s.projects[d.pid]){
-      s.projects[d.pid] = {wf:d.wf, snap:d.snap, engine:d.engine, decision:d.decision,
-        roster:d.roster||null, view:d.view||null, cashflow:d.cashflow||null, demo:true};
-      s.order.push(d.pid);
-    }
-    B.writeStore(s);
-    B.setActive(d.pid);
-    location.href = "dashboard.html";
-  });
 
   /* ── 既有案件：從案件頁按「調整試算條件」（#entry）進來才接上 ── */
   function 接既有(){

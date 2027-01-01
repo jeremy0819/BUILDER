@@ -23,7 +23,7 @@ check(menu.indexOf('id="forget-all"')<menu.indexOf('class="sbx-old"')&&
   ['simulator.html','guide.html','whitepaper.html','briefing.html','evaluator.html'].every(f=>menu.indexOf(f)>menu.indexOf('class="sbx-old"')),'old and teaching pages sit in one folded group');
 
 const site=read('dashboard.html');
-check(!/DEMO_CASE|demo-case/.test(site)&&/btn-demo/.test(html),'the demo case is only added by its button on the homepage');
+check(!/DEMO_CASE|demo-case\.js|btn-demo/.test(site+html),'the site ships no demo cases');
 check(site.includes('function openNewCase(){ location.href="index.html?new=1#entry"; }'),'Workspace new-case command enters new mode, not editing');
 for(const page of ['dashboard.html','evaluator.html','os-simulator.html','overview.js','executive-dashboard.js'])
   check(!/uros\.active_case|order\s*\|\|\s*\[\]\)\s*\[0\]|order\[0\]/.test(read(page)),page+' never opens a stored case on its own');

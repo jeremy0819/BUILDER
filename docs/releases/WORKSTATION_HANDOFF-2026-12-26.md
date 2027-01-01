@@ -22,8 +22,8 @@
 | `main` `9909c18` | Core 0.9.0 與十二種專業角色測試後的修正（審查文件 E21–E30、§5 待決事項） | 2026-12-28 經使用者同意合併，main 的 CI 成功；**網站部署在 GitHub 端失敗**（找不到剛上傳的成品） |
 | `main` `a5c8185` | 測試人員回報後的修正：進站空白、首頁精簡、重做描基地範圍（審查文件 E31–E35） | 2026-12-29 經使用者同意合併，main 的 CI 成功；網站部署又失敗，原因相同，隨下一列一起上線 |
 | `main` `993de73` | Core 0.9.1 與第二輪測試後的修正（審查文件 E36–E45）；`pages.yml` 拆成建置與部署兩個工作並重試一次 | 2026-12-29 經使用者同意合併，**網站部署一次成功，公開網站已是這一版** |
-| `claude/profit-and-costs` | Core 0.10.0：不賺錢的案子不會是 GO、合建分配比例、拆除等費用欄位、權利變換的營業稅照財政部原文；刪除示範案 A、B、C | **未合併；合併會更新公開網站，先問使用者** |
-| `claude/second-review`、`claude/clean-start`、`claude/expert-review`、`claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
+| `main`（2027-01-01 合併 `claude/profit-and-costs`） | Core 0.10.0：不賺錢的案子不會是 GO、合建分配比例、拆除等費用欄位、權利變換的營業稅照財政部原文；刪除全部示範案 | 經使用者同意合併；網站部署結果看 Actions 的「Deploy apps/web to GitHub Pages」 |
+| `claude/profit-and-costs`、`claude/second-review`、`claude/clean-start`、`claude/expert-review`、`claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
 首頁怎麼運作：`land-map.html` 是唯一對外連線的子頁（CSP 只列六個網域），以 postMessage 和首頁溝通；`land-desk.js` 是控制器；
@@ -51,7 +51,8 @@
 3. 是否把四層分工寫進 `ARCHITECTURE.md` 成為 D7。
 4. 第 37 條已於 2026-12-26 對照全國法規資料庫，內容與 `core/redcf/consent_rules.json` 一致。還要決定：要不要打 `os-v0.7.0` 標籤；`governance/VERSION_POLICY.md` 的「現值」仍寫 0.6.0（該資料夾要先問）。
 5. 示範案 A、B、C 已在 2026-12-30 依使用者指示刪除（`demo-cases.js` 與產生它的工具）；案例 A 的虛構資料移到 `tests/web/fixtures/saved-case.json`，只給測試當舊存檔用。
-   還剩案例 D（`demo-case.js`，Core 0.3.0 的快照），「載入示範案件」按鈕現在只載入它。要不要也刪，等使用者決定。
+   案例 D（`demo-case.js`、產生它的工具、「載入示範案件」按鈕）在 2027-01-01 依使用者指示刪除，網站不再附示範案。
+   `schemas/examples/v2/` 裡的範例檔是凍結合約與自動測試用的，不是示範案，沒有動。此項已結案。
 6. `pages.yml` 的觸發路徑要不要加 `tools/land-map/` 與 `tools/city-context-lab/`。目前只改這兩處不會自動部署。
 7. `law_db.BONUS_危老` 已在 Core 0.7.2 改成現行條文。同檔的 `BONUS_都更` 條號看起來也過期，要不要核對等使用者決定。
 8. 要不要付費申請全國圖資：逐筆地籍向國土測繪中心，都市計畫分區向國土管理署（簽約服務，受理到 116-11-30）。這是其他縣市能自動判斷分區的最快做法。
@@ -72,7 +73,7 @@ python tools/prepare_pyodide.py
 python -m pytest -q                         # 578 passed
 for f in tests/web/*.mjs; do node "$f" || break; done   # 29 支
 node tools/browser/verify_land.mjs          # 202 passed；後面可接組名，分幾路同時跑
-node tools/browser/verify_home.mjs          # 114 passed
+node tools/browser/verify_home.mjs          # 112 passed
 node tools/browser/verify_pages.mjs         # 67 passed
 bash check_no_real_names.sh
 ```

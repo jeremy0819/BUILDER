@@ -238,12 +238,6 @@ try{
   const pending=await down.evaluate(()=>CaseBus.activeRecord());
   check(pending.snap.input_hash.startsWith('pending:'),'input-only creation is not a fabricated Core snapshot');
   check(pending.engine.params.基地面積===920,'input-only save retains the entered fact');
-  await down.goto(origin+'/BUILDER/index.html');await down.locator('#more-menu > summary').click();
-  await down.locator('.sbx-old > summary').click();await down.locator('#btn-demo').click();await down.waitForURL('**/BUILDER/dashboard.html');await down.waitForFunction(()=>typeof CaseBus!=='undefined'&&!!CaseBus.activeRecord());
-  check(await down.evaluate(pid=>{const s=CaseBus.readStore();return s.projects[pid]&&s.order.some(id=>s.projects[id].demo);},pending.pid),'explicit demo request preserves the user-created case');
-  const demoGone=await down.evaluate(()=>{const s=CaseBus.readStore(),id=s.order.find(p=>s.projects[p].demo);delete s.projects[id];s.order=s.order.filter(p=>p!==id);CaseBus.writeStore(s);return id;});
-  await down.reload();await down.waitForFunction(()=>typeof CaseBus!=='undefined'&&typeof openNewCase==='function');
-  check(await down.evaluate(({id,pid})=>{const s=CaseBus.readStore();return !s.projects[id]&&s.projects[pid].snap.input_hash.startsWith('pending:');},{id:demoGone,pid:pending.pid}),'a deleted demo stays deleted and the user case is untouched');
   await down.goto(origin+'/BUILDER/index.html#demo');
   await down.locator('#demo-steps [data-step="site"]').click();
   await down.waitForFunction(()=>/無法使用/.test(document.getElementById('demo-out')?.textContent||''),null,{timeout:60000});
