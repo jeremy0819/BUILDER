@@ -176,6 +176,24 @@ body.sbx-home{
 .sbx-table .neg{color:var(--over)}
 .sbx-table tr.sel th{font-weight:700}.sbx-table tr.sel td,.sbx-table tr.sel th{color:var(--studio-orange)}
 
+/* ── 法規條件：已確認／待確認 ── */
+.rules{margin-top:22px;padding-top:4px;border-top:1px solid var(--line);scroll-margin-top:72px}
+.rules .sbx-h3{margin-top:14px}.rules .sbx-note{margin-top:4px}
+.rule-list{margin:6px 0 0;padding:0;list-style:none}
+.rule-list li{padding:9px 0;border-bottom:1px solid var(--line)}
+.rule-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rule-name{font-size:15px;color:var(--mute);overflow-wrap:anywhere}.rule-name b{color:var(--ink);font-weight:600}
+.rule-row small{font-size:13px;line-height:1.5;color:var(--mute)}
+.rule-row .link{flex:none;min-height:44px;font-size:14px}
+.rule-tag{display:inline-block;flex:none;padding:1px 7px;border:1px solid currentColor;border-radius:4px;color:var(--warn);font-size:12px;font-weight:600;line-height:1.5}
+.rule-list [data-ok=true] .rule-tag{color:var(--ok)}
+.rcell .rule-tag{margin-top:4px}
+.rule-form{display:grid;gap:10px;margin:8px 0 6px;padding:12px 14px;border-radius:6px;background:var(--panel2);font-size:14px}
+.rule-form p{margin:0;font-size:14px;line-height:1.6}.rule-form label{display:grid;gap:4px}
+.rule-form input,.rule-form select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.rule-form .rule-err{color:var(--warn);font-weight:600}.rule-form .rule-err:empty{display:none}
+.rule-form .sbx-btns{margin-top:0}
+
 /* ── 風險演練 ── */
 .premises ul{margin:0;padding-left:1.2em;font-size:15px;line-height:1.7;color:var(--mute)}
 .drill{margin-top:28px;scroll-margin-top:72px;border-top:1px solid var(--line)}

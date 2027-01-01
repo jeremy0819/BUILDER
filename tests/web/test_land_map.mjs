@@ -256,11 +256,55 @@ check("Taoyuan: the plan follows the point, and a point near a line lists both p
   assert.match(Z.html(out), /不在本站收錄的 12 份細部計畫範圍內/); assert.ok(!/<button/.test(Z.html(out)));
   for (const id of ids) assert.ok(Z.html({...edge, found: {inside: [{name: id, was: "", metres: 99, count: 1}], near: []}}).includes("在下面這份細部計畫裡"), id);
 });
+const N = require(resolve(root, "apps/web/land-zoning-national.js"));
+const solid = hex => [[hex, 81]], hatch = (a, b) => [[a, 65], [b, 16]];
+check("outside the city plans: the two official maps give the land class, and only the national rule gives numbers", () => {
+  const at = (zone, use, code = "10008010") => zoneView(code, {label: "某鎮", paint: {zone, use}});
+  const offers = view => [...Z.html(view).matchAll(/data-ask="([^"]+)" data-zone="([^"]+)" data-from="([^"]+)"/g)].map(m => m.slice(1));
+  // 甲、乙、丙種在官方圖上同色，要靠分區分；農業區分不出甲種或山坡地的丙種，兩個都列。
+  assert.deepEqual(offers(at(solid("ff0000"), solid("e60012"))), [["建蔽率 60% 容積率 240%", "乙種建築用地", "非都市土地使用管制規則第 9 條"]]);
+  assert.deepEqual(offers(at(solid("4ce600"), solid("e60012"))).map(o => o.slice(0, 2)), [["建蔽率 40% 容積率 120%", "丙種建築用地"]]);
+  assert.deepEqual(offers(at(solid("ffa500"), solid("e60012"))).map(o => o[1]), ["甲種建築用地", "丙種建築用地"]);
+  assert.match(Z.html(at(solid("ffa500"), solid("e60012"))), /編定使用種類/);
+  for (const [use, say] of [["fff100", /不是建築用地/], ["81292d", /給工廠用的，不能蓋住宅/]]) {
+    assert.deepEqual(offers(at(solid("ffff00"), solid(use))), [], "no number is offered for land that cannot hold homes");
+    assert.match(Z.html(at(solid("ffff00"), solid(use))), say);
+  }
+  assert.match(Z.html(at(solid("ffff00"), hatch("81292d", "ffffff"))), /多半是道路/);
+  assert.equal(N.read({zone: solid("ffff00"), use: hatch("e60012", "00693e")}).use, "特定目的事業用地", "hatching is not the solid class of the same colour");
+  // 靠近界線、讀不到、不在非都市土地範圍，三種都要說清楚，不猜。
+  assert.match(Z.html(at(solid("ffff00"), [["fff100", 40], ["e60012", 30], ["00693e", 11]])), /靠近兩種用地的界線/);
+  assert.equal(N.read({zone: solid("ffff00"), use: [["fff100", 79], ["123456", 2]]}).use, "農牧用地", "a stray pixel is ignored");
+  assert.match(Z.html(zoneView("66000010", {paint: null})), /分區圖讀不到/);
+  assert.equal(N.read({zone: solid("123456"), use: solid("fff100")}).state, "failed", "a colour missing from the legend is not guessed");
+  const city = zoneView("10017010", {label: "基隆市中正區", paint: {zone: [], use: []}});
+  assert.match(Z.html(city), /多半在都市計畫區內/); assert.match(Z.html(city), /住宅區 60%、商業區 80%/);
+  assert.deepEqual(offers(city), [], "a coverage limit alone is not offered as a pair of numbers");
+  // 官方資料說在都市計畫區外，就不再列那個城市的住宅區清單。
+  assert.ok(!/住一/.test(Z.html(at(solid("ff0000"), solid("e60012"), "64000380"))));
+  for (const [name, [cover, far]] of Object.entries(N.NONURBAN.uses)) assert.ok(name.endsWith("用地") && cover <= 70 && far >= cover && far <= 300, name);
+  for (const law of [N.NONURBAN, N.PROVINCE, ...Object.values(N.BYLAWS)]) {
+    assert.match(law.url, /^https:\/\/[a-z.-]+\.gov\.tw\//); assert.match(law.date, /^\d{4}-\d\d-\d\d$/);
+  }
+  assert.equal(N.bylaw("65000010").cover[0][1], 50); assert.equal(N.bylaw("09020010"), null, "Kinmen is not under the provincial rule");
+});
+check("the zone handed to the rule list is one zone with its source, or nothing", () => {
+  const rural = {zone: solid("ff0000"), use: solid("e60012")};
+  assert.deepEqual(Z.zoneOf(zoneView("10008010", {paint: rural})), {name: "鄉村區，乙種建築用地", from: "國土測繪中心非都市土地圖（110 年 4 月）"});
+  assert.equal(Z.zoneOf(zoneAt("63000030", [121.5355, 25.03])).name, "公園用地");
+  assert.equal(Z.zoneOf(zoneView("63000030")), null);
+  assert.equal(Z.zoneOf(zoneAt("68000010", [121.3135, 24.9893])), null, "a plan boundary is not a zone");
+});
 check("without an exact position, or without the file, no zone is claimed", () => {
   const rough = zoneView("63000030", {rough: true});
   assert.match(Z.html(rough), /目前只找到路/); assert.equal(Z.brief(rough)[1], "點出位置後判斷");
   assert.match(Z.html(zoneView("63000030", {state: "loading"})), /正在讀取/); assert.match(Z.html(zoneView("63000030", {state: "failed"})), /讀不到/);
   assert.equal(Z.brief(zoneView("66000010")), null); assert.equal(Z.fileOf("64000010"), null);
+});
+check("zoning can be asked for by name, and a labelled household count is read", () => {
+  for (const q of ["分區", "使用分區", "這裡是什麼分區", "板橋區 分區", "丙建"]) assert.ok(ask(q).actions.includes("zoning"), q);
+  assert.deepEqual(ask("房價 50 戶數 12").params, {住宅單價: 50, 戶數: 12});
+  assert.equal(ask("同意戶數 12").params.戶數, undefined);
 });
 check("price questions, rankings and the strategy summary are understood", () => {
   assert.deepEqual(ask("板橋區 房價").layersOn, ["priceNew"]);

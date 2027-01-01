@@ -222,6 +222,9 @@ details.adv .q input{font-size:14px}
       <div class="rgrid" id="ro-grid"></div>
     </div>
 
+    <!-- 每一項法規條件是已確認還是待確認（rule-status.js）。固定顯示，不收合 -->
+    <section class="rules" id="rules" aria-label="法規條件"></section>
+
     <!-- 這些數字的前提：還沒填的預設值，以及 Core 沒有反映的地方 -->
     <div class="premises" id="premises"></div>
 
@@ -262,6 +265,8 @@ details.adv .q input{font-size:14px}
 <script src="case-store.js"></script>
 <script src="browser-backup.js"></script>
 <script src="consent-rules.js"></script>
+<script src="evidence-ledger.js"></script>
+<script src="rule-status.js"></script>
 <script src="case-bus.js"></script>
 <script src="workflow-logic.js"></script>
 <script src="pm-workflow.js"></script>
@@ -286,6 +291,9 @@ details.adv .q input{font-size:14px}
     {k:"return_rate",          l:"全案投報率", u:"",    fmt:"pct",  note:"地主分回÷共同負擔，稅前。不是建商利潤，也不是年報酬率"}
   ];
 
+  /* 這幾個結果直接跟著法規條件變。還有條件沒確認，就固定標「待確認」。 */
+  var LEGAL = ["allow_floor_area", "shared_cost_ratio", "return_rate"];
+
   /* 四個基本數字一開始是空的：預設值看起來像上一個人留下的資料。 */
   function 空白表單(){
     var f = B.defaults();
@@ -295,6 +303,19 @@ details.adv .q input{font-size:14px}
   var 表單 = 空白表單();
   /* 房價從哪裡帶進來的（行情按鈕、市況模擬）。數字一改就不算數。 */
   var 帶入 = null;
+  /* 法規條件的狀態，都綁著當時的值：分區從哪裡來、數字從哪裡帶入、使用者對過哪份文件、換地點前填的是什麼。 */
+  var 法規 = window.RuleStatus, 分區 = null, 出處 = {}, 確認 = {}, 換地前 = {}, 開著 = "";
+  function 法規狀態(){
+    var 沒填 = 沒填的欄位(), 規則 = 目前規則();
+    return {form: 表單, unset: 沒填.map(function(f){ return f.k; }), zone: 分區, from: 出處, ok: 確認, moved: 換地前,
+      sample: 原輸入 ? [] : 沒填.filter(function(f){ return B.BASIC.indexOf(f) >= 0; }).map(function(f){ return f.k; }),
+      route: {label: 規則.label, unset: 法規.isDefaultRoute(規則)}};
+  }
+  function 讀法規(rec){
+    var 存的 = rec ? 法規.read(rec) : {ok: {}, from: {}, zone: null, cover: null};
+    確認 = 存的.ok; 出處 = 存的.from; 分區 = 存的.zone; 換地前 = {}; 開著 = "";
+    if(存的.cover) 表單.建蔽率 = 存的.cover;   // 計算輸入只存樓板，建蔽率記在來源紀錄裡
+  }
   function 房價來源(){ return 帶入 && Number(表單.住宅單價) === Number(帶入.value) ? 帶入 : null; }
   /* 原輸入＝既有案件的完整計算輸入；動過＝使用者這次改過的欄位。沒動過的不得改寫。 */
   var 原輸入 = null, 動過 = {}, 舊預設 = [];   // 舊預設＝存檔時還沒改過的欄位
@@ -334,7 +355,7 @@ details.adv .q input{font-size:14px}
     B.FIELDS.forEach(function(f){
       var el = $("f-"+f.k); if(!el) return;
       el.addEventListener("input", function(){
-        表單[f.k] = el.value === "" ? "" : Number(el.value); 動過[f.k] = true;
+        表單[f.k] = el.value === "" ? "" : Number(el.value); 動過[f.k] = true; delete 換地前[f.k];
         var 標記 = el.closest(".q").querySelector(".sample"); if(標記) 標記.remove();
         $("h-"+f.k).textContent = f.ask;
         /* 樓層清空＝回到由 Core 依容積推，不是「填了空白」。 */
@@ -417,6 +438,8 @@ details.adv .q input{font-size:14px}
     if(!R) 畫送審(null);
     /* 買地自己蓋，或合建談定了分配比例：算出來的是建商的利潤，不是地主分回。 */
     var 買地 = 表單.mode === "合建" && Number(表單.土地成本) > 0, 建商的 = 買地 || 有分配();
+    var 待確認 = 法規.pending(法規.rows(法規狀態()), true).length;
+    畫法規();
     $("ro-grid").innerHTML = READOUT.map(function(c){
       var v = R ? R[c.k] : undefined;
       var 有 = R && v != null;
@@ -429,9 +452,39 @@ details.adv .q input{font-size:14px}
       var 投報 = 建商的 && c.k === "return_rate";
       return '<div class="rcell"><div class="rl">'+(投報 ? "建商投報率" : c.l)+'</div>'
         + '<div class="'+cls+'">'+txt+(有&&c.u?' <span style="font-size:11px;color:var(--mute)">'+c.u+'</span>':'')+'</div>'
+        + (有 && 待確認 && LEGAL.indexOf(c.k) >= 0 ? '<div class="rule-tag">待確認</div>' : "")
         + '<div class="rn">'+(投報 ? "建商稅前利潤÷"+(買地 ? "含土地的" : "")+"總成本。不是年報酬率" : c.note)+'</div></div>';
     }).join("");
   }
+
+  function 今天(){ var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+  function 畫法規(){
+    var host = $("rules"), 表 = host.querySelector("form"), 填到 = {};
+    if(表 && 表.getAttribute("data-rule-form") === 開著)
+      Array.prototype.forEach.call(表.elements, function(el){ if(el.name) 填到[el.name] = el.value; });
+    host.innerHTML = 法規.html(法規.rows(法規狀態()), 開著, esc, 今天());
+    表 = host.querySelector("form");
+    if(表) Object.keys(填到).forEach(function(n){ 表.elements[n].value = 填到[n]; });
+  }
+  function 改法規(){ 畫讀數(最新 && 最新.input_hash ? 最新.result : null); document.dispatchEvent(new Event("home-rules")); }
+  function 找(選擇器){ var el = $("rules").querySelector(選擇器); if(el) el.focus(); }
+  $("rules").addEventListener("click", function(e){
+    var b = e.target.closest("button"), k;
+    if(!b) return;
+    if((k = b.getAttribute("data-rule-open"))){ 開著 = 開著 === k ? "" : k; 畫法規(); 找(開著 ? "form input, form select" : '[data-rule-open="' + k + '"]'); }
+    else if((k = b.getAttribute("data-rule-undo"))){ delete 確認[k]; 改法規(); 找('[data-rule-open="' + k + '"]'); }
+    else if(b.hasAttribute("data-rule-cancel")){ k = 開著; 開著 = ""; 畫法規(); 找('[data-rule-open="' + k + '"]'); }
+  });
+  $("rules").addEventListener("submit", function(e){
+    e.preventDefault();
+    var f = e.target.elements, k = 開著;
+    if(k === 法規.ZONE && f.value.value.trim() && (!分區 || f.value.value.trim() !== 分區.name)) 分區 = {name: f.value.value.trim(), from: ""};
+    var 值 = 法規.rows(法規狀態()).filter(function(r){ return r.k === k; })[0].value;
+    var 錯 = 法規.problem(k === 法規.ZONE && !f.value.value.trim() ? "" : 值, f.doc.value, f.date.value, 今天());
+    if(錯){ e.target.querySelector(".rule-err").textContent = 錯; return; }
+    確認[k] = {value: 值, doc: f.doc.value, date: f.date.value}; 開著 = "";
+    改法規(); 找('[data-rule-undo="' + k + '"]');
+  });
 
   function 有分配(){ return 表單.mode === "合建" && String(表單.地主分配比例 == null ? "" : 表單.地主分配比例).trim() !== ""; }
 
@@ -631,6 +684,7 @@ details.adv .q input{font-size:14px}
         // Case identity must not collide merely because two cases share the same inputs.
         rec.pid="prj-"+crypto.randomUUID();rec.wf.project.project_id=rec.pid;
       }
+      rec = 記法規(rec);
       目前pid = existing ? B.replace(目前pid, rec) : B.upsert(rec);
     } catch (e) {
       主動作("再試一次儲存","plus");
@@ -641,11 +695,20 @@ details.adv .q input{font-size:14px}
     location.href = "dashboard.html";
   });
 
+  /* 法規條件的狀態跟案件一起存。來源紀錄寫不進去（滿了或格式壞了）時案件照存，下次打開會是待確認。 */
+  function 記法規(rec){
+    try{ return 法規.write(rec, 法規狀態(), function(){ return crypto.randomUUID(); }, new Date().toISOString()); }
+    catch(e){ console.warn("法規條件沒有記下來：", e.message); return rec; }
+  }
+
   /* 新的地：清空。既有案件：改回存檔時的條件。 */
   function 重填(){
     動過 = {}; 還原說明 = ""; 專案前 = {};
     表單 = 原輸入 ? B.formOf(B.activeRecord()) : 空白表單();
     帶入 = 原輸入 ? B.activeRecord().price_source || null : null;
+    var 地圖分區 = 原輸入 ? null : 分區;   // 清空的是數字，選到的地點還在
+    讀法規(原輸入 ? B.activeRecord() : null);
+    if(地圖分區 && 地圖分區.from) 分區 = 地圖分區;
     if(!原輸入) $("case-name").value = "";
     輸入失效(); 畫表單(); 試算();
     $("f-基地面積").focus();
@@ -661,6 +724,7 @@ details.adv .q input{font-size:14px}
     目前pid = rec.pid;
     原輸入 = rec.engine; 動過 = {}; 舊預設 = rec.defaults || []; 帶入 = rec.price_source || null;
     表單 = B.formOf(rec);
+    讀法規(rec);
     $("btn-reset-label").textContent = "改回存檔時的條件";
     $("start-title").textContent = "調整：" + ((rec.snap && rec.snap.code_name) || "你的案件");
     $("case-name").value = $("case-name").placeholder = (rec.snap && rec.snap.code_name) || "我的案件";
@@ -732,13 +796,31 @@ details.adv .q input{font-size:14px}
     why: function(e){ return 失敗 ? "計算核心目前無法使用，這裡不顯示估算值。你填的條件已保留。" : 人話(e && e.message) + "。"; },
     latest: function(){ return 最新; },
     unset: function(){ return 沒填的欄位().map(function(f){ return f.k; }); },
-    /* from＝房價的出處 {text, place}；自己打的房價沒有出處。 */
+    /* from＝數字的出處 {text, place, zone}；自己打的沒有出處。 */
     set: function(fields, from){
       換條件(fields);
+      法規.ITEMS.forEach(function(i){
+        if(!(i.k in fields)) return;
+        delete 換地前[i.k]; delete 出處[i.k];
+        if(from) 出處[i.k] = {value: fields[i.k], text: from.text};
+      });
+      if(from && from.zone && (!分區 || !分區.from)) 分區 = {name: from.zone, from: "", picked: true};   // 從上限表挑的，不是查到的
       if("住宅單價" in fields) 帶入 = from ? Object.assign({value: fields.住宅單價}, from) : null;
       輸入失效(); 畫表單(); 試算();
     },
     priceSource: 房價來源,
+    /* 地圖查到的分區 {name, from}。使用者自己填的分區不蓋掉。 */
+    zone: function(z){
+      if(!z || (分區 && ((!分區.from && !分區.picked) || (分區.name === z.name && 分區.from === z.from)))) return;
+      分區 = z; 改法規();
+    },
+    /* 換到另一塊地：原本的確認和出處都不算數，留著的數字標成「換地點前填的」。 */
+    moved: function(){
+      確認 = {}; 出處 = {}; 分區 = null; 換地前 = {};
+      法規.ITEMS.forEach(function(i){ if(動過[i.k] || 原輸入) 換地前[i.k] = 表單[i.k]; });
+      改法規();
+    },
+    rules: function(){ return 法規.rows(法規狀態()); },
     run: function(fields){ return 備輸入(fields).then(function(ready){ return RT.recompute(ready.engine, 目前規則().id); }); },
     /* 還差哪些數字，沒有就是空字串。 */
     missing: function(){ return 缺說明({}); },
@@ -768,7 +850,9 @@ details.adv .q input{font-size:14px}
       /* 欄位也要跟著換，不然畫面寫 70、實際用 50 在算。這裡改到一半的欄位保留。 */
       var 新表單 = B.formOf(rec);
       Object.keys(動過).forEach(function(k){ 新表單[k] = 表單[k]; });
-      原輸入 = rec.engine; 表單 = 新表單; 輸入失效(); 畫表單(); 試算();
+      原輸入 = rec.engine; 表單 = 新表單;
+      var 改到一半 = 表單.建蔽率; 讀法規(rec); if(動過.建蔽率) 表單.建蔽率 = 改到一半;
+      輸入失效(); 畫表單(); 試算();
     }
   });
 })();
@@ -777,6 +861,7 @@ details.adv .q input{font-size:14px}
 <script src="market-snapshot.js"></script>
 <script src="land-gazetteer.js"></script>
 <script src="land-prices.js"></script>
+<script src="land-zoning-national.js"></script>
 <script src="land-zoning.js"></script>
 <script src="land-sources.js"></script>
 <script src="land-assistant.js"></script>

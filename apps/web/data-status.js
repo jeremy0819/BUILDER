@@ -12,10 +12,16 @@
     var ownership=owners.filter(function(s){return filled(s.ownership_complexity)||filled(s.signability);}).length;
     var expected=Number.isInteger(snap.total)&&snap.total>=0?snap.total:null;
     var rows=[];
-    function input(label,value,href){rows.push({label:label,value:filled(value)?String(value):"—",status:filled(value)?"已輸入，待查核":"未填",source:filled(value)?"Core 輸入；原始來源未記錄":"未記錄",checked:"未記錄",href:href});}
-    input("基地面積",params.基地面積,"dashboard.html");
-    input("法定容積率",params.容積率,"dashboard.html");
-    input("容積獎勵率",params.獎勵率,"dashboard.html");
+    /* 法規條件是否對過文件，由 rule-status.js 從案件的來源紀錄讀出來。 */
+    var rules=eng.params&&root.RuleStatus&&root.CaseBus?root.RuleStatus.of(rec):[];
+    function input(label,value,href,rule){
+      var r=rules.filter(function(x){return x.k===rule;})[0],has=filled(value);
+      rows.push({label:label,value:has?String(value):"—",status:!has?"未填":r&&r.ok?"已確認（使用者自己對過文件）":r?"待確認":"已輸入，待查核",
+        source:!has?"未記錄":r?r.why:"Core 輸入；原始來源未記錄",checked:"未記錄",href:href});
+    }
+    input("基地面積",params.基地面積,"index.html#entry","基地面積");
+    input("法定容積率",params.容積率,"index.html#entry","容積率");
+    input("容積獎勵率",params.獎勵率,"index.html#entry","獎勵率");
     input("營造單價",params.營造單價,"evaluator.html");
     rows.push({label:"基地查核紀錄",value:filled(land.reference)?land.reference:"—",status:filled(land.reference)&&date(land.checked_on)!=="未記錄"?"已登錄來源與日期":"來源或日期未齊",source:filled(land.reference)?land.reference:"未記錄",checked:date(land.checked_on),href:"dashboard.html",note:"此紀錄只屬於基地資料，不自動驗證上列 Core 輸入。"});
     rows.push({label:"地主清冊",value:owners.length+" / "+(expected===null?"預期戶數未記錄":expected),status:expected>0&&owners.length===expected?"代號數量相符，待查核":"未能核對完整",source:"案件地主紀錄；名冊來源未記錄",checked:"未記錄",href:"os-simulator.html#workflow-board"});

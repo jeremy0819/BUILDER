@@ -57,8 +57,9 @@ function tile(rgba) {
 }
 const cors = { "access-control-allow-origin": "*" },
   FLAT = tile([128, 40, 0, 255]),
-  RED = tile([200, 60, 40, 255]);
-async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed, sample = true, touch = false } = {}) {
+  RED = tile([200, 60, 40, 255]),
+  CLEAR = tile([0, 0, 0, 0]);
+async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed, sample = true, touch = false, paint = {} } = {}) {
   // 每組用自己的瀏覽器：同一個瀏覽器的 3D 頁面共用一個繪圖程序，會互相排隊，慢的主機上一次點擊等過 30 秒。
   const browser = await chromium.launch({
     headless: true,
@@ -72,7 +73,11 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed,
     errors = [];
   if (seed) await context.addInitScript(seed);
   const answers = {
-    "wmts.nlsc.gov.tw": (r) => r.fulfill({ headers: cors, contentType: "image/png", body: RED }),
+    // 點查時會讀非都市土地的兩張圖。沒指定就是透明，代表那一點不是非都市土地。
+    "wmts.nlsc.gov.tw": (r) => {
+      const layer = (r.request().url().match(/nURBAN[12](?=.*\/19\/)/) || [])[0];
+      return r.fulfill({ headers: cors, contentType: "image/png", body: layer ? paint[layer] || CLEAR : RED });
+    },
     "s3.amazonaws.com": (r) => r.fulfill({ headers: cors, contentType: "image/png", body: FLAT }),
     "api.nlsc.gov.tw": (r) =>
       r.request().url().includes("LandUse")
@@ -176,17 +181,20 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed,
 }
 try {
   const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles,
-    outline, touchOutline, secondReview, simulatedPrice, jointAndCosts };
+    outline, touchOutline, secondReview, simulatedPrice, jointAndCosts, ruleStatus };
   const only = process.argv.slice(2); // 本機只想重跑幾組時，把組名接在後面
   for (const name of only) await groups[name]();
-  // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分兩批。
-  if (!only.length) {
-    await Promise.all([desktop(), offlinePhone(), riskDrill()]);
-    await Promise.all([savedCase(), consentRoute(), siteQuestions()]);
-    await Promise.all([marketScenario(), expertReview(), caseFiles()]);
-    await Promise.all([outline(), touchOutline()]);
-    await Promise.all([secondReview(), simulatedPrice()]);
-  }
+  // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分批。
+  const batches = [
+    [desktop, offlinePhone, riskDrill],
+    [savedCase, consentRoute, siteQuestions],
+    [marketScenario, expertReview, caseFiles],
+    [outline, touchOutline],
+    [secondReview, simulatedPrice],
+    [jointAndCosts, ruleStatus],
+  ];
+  assert.deepEqual(new Set(batches.flat()), new Set(Object.values(groups)), "每一組都要排進批次，不然自動檢查不會跑到");
+  if (!only.length) for (const batch of batches) await Promise.all(batch.map((run) => run()));
   console.log("LAND BROWSER: " + passed + " passed");
 } finally {
   await Promise.all(browsers.map((b) => b.close()));
@@ -1398,6 +1406,69 @@ async function riskDrill() {
 }
 
 // Editing a saved case from the homepage used to rebuild it from the short form, dropping its roster and finance settings.
+// 法規條件：固定標示、由使用者對過文件才算確認、存檔再打開狀態還在。
+async function ruleStatus() {
+  const v = await visit({ sample: false, paint: { nURBAN1: tile([255, 0, 0, 255]), nURBAN2: tile([230, 0, 18, 255]) } }),
+    { page } = v,
+    row = (k) => page.locator('[data-rule="' + k + '"]'),
+    marks = () => page.locator("#ro-grid .rule-tag").count(),
+    settled = () => page.waitForFunction(() => HomeWork.latest(), null, { timeout: 120000 });
+  await v.ask("23.97531, 120.95454");
+  await page.waitForFunction(() => /鄉村區，乙種建築用地/.test(document.getElementById("sec-place").textContent), null, { timeout: 20000 });
+  check(true, "land outside the city plans is read from the official maps at that point");
+  await v.ask("分區");
+  await page.locator('#area-say [data-zone="乙種建築用地"]').click();
+  check((await page.locator("#f-容積率").inputValue()) === "240", "the national limit can be put into the simulation");
+  await v.ask("基地 800 ㎡ 房價 50 戶數 12");
+  await v.answered();
+  await settled();
+  check(/待確認.*使用分區.*法定容積率/s.test(await v.said()), "the answer itself says which conditions are still open");
+  check((await marks()) === 3, "floor area, shared cost and return are each marked while a condition is open");
+  const list = await page.locator("#rules").innerText();
+  check(list.includes("6 項待確認") && (await page.locator("#rules details").count()) === 0, "every condition is listed and nothing is folded away");
+  check(/國土測繪中心非都市土地圖.*地圖不能當證明/.test(await row("使用分區").innerText()), "a zone read from a map says the map is not proof");
+  check(/非都市土地使用管制規則第 9 條.*還沒對過/.test(await row("容積率").innerText()), "a limit taken from the rules names them");
+  check((await row("基地面積").innerText()).includes("使用者填寫，未附來源"), "a typed number says it has no source");
+
+  const confirm = async (k, date) => {
+    await row(k).locator("[data-rule-open]").click();
+    if (date) await row(k).locator("input[name=date]").fill(date);
+    await row(k).locator("button[type=submit]").click();
+  };
+  await confirm("容積率");
+  check((await row("容積率").innerText()).includes("請填文件上的日期"), "confirming needs the document's date");
+  await row("容積率").locator("[data-rule-cancel]").click();
+  for (const k of ["使用分區", "基地面積", "容積率", "建蔽率", "獎勵率"]) await confirm(k, "2026-11-03");
+  check((await marks()) === 0 && (await page.locator("#rules").innerText()).includes("1 項待確認"), "the marks go away only when every volume condition is confirmed");
+  await page.locator("#f-容積率").evaluate((n) => {
+    for (let d = n; d; d = d.parentElement) if (d.tagName === "DETAILS") d.open = true;
+  });
+  await page.locator("#f-容積率").fill("230");
+  await page.waitForFunction(() => /待確認/.test(document.querySelector('[data-rule="容積率"]').textContent), null, { timeout: 60000 });
+  await settled();
+  check((await marks()) === 3, "changing a confirmed number puts it back to unconfirmed");
+
+  await page.locator("#btn-go:not([disabled])").click();
+  await page.waitForURL("**/dashboard.html");
+  const facts = await page.evaluate(() => CaseBus.activeRecord().evidence_facts);
+  check(facts.length >= 5 && facts.every((f) => f.verification_status === "unverified"), "the status is kept as unverified evidence, not as a verified fact");
+  await page.goto(origin + "/meeting.html");
+  check(/法規條件：2 項待確認/.test(await page.locator("#meeting-rules-title").innerText()), "the meeting brief repeats the open conditions");
+  await page.goto(origin + "/index.html#entry");
+  await v.until((d) => d.ready);
+  await settled();
+  check(
+    (await row("基地面積").getAttribute("data-ok")) === "true" &&
+      (await row("容積率").getAttribute("data-ok")) === "false" &&
+      (await page.locator("#f-建蔽率").inputValue()) === "60",
+    "reopening the case keeps each status, and the building coverage that was typed",
+  );
+  await v.ask("25.02934, 121.53996");
+  await page.waitForFunction(() => /換地點前填的/.test(document.getElementById("rules").textContent), null, { timeout: 30000 });
+  check((await row("基地面積").getAttribute("data-ok")) === "false", "another site starts unconfirmed");
+  check(v.errors.length === 0, "no unhandled errors in the rule list");
+  await v.context.browser().close();
+}
 async function savedCase() {
   const v = await visit(),
     { page } = v;

@@ -17,6 +17,7 @@ SOURCES = re.compile(r"^(apps/web|core|tools|tests)/.*\.(js|mjs|css|html|py)$")
 GENERATED = {f"apps/web/{name}.js" for name in (
     "core-bundle", "demo-block", "land-gazetteer", "land-prices",
     "land-road-prices", "land-zones-taipei", "land-zones-taoyuan", "market-snapshot", "calibration-data", "chart-contracts")}
+GENERATED |= {f"apps/web/zones/{path.name}" for path in (ROOT / "apps/web/zones").glob("*.js")}
 SWALLOWED = re.compile(r"catch\s*(?:\([^)]*\))?\s*\{\s*\}|except[^\n:]*:\s*\n?\s*pass\b")
 
 

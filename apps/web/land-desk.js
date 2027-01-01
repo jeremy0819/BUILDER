@@ -258,6 +258,7 @@
     return drawing ? "停止描範圍" : spot.outline ? "調整基地範圍" : "描出基地範圍";
   }
   function renderPlace() {
+    W.zone(window.LandZoning.zoneOf(zoneView()));
     var links = S.linksFor(spot.county),
       name = spot.label || "全台灣";
     var groups = S.GROUPS.map(function (g) {
@@ -316,7 +317,7 @@
       isOpen("lyrs") +
       "><summary>疊上圖層</summary>" +
       groups +
-      '<p class="sbx-note">3D 建物來自 OpenStreetMap，有些高度是推估的。</p></details>' +
+      '<p class="sbx-note">3D 建物來自 OpenStreetMap，有些高度是推估的。高度與外形供空間參考，不能推算可建容積。</p></details>' +
       '<details class="sbx-more gov"' +
       isOpen("gov") +
       "><summary>" +
@@ -379,7 +380,7 @@
   var zoneFiles = {};
   function needZones() {
     var file = spot.point && !spot.rough && window.LandZoning.fileOf(spot.town),
-      key = window.LandZoning.city(spot.town);
+      key = window.LandZoning.keyOf(spot.town);
     if (!file || zoneFiles[key] || zoneFiles[key] === null) return;
     zoneFiles[key] = null;
     var job = document.createElement("script"),
@@ -397,14 +398,15 @@
   var zoneHit = {};
   function zoneView() {
     var Z = window.LandZoning,
-      data = zoneFiles[Z.city(spot.town)],
+      data = zoneFiles[Z.keyOf(spot.town)],
       view = { esc: esc, code: spot.town, rough: !!(spot.point && spot.rough), state: "none" };
+    if (facts && spot.point && !spot.rough) view.paint = facts.paint; // 非都市土地的分區只有圖，讀那一點的顏色
     if (!spot.point || spot.rough || !Z.fileOf(spot.town)) return view;
     view.state = data ? "ready" : data === false ? "failed" : "loading";
     if (!data) return view;
     if (zoneHit.spot !== spot || zoneHit.data !== data)
-      zoneHit = { spot: spot, data: data, found: Z.locate(data, spot.point, spot.outline) };
-    return Object.assign(view, { found: zoneHit.found, date: data.date, near: data.near });
+      zoneHit = { spot: spot, data: data, found: Z.locate(data, spot.point, spot.outline), plan: Z.planAt(data, spot.point) };
+    return Object.assign(view, { found: zoneHit.found, plan: zoneHit.plan, date: data.date, near: data.near });
   }
   function roadName(s) {
     return townLabel(s.roadTown) + s.road;
@@ -836,8 +838,17 @@
     var t = byCode[code];
     return t ? t[1] + t[2] : "";
   }
+  /* 換成另一塊地：行政區不同，或離原本的點超過 100 公尺。第一次選地點不算。 */
+  function otherSite(now, next) {
+    if (now.town && next.town && now.town !== next.town) return true;
+    if (!now.point || !next.point) return false;
+    var x = (now.point[0] - next.point[0]) * 111320 * Math.cos((now.point[1] * Math.PI) / 180),
+      y = (now.point[1] - next.point[1]) * 110574;
+    return Math.hypot(x, y) > 100;
+  }
   function setSpot(next, move) {
     if (drawing) setDrawing(false); // 換了地方，描到一半的角就不算數
+    if (otherSite(spot, next)) W.moved();
     spot = next;
     lost = false;
     facts = null;
@@ -968,14 +979,17 @@
     );
   }
   // 按行情按鈕帶進試算的房價，要記得是哪裡、哪一種中位數。只在那一次點擊有效。
-  var priceFrom = null;
+  var priceFrom = null,
+    zoneFrom = null,
+    DRAWN = { text: "地圖上描的範圍" };
   function bindAsk(host) {
     host.querySelectorAll("[data-ask]").forEach(function (b) {
       b.addEventListener("click", function () {
         $("ask-input").value = b.getAttribute("data-ask");
         priceFrom = b.getAttribute("data-from");
+        zoneFrom = b.getAttribute("data-zone");
         ask(b.getAttribute("data-ask"));
-        priceFrom = null;
+        priceFrom = zoneFrom = null;
       });
     });
   }
@@ -1040,6 +1054,19 @@
       num(f.住宅單價, f.住宅單價 % 1 ? 1 : 0) +
       " 萬／坪"
     );
+  }
+  /* 法規條件還沒確認時，結果旁邊固定說出來。 */
+  function rulesSay() {
+    var open = window.RuleStatus.pending(W.rules(), true);
+    return !open.length
+      ? ""
+      : '<p class="sbx-note"><b class="rule-tag">待確認</b> ' +
+          open
+            .map(function (r) {
+              return esc(r.label);
+            })
+            .join("、") +
+          "還沒對過官方文件，改了上面的數字就會跟著變。</p>";
   }
   function resultTable(r, keys) {
     return (
@@ -1638,7 +1665,7 @@
         q.actions.indexOf("fit") >= 0 ||
         q.actions.indexOf("save") >= 0;
     if (keys.length) {
-      W.set(q.params, priceFrom && { text: priceFrom, place: spot.town });
+      W.set(q.params, priceFrom && { text: priceFrom, place: spot.town, zone: zoneFrom });
       say.push(
         "試算條件改成：" +
           keys
@@ -1714,8 +1741,19 @@
       todo = [];
     if (!spot.point) todo.push("在地圖上點出基地，才查得到地段與現況用途。");
     if (!spot.area) todo.push("描出基地範圍，或把謄本面積填進試算。");
+    var open = window.RuleStatus.pending(W.rules());
     todo.push(
-      "使用分區與法定容積率：" +
+      (open.length
+        ? "法規條件有 " +
+          open.length +
+          " 項待確認：" +
+          open
+            .map(function (r) {
+              return esc(r.label);
+            })
+            .join("、") +
+          "。分區與容積率可以查"
+        : "法規條件都標為已確認。要再查分區：") +
         (zone
           ? '<a href="' + esc(zone.url) + '" target="_blank" rel="noopener noreferrer">' + esc(zone.name) + " ↗</a>"
           : spot.point
@@ -1723,8 +1761,7 @@
               esc(S.officialMap(spot.point)) +
               '" target="_blank" rel="noopener noreferrer">官方圖台 ↗</a>'
             : "點出基地後可直接開官方圖台") +
-        "。" +
-        (W.form().容積率 === "" ? "" : "試算目前用 " + num(W.form().容積率) + "%，還沒對照官方資料。"),
+        "。",
     );
     todo.push("液化與地質敏感區：疊圖層看大範圍，個案以主管機關查詢為準。");
     if (!rec) todo.push("地主清冊與收支：存成案件後補上，才會有 GO／CAUTION／STOP 判定。");
@@ -1742,6 +1779,7 @@
       '<h2 class="sbx-h3">試算</h2>' +
       (W.missing() ? "" : "<p>" + inputs(W.form()) + "。</p>") +
       summary.core +
+      (W.missing() ? "" : rulesSay()) +
       '<h2 class="sbx-h3">還沒確認的事</h2><ul class="todo"><li>' +
       todo.join("</li><li>") +
       "</li></ul>";
@@ -1832,6 +1870,7 @@
                   ? metrics
                   : ["allow_floor_area", "remaining_floor_area", "shared_cost_ratio", "return_rate"],
               ) +
+              rulesSay() +
               meaning(metrics) +
               warn(r, "VOLUME_EXCEEDED").join(""); // 超出容積已經寫在最上面
           if (q.metrics.indexOf("verdict") >= 0) html += verdictSay();
@@ -1956,13 +1995,15 @@
       drawing = false;
       if (d.ring && d.area > 0) {
         var c = d.centre;
-        spot = { point: c, outline: d.ring, area: d.area, town: null, county: null, label: "" };
+        var next = { point: c, outline: d.ring, area: d.area, town: null, county: null, label: "" };
+        if (otherSite(spot, next)) W.moved();
+        spot = next;
         facts = null;
         factsId++;
         send({ type: "land-map-lookup", id: factsId, point: c });
         var typed = Number(W.typed("基地面積")),
           kept = typed > 0 && typed !== drawnArea && typed !== d.area; // 自己填過的面積（多半是謄本）不直接蓋掉
-        if (!kept) W.set({ 基地面積: (drawnArea = d.area) });
+        if (!kept) W.set({ 基地面積: (drawnArea = d.area) }, DRAWN);
         answer("描出基地範圍", [
           "約 " +
             num(d.area) +
@@ -1974,7 +2015,7 @@
         ].filter(Boolean));
         if (kept)
           $("use-drawn").addEventListener("click", function () {
-            W.set({ 基地面積: (drawnArea = d.area) });
+            W.set({ 基地面積: (drawnArea = d.area) }, DRAWN);
             this.disabled = true;
             this.textContent = "已改用 " + num(d.area) + " ㎡";
             develop({ params: {}, changes: [], metrics: [] }, ++asked);

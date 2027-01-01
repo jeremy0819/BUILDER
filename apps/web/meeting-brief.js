@@ -37,6 +37,8 @@
       return f.label+(value!=null&&value!==""?" "+withUnit(f,value):"");
     });
   }
+  /* 法規條件的狀態來自案件自己的來源紀錄（rule-status.js），這裡只轉述。 */
+  function rules(rec){return rec.engine&&root.RuleStatus&&fields().length?root.RuleStatus.of(rec):[];}
   function model(rec,activity,baseline,agenda,facts,provenance){
     if(!rec)return null;
     var wf=rec.wf||{},snap=rec.snap||{},view=rec.view||{},pulse=root.ProjectPulse.model(rec,activity,baseline);
@@ -44,7 +46,7 @@
     var actions=tasks.filter(function(t){return t&&t.status!=="done";}).slice().sort(function(a,b){return String(a.due||"9999").localeCompare(String(b.due||"9999"));});
     var topics=String(agenda||"").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0,8);
     return {name:String(snap.code_name||(wf.project||{}).code_name||"未命名案件"),stage:root.PMWorkflow.stageText((wf.project||{}).stage),
-      inputs:inputs(rec),defaults:defaults(rec),warnings:view.warnings||[],
+      inputs:inputs(rec),defaults:defaults(rec),rules:rules(rec),warnings:view.warnings||[],
       need:snap.consent_required||null,
       consent:facts&&facts.agreed!=null&&facts.total!=null?facts.agreed+" / "+facts.total+" 戶":"未記錄",
       consentSource:facts&&facts.source==="recorded-events"?"逐戶事件":"案件快照，需核對",
@@ -74,6 +76,8 @@
       });
       $("meeting-defaults").textContent=!m.inputs.length?"這個案件沒有可重算的輸入。":
         m.defaults.length?"還是預設值、不是這塊地的資料："+m.defaults.join("、")+"。":"案件沒有留下哪些欄位是預設值的紀錄，或都已改過。";
+      $("meeting-rules-title").textContent=m.rules.length?root.RuleStatus.title(m.rules):"法規條件：這個案件沒有可列的輸入";
+      list("meeting-rules",m.rules,"沒有資料。",function(li,r){li.textContent=(r.ok?"已確認":"待確認")+"　"+r.label+(r.text?" "+r.text:"")+"（"+r.why+"）";});
       list("meeting-warnings",m.warnings,"Core 沒有提出提醒。",function(li,text){li.textContent="Core 提醒："+text;});
       $("meeting-return").textContent=m.returnRate;$("meeting-cost").textContent=m.costRatio;$("meeting-core-note").textContent=m.coreNote;
       $("meeting-baseline").textContent=!activityReady?"正在讀取操作紀錄…":!activityAvailable?"操作紀錄讀不到，變更清單可能不完整。":m.baseline?"上次會議基準："+when(m.baseline)+" · 其後 "+m.changeCount+" 項已登錄變更":"尚未設定上次會議基準；以下是最近六筆已登錄紀錄。";

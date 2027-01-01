@@ -1,8 +1,10 @@
 /* 建蔽率與容積率上限，抄自主管機關公告的條文；沒收錄就說沒有，不拿別區的數字代替。
    台北市看分區圖就能查到分區；桃園區一帶先判斷屬於哪份細部計畫，分區還是要到官方圖台確認；高雄市只有全市的附表。
-   範圍檔另外放（land-zones-*.js），選到那個城市的地點才下載。這裡只比對位置和查表，不算開發量。 */
+   範圍檔另外放（land-zones-*.js），選到那個城市的地點才下載。這裡只比對位置和查表，不算開發量。
+   都市計畫區外的土地，以及沒有範圍檔的縣市，規則在 land-zoning-national.js。 */
 (function (root) {
   "use strict";
+  var N = root.LandZoningNational || require("./land-zoning-national.js");
   var TYCG = "https://urplanning.tycg.gov.tw/tycgfiles/Plans/Final/";
   var ROAD = "容積率還不能超過「面前最寬道路的公尺數 × 50%」；算出來不到 300% 的，以 300% 計。";
   function narrow(far) {
@@ -177,6 +179,8 @@
     },
   };
   var FILES = { 63000: "land-zones-taipei.js", 68000: "land-zones-taoyuan.js" };
+  // 全市一份太大的城市，一個行政區一個檔，代碼就是檔名。
+  var BY_TOWN = { 65000: "新北市" };
 
   // ── 位置比對 ─────────────────────────────────────────────
   function decode(text) {
@@ -295,7 +299,19 @@
     return String(code || "").slice(0, 5);
   };
   function fileOf(code) {
+    if (BY_TOWN[city(code)]) return String(code).length === 8 ? "zones/" + code + ".js" : null;
     return FILES[city(code)] || null;
+  }
+  // 範圍檔在 LAND_ZONES 裡的代號。
+  function keyOf(code) {
+    return BY_TOWN[city(code)] ? String(code) : city(code);
+  }
+  // 這個點在哪一份都市計畫裡（新北市的檔案附有計畫範圍）。在界線附近或查不到就不說。
+  function planAt(data, point) {
+    if (!data.plans || !point) return "";
+    var plans = (data.planData = data.planData || { near: 20, zones: data.plans }),
+      found = locate(plans, point);
+    return found.inside.length === 1 ? found.inside[0].name : "";
   }
   function planOf(id) {
     return TOWNS[68000010].plans.filter(function (p) {
@@ -310,8 +326,21 @@
   function words(z) {
     return "建蔽率 " + z[1] + "% 容積率 " + z[2] + "%";
   }
-  function askButton(z, esc) {
-    return '<button type="button" data-ask="' + words(z) + '">' + esc(z[0]) + "：" + words(z) + "</button>";
+  // 按下去會帶進試算，出處一起帶過去，「法規條件」才說得出數字從哪裡來。
+  function askButton(z, esc, from) {
+    return (
+      '<button type="button" data-ask="' +
+      words(z) +
+      '" data-zone="' +
+      esc(z[0]) +
+      '" data-from="' +
+      esc(from) +
+      '">' +
+      esc(z[0]) +
+      "：" +
+      words(z) +
+      "</button>"
+    );
   }
   function source(name, date, url, esc) {
     return (
@@ -334,7 +363,7 @@
         ? '<div class="chips col">' +
           plan.zones
             .map(function (z) {
-              return askButton(z, esc);
+              return askButton(z, esc, plan.name + "細部計畫");
             })
             .join("") +
           "</div>"
@@ -360,7 +389,7 @@
       '各分區的上限</summary><div class="chips col">' +
       rule.zones
         .map(function (z) {
-          return askButton(z, esc);
+          return askButton(z, esc, rule.rule);
         })
         .join("") +
       "</div>" +
@@ -379,7 +408,7 @@
         "<p>" +
         name +
         '的上限：</p><div class="chips col">' +
-        askButton(z, esc) +
+        askButton(z, esc, CITIES[city(code)].rule) +
         "</div>" +
         (z[3] ? "<p>" + esc(z[3]) + "</p>" : "")
       );
@@ -427,6 +456,63 @@
       " 更新）。之後變更過的看不出來，正式認定以分區證明為準。</p>"
     );
   }
+  /* 查得到分區、但容積率寫在各計畫書裡的城市：說得出分區、計畫和建蔽率上限，不給容積率。 */
+  function localHtml(view, law) {
+    var esc = view.esc,
+      f = view.found,
+      one = f.inside.length ? f.inside : f.near.slice(0, 1),
+      plan = view.plan ? "「" + esc(view.plan) + "」" : "",
+      living = function (name) {
+        return law.cover.filter(function (c) {
+          return name.indexOf(c[0]) >= 0;
+        })[0];
+      };
+    if (!one.length)
+      return "<p>這個點不在分區範圍裡，可能是道路、河川或都市計畫區外。請點在建築基地上。</p>";
+    return (
+      (f.inside.length > 1
+        ? "<p>描出的範圍碰到 " + f.inside.length + " 個分區：" + names(f.inside, esc) + "。跨分區的基地要分開計算，請先確認界線。</p>"
+        : f.inside.length
+          ? ""
+          : "<p>這個點在道路或未劃分區的地方，以下是旁邊的分區。</p>") +
+      one
+        .slice(0, 3)
+        .map(function (item) {
+          var c = living(item.name);
+          return (
+            "<p>「" +
+            esc(item.name) +
+            "」" +
+            (plan ? "，在" + plan + "範圍內" : "") +
+            "。" +
+            (c
+              ? esc(c[0]) + "的建蔽率最高 " + c[1] + "%，計畫書可能訂得更低。"
+              : /道路|步道/.test(item.name)
+                ? "請點在建築基地上。"
+                : "不是住宅區或商業區，本站沒有收錄它的上限。") +
+            "</p>"
+          );
+        })
+        .join("") +
+      (one.some(function (item) {
+        return living(item.name);
+      })
+        ? "<p>" +
+          esc(law.far) +
+          "請" +
+          view.link +
+          "查" +
+          (plan || "這一帶") +
+          "的土管要點，再輸入「建蔽率 50% 容積率 200%」這樣的句子試算。</p>"
+        : "") +
+      '<p class="sbx-note">分區來自' +
+      BY_TOWN[city(view.code)] +
+      "政府公開的使用分區圖（" +
+      view.date +
+      " 更新）。之後變更過的看不出來，正式認定以分區證明為準。</p>" +
+      source(law.rule + "，", law.date, law.url, esc)
+    );
+  }
   function plansHtml(view) {
     var esc = view.esc,
       f = view.found,
@@ -459,6 +545,63 @@
       '<p class="sbx-note">範圍依公告計畫書的示意圖描繪，不是地籍線；正式認定以市府核發的分區證明為準。</p>'
     );
   }
+  // 都市計畫區外：官方兩張圖讀得到分區和使用地類別，上限是全國同一條。
+  function nonurbanHtml(land, view) {
+    var esc = view.esc,
+      rule = N.NONURBAN,
+      homes = land.limits.filter(function (z) {
+        return /^[甲乙丙]種/.test(z[0]);
+      }),
+      place = (land.zone ? "「" + esc(land.zone) + "」" : "") + (land.use ? "「" + esc(land.use) + "」" : "");
+    return (
+      "<p>這個點在都市計畫區外，是" +
+      place +
+      "。</p>" +
+      (homes.length
+        ? '<div class="chips col">' +
+          homes
+            .map(function (z) {
+              return askButton(z, esc, rule.rule);
+            })
+            .join("") +
+          "</div>" +
+          (homes.length > 1
+            ? "<p>這幾種在圖上是同一個顏色，要看土地登記謄本的「編定使用種類」才知道是哪一種。</p>"
+            : "")
+        : land.use === "丁種建築用地"
+          ? "<p>丁種建築用地是給工廠用的，不能蓋住宅。建蔽率最高 70%、容積率最高 300%。</p>"
+          : land.use === "交通用地"
+            ? "<p>這裡多半是道路，請改點在建築基地上。</p>"
+            : land.limits.length
+              ? "<p>建蔽率最高 " + land.limits[0][1] + "%、容積率最高 " + land.limits[0][2] + "%，用途有限制，不能直接蓋住宅。</p>"
+              : "<p>這種用地不是建築用地。要蓋房子得先變更編定，本站不提供數字。</p>") +
+      '<p class="sbx-note">分區與編定讀自' +
+      "國土測繪中心的圖（" +
+      N.PAINT.date +
+      "），之後變更過的看不出來，以土地登記謄本為準。縣市政府也可能調低上限。</p>" +
+      source(rule.rule + "，", rule.date, rule.url, esc)
+    );
+  }
+  // 都市計畫區內但沒有範圍檔：只說得出建蔽率上限，容積率要看計畫書。
+  function bylawHtml(rule, land, view) {
+    var esc = view.esc,
+      where = view.label ? "「" + esc(view.label) + "」" : "這個地方";
+    return (
+      (land.state === "outside"
+        ? "<p>這個點不是非都市土地，多半在都市計畫區內。本站沒有" + where + "的分區範圍檔，請先" + view.link + "確認分區。</p>"
+        : "<p>本站沒有" + where + "的都市計畫分區範圍檔，請先" + view.link + "確認分區。</p>") +
+      "<p>建蔽率上限：" +
+      rule.cover
+        .map(function (c) {
+          return esc(c[0]) + " " + c[1] + "%";
+        })
+        .join("、") +
+      "。" +
+      esc(rule.far) +
+      "查到後輸入「建蔽率 50% 容積率 200%」這樣的句子就能試算。</p>" +
+      source(rule.rule + "，", rule.date, rule.url, esc)
+    );
+  }
   function listHtml(view) {
     var esc = view.esc,
       town = TOWNS[view.code];
@@ -482,13 +625,24 @@
           view.link +
           "查，再輸入「建蔽率 60% 容積率 200%」這樣的句子。</p>";
   }
-  /* view：{ code, label, link, now, isDefault, esc, state, found, date, near, rough }。
-     state：none＝還沒有可以比對的位置或範圍檔；loading／failed／ready＝範圍檔的狀態。 */
+  /* view：{ code, label, link, now, isDefault, esc, state, found, date, near, rough, paint }。
+     state：none＝還沒有可以比對的位置或範圍檔；loading／failed／ready＝範圍檔的狀態。
+     paint：地圖頁讀回來的非都市土地顏色；undefined＝還沒讀，null＝讀不到。 */
   function html(view) {
     var esc = view.esc,
       rule = CITIES[city(view.code)],
       ready = view.state === "ready",
+      land = N.read(view.paint),
+      law = N.bylaw(view.code),
       body = "";
+    if (land.state === "ready") {
+      body = nonurbanHtml(land, view);
+      rule = null;
+    } else if (land.state === "edge") body += "<p>這個點靠近兩種用地的界線，請改點在基地中間。</p>";
+    else if (land.state === "failed" && !fileOf(view.code))
+      body += '<p class="sbx-warn">都市計畫區外的分區圖讀不到，所以還不知道這塊地是不是非都市土地。</p>';
+    else if (land.state === "outside" && !fileOf(view.code) && !law)
+      body += "<p>這個點不是非都市土地，多半在都市計畫區內。</p>";
     if (view.rough && fileOf(view.code)) body += "<p>目前只找到路，還不能判斷分區。請在地圖上點出這塊地。</p>";
     if (view.state === "loading") body += '<p class="sbx-status">正在讀取分區範圍…</p>';
     if (view.state === "failed") body += '<p class="sbx-warn">分區範圍讀不到，請改到官方圖台查。</p>';
@@ -498,8 +652,10 @@
         body += "<p>本站沒有" + esc(rule.name) + "的分區範圍，請先" + view.link + "確認分區，再按下面的數字試算。</p>";
       else if (view.state === "none" && !view.rough) body += "<p>在地圖上點出這塊地，本站會查它的使用分區。</p>";
       body += cityTable(rule, esc, !fileOf(view.code));
-    } else if (ready) body += plansHtml(view);
-    else if (view.state !== "loading") body += listHtml(view);
+    } else if (land.state === "ready") {
+      /* 上面已經說完了 */
+    } else if (ready) body += BY_TOWN[city(view.code)] ? localHtml(view, law) : plansHtml(view);
+    else if (view.state !== "loading") body += law ? bylawHtml(law, land, view) : listHtml(view);
     return (
       '<h2 class="sbx-h3">容積率與建蔽率</h2>' +
       body +
@@ -512,8 +668,22 @@
   /* 地點卡片上的一列：[欄名, 內容 HTML]；沒有可說的就回傳 null。 */
   function brief(view) {
     var esc = view.esc,
-      label = CITIES[city(view.code)] ? "使用分區" : "細部計畫";
-    if (!fileOf(view.code)) return null;
+      label = CITIES[city(view.code)] || BY_TOWN[city(view.code)] ? "使用分區" : "細部計畫",
+      land = N.read(view.paint);
+    if (land.state === "ready")
+      return [
+        "使用分區",
+        esc(land.zone + (land.zone && land.use ? "，" : "") + land.use) +
+          "<small>都市計畫區外" +
+          (land.limits.length === 1 ? "，建蔽率 " + land.limits[0][1] + "%、容積率 " + land.limits[0][2] + "%" : "") +
+          "</small>",
+      ];
+    if (!fileOf(view.code))
+      return land.state === "outside"
+        ? ["使用分區", "沒有範圍檔<small>不是非都市土地，多半在都市計畫區內</small>"]
+        : land.state === "edge"
+          ? ["使用分區", "靠近界線，請點在基地中間"]
+          : null;
     if (view.rough) return [label, "點出位置後判斷"];
     if (view.state === "loading") return [label, "查詢中…"];
     if (view.state !== "ready") return view.state === "failed" ? [label, "取不到"] : null;
@@ -536,10 +706,35 @@
         : (f.inside.length ? "" : "旁邊是") +
           esc(item.name) +
           (f.inside.length > 1 ? " 等 " + f.inside.length + " 種" : "") +
-          (z ? "<small>建蔽率 " + z[1] + "%、容積率 " + z[2] + "%" + (z[3] ? "，有附帶條件" : "") + "</small>" : ""),
+          (z ? "<small>建蔽率 " + z[1] + "%、容積率 " + z[2] + "%" + (z[3] ? "，有附帶條件" : "") + "</small>" : "") +
+          (view.plan ? "<small>" + esc(view.plan) + "</small>" : ""),
     ];
   }
-  var api = { TOWNS: TOWNS, CITIES: CITIES, fileOf: fileOf, city: city, locate: locate, html: html, brief: brief };
+  /* 這一點查到的分區名稱與出處，給「法規條件」用。碰到兩個以上、靠近界線或判斷不了就不給。 */
+  function zoneOf(view) {
+    var land = N.read(view.paint),
+      f = view.found;
+    if (land.state === "ready" && (land.zone || land.use))
+      return {
+        name: [land.zone, land.use].filter(Boolean).join("，"),
+        from: "國土測繪中心非都市土地圖（" + N.PAINT.date + "）",
+      };
+    var name = BY_TOWN[city(view.code)] || (CITIES[city(view.code)] || {}).name;
+    if (view.state !== "ready" || !name || f.inside.length !== 1) return null;
+    return { name: f.inside[0].name, from: name + "使用分區圖（" + view.date + "）" };
+  }
+  var api = {
+    TOWNS: TOWNS,
+    CITIES: CITIES,
+    fileOf: fileOf,
+    keyOf: keyOf,
+    planAt: planAt,
+    city: city,
+    locate: locate,
+    html: html,
+    brief: brief,
+    zoneOf: zoneOf,
+  };
   root.LandZoning = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof self !== "undefined" ? self : this);

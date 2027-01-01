@@ -165,6 +165,7 @@ try{
   await page.screenshot({path:resolve(root,'tools/browser/artifacts/task-mobile.png'),fullPage:true});
   await page.waitForFunction(async()=>{const pid=CaseBus.activePid();return (await CaseStore.listActivity(pid)).some(ev=>ev.field&&ev.field.endsWith(':status')&&ev.after==='blocked');});
   await page.goto(base+'overview.html');
+  await page.waitForFunction(()=>/^\d+$/.test(document.getElementById('pulse-changes').textContent)); // 操作紀錄讀完前是「—」
   check(Number(await page.locator('#pulse-changes').innerText())>=2,'Pulse shows recorded task changes after review');
   check((await page.locator('#pulse-blockers').innerText()).includes('合成驗證任務'),'Pulse lists an explicitly blocked task');
   check((await page.locator('#pulse-actions').innerText()).includes('驗證角色'),'next actions retain the manually assigned owner');

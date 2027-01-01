@@ -790,39 +790,60 @@ async function pointFacts(point) {
     use,
   };
 }
-// 直接讀那一點的高程像素。不問畫面上的地形：鏡頭還沒飛到時會讀到 0。
-async function elevationAt([lng, lat]) {
-  const z = 13,
-    n = 2 ** z,
+// 讀那一點周圍 size×size 個像素（size 是奇數）。不問畫面上的圖：鏡頭還沒飛到時會讀到空的。
+async function pixelsAt(template, z, [lng, lat], size) {
+  const n = 2 ** z,
     rad = (lat * Math.PI) / 180,
     x = ((lng + 180) / 360) * n,
     y = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n;
-  const response = await fetch(DEM.replace("{z}", z).replace("{x}", Math.floor(x)).replace("{y}", Math.floor(y)), {
-    signal: AbortSignal.timeout(12000),
-    referrerPolicy: "no-referrer",
-  });
-  if (!response.ok) throw new Error("dem " + response.status);
+  const response = await fetch(
+    template.replace("{z}", z).replace("{x}", Math.floor(x)).replace("{y}", Math.floor(y)),
+    { signal: AbortSignal.timeout(12000), referrerPolicy: "no-referrer" },
+  );
+  if (!response.ok) throw new Error("tile " + response.status);
   const bitmap = await createImageBitmap(await response.blob(), {
     colorSpaceConversion: "none",
     premultiplyAlpha: "none",
   });
-  const ctx = new OffscreenCanvas(1, 1).getContext("2d");
-  ctx.drawImage(bitmap, -Math.floor((x % 1) * bitmap.width), -Math.floor((y % 1) * bitmap.height));
-  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  // 靠近圖磚邊緣時往內收，視窗才不會超出這一張。
+  const from = (part, full) => Math.max(0, Math.min(full - size, Math.floor(part * full) - (size - 1) / 2));
+  const ctx = new OffscreenCanvas(size, size).getContext("2d");
+  ctx.drawImage(bitmap, -from(x % 1, bitmap.width), -from(y % 1, bitmap.height));
+  return ctx.getImageData(0, 0, size, size).data;
+}
+async function elevationAt(point) {
+  const [r, g, b] = await pixelsAt(DEM, 13, point, 1);
   return Math.round(r * 256 + g + b / 256 - 32768);
 }
+// 非都市土地的分區與使用地類別，只有圖，沒有查詢服務。這裡只回報顏色，對照圖例在 land-zoning-national.js。
+async function colorsAt(layer, point) {
+  const data = await pixelsAt(NLSC + layer + "/default/GoogleMapsCompatible/{z}/{y}/{x}", 19, point, 9),
+    count = new Map();
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i + 3] === 255) {
+      const hex = [data[i], data[i + 1], data[i + 2]].map((v) => v.toString(16).padStart(2, "0")).join("");
+      count.set(hex, (count.get(hex) || 0) + 1);
+    }
+  return [...count];
+}
+const paintAt = (point) =>
+  Promise.all([colorsAt("nURBAN1", point), colorsAt("nURBAN2", point)]).then(
+    ([zone, use]) => ({ zone, use }),
+    () => null,
+  );
 async function lookup({ id, point }) {
   const at = lngLat(point);
   if (!at) return;
   toParent({ type: "land-map-facts", id, town: townAt(at), elevation: null, live: null, pending: true });
-  const [answer, elevation] = await Promise.all([
+  const [answer, elevation, paint] = await Promise.all([
     pointFacts(at).then(
       (live) => ({ live }),
       () => ({ live: null, failed: true }),
     ),
     elevationAt(at).catch(() => null),
+    paintAt(at),
   ]);
-  toParent({ type: "land-map-facts", id, town: townAt(at), elevation, ...answer });
+  toParent({ type: "land-map-facts", id, town: townAt(at), elevation, paint, ...answer });
 }
 let lastSearch = 0;
 async function search({ id, q }) {

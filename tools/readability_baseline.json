@@ -23,7 +23,7 @@
   "long_lines": 2
  },
  "apps/web/data-status.js": {
-  "long_lines": 6
+  "long_lines": 5
  },
  "apps/web/evaluator.html": {
   "long_lines": 11,
