@@ -30,9 +30,9 @@ ok(goal(48, "renewal_area") === 37 && goal(48, "article7") === 25, "劃定方式
 ok(SIMCORE.create({mode:"weilao",scale:"M",route:"article7"}).target === 48, "危老不受劃定方式影響");
 const sl = SIMCORE.create({mode:"weilao",scale:"L"});
 ok(sl.weeksMax === 22, "積極拉滿：審議加長 −2 週");
-ok(sl.units[35].stance === s.units[35].stance + 4, "拉滿（共負62.9%）→ 開局信任 +4");
+ok(sl.units[35].stance === s.units[35].stance + 4, "積極拉滿 → 開局信任 +4");
 const ss = SIMCORE.create({mode:"weilao",scale:"S"});
-ok(ss.units[35].stance === s.units[35].stance - 5, "保守（共負72%）→ 開局信任 −5");
+ok(ss.units[35].stance === s.units[35].stance - 5, "保守 → 開局信任 −5");
 ok(SIMCORE.SCEN.weilao_L.remaining > 0 && SIMCORE.SCEN.weilao_S.remaining < 0, "SCEN 帶 Core 容積餘量差異");
 
 // ── 3. 決定性＋傾聽/同招遞減（沿用 v1 期望）──
@@ -193,7 +193,7 @@ if (pend.consent !== "agreed") { s.ap = 4; while (pend.consent !== "agreed") SIM
 ok(pend.tri === "選屋", "拿券翻轉＝選屋");
 // 三態守恆
 const stl = SIMCORE.settle(s);
-ok(stl.total === s.N && stl.選屋.length + stl.抽籤.length + stl.現金.length === s.N, "三態守恆 Σ=N");
+ok(stl.total === s.N && stl.選屋.length + stl.抽籤.length + stl.未同意.length === s.N, "每一戶都算到一次");
 ok(stl.選屋.includes(pend.id), "選屋名單含拿券戶");
 ok(JSON.stringify(SIMCORE.settle(s).抽序) === JSON.stringify(stl.抽序), "抽序決定性（同 seed）");
 

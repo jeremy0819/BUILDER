@@ -74,7 +74,7 @@
       var html='<div class="sc-table-wrap"><table><thead><tr><th scope="col">Core 指標</th>';
       head.forEach(function(s){html+='<th scope="col">'+esc(s.name)+(s.authoritative?' <span class="sc-badge">作準</span>':'')+'<small>'+esc((answers[s.scenario_id].input_hash||"").slice(0,19))+'… · Core '+esc(answers[s.scenario_id].result.core_version)+'</small></th>';});
       html+='</tr></thead><tbody>';
-      METRICS.forEach(function(m){html+='<tr><th scope="row">'+m.label+'</th>';head.forEach(function(s){var n=answers[s.scenario_id].result[m.key];html+='<td>'+display(n,m)+(s===base?'':'<small>相較作準：'+difference(answers[base.scenario_id].result[m.key],n,m)+'</small>')+'</td>';});html+='</tr>';});
+      METRICS.forEach(function(m){html+='<tr><th scope="row">'+(m.key==="return_rate"&&root.CaseBus?root.CaseBus.returnLabelOf(rec.engine):m.label)+'</th>';head.forEach(function(s){var n=answers[s.scenario_id].result[m.key];html+='<td>'+display(n,m)+(s===base?'':'<small>相較作準：'+difference(answers[base.scenario_id].result[m.key],n,m)+'</small>')+'</td>';});html+='</tr>';});
       html+='</tbody></table></div><div class="sc-adopt">';
       compared.forEach(function(s){html+='<button type="button" data-sc-adopt="'+esc(s.scenario_id)+'">設為目前工作方案：'+esc(s.name)+'</button>';});
       if(!sameCase(current,rec))html+='<p>案件在比較期間已變更；請重新載入後再採用。</p>';

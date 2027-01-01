@@ -152,7 +152,7 @@ function reportHTML(r){
     <div class="src">以 Core ${esc(r.core_version)} 重播（<b>非原始日期所見數字</b>）·
       ${esc(m.resolved)} · ${m.feature_count} 項變更 / ${m.runs} 次重算 ·
       ${esc(r.before.input_hash.slice(0,17))}… → ${esc(r.after.input_hash.slice(0,17))}…<br>
-      全案投報率為「利潤÷成本」靜態比率，<b>非 IRR</b>；差異單位為百分點（ppt）。</div>`;
+      投報率是利潤÷成本的靜態比率（合建談定分配比例或買地時是建商的，其餘是地主分回÷共同負擔），<b>非 IRR</b>；差異單位為百分點（ppt）。</div>`;
 }
 
 function runAttr(pid){
@@ -237,7 +237,7 @@ function renderBench(pid){
     : `<div class="wip">無待辦——到「時程任務」帶入 S1–S11 範本或新增。</div>`;
   $("pane").innerHTML=`<div class="board">
     <div class="btally">
-      <span class="cstat">整合率（重放計數）<b>${已}/${db.total}</b> · 門檻 ${esc(ConsentRules.textOf(snap.threshold))}</span>
+      <span class="cstat">整合率（重放計數）<b>${db.total?`${已}/${db.total}`:`尚無逐戶清冊${snap.total?`（案件登記 ${esc(snap.total)} 戶）`:""}`}</b> · 門檻 ${esc(ConsentRules.textOf(snap.threshold))}</span>
       <span class="cstat">未接觸 <b>${db.tally.untouched}</b></span><span class="cstat">協商中 <b>${db.tally.negotiating}</b></span>
       <span class="cstat">反對 <b>${db.tally.declined}</b></span>
       <span class="cstat" style="margin-left:auto"><a href="report.html">✓ 決策報告</a></span></div>
@@ -427,7 +427,7 @@ function addConsentEvent(pid,sid,kind,note){
 
 function renderFin(pid){
   const rec=loadStore().projects[pid],snap=rec.snap||{},fmt=v=>v==null?"—":(v*100).toFixed(1)+"%";
-  pane.innerHTML='<div class="fin"><div class="row"><span>共同負擔比</span><b>'+fmt(snap.shared_cost_ratio)+'</b></div><div class="row"><span>投報率</span><b>'+fmt(snap.return_rate)+'</b></div></div><p>匯入 Core 快照 · '+esc(shortHash(snap.input_hash))+'…@'+esc(snap.core_version)+'；未重算的輸入變更不代表新結果。</p>';
+  pane.innerHTML='<div class="fin"><div class="row"><span>共同負擔比</span><b>'+fmt(snap.shared_cost_ratio)+'</b></div><div class="row"><span>'+root.CaseBus.returnLabelOf(rec.engine)+'</span><b>'+fmt(snap.return_rate)+'</b></div></div><p>匯入 Core 快照 · '+esc(shortHash(snap.input_hash))+'…@'+esc(snap.core_version)+'；未重算的輸入變更不代表新結果。</p>';
   if(snap.detached)pane.insertAdjacentHTML("beforeend",'<p class="wip">此案由 workflow 檔還原；財務數字保留在原始 v2.1 檔。重新匯入對應 v2.1 即可補回。</p>');
 }
 const renderers={bench:renderBench,board:renderBoard,task:renderTasks,dec:renderDecisions,time:renderTimeline,mass:renderMassing,attr:renderAttribution,fin:renderFin};

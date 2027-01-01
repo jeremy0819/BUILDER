@@ -58,7 +58,8 @@
       var result=state.response && state.response.result;
       q('.pp-cashflow').innerHTML=cashflowHTML(state.response && root.CaseBus.boundCashflow(state.response.cashflow,state.response.input_hash,result.core_version));
       q(".pp-results").innerHTML='<table><thead><tr><th>指標</th><th>案件快照</th><th>本次試算</th></tr></thead><tbody>'+OUTPUTS.map(function (o) {
-        return '<tr><th>'+o[1]+'</th><td>'+format(rec.view && rec.view[o[0]],o[2])+'</td><td>'+format(result && result[o[0]],o[2])+'</td></tr>';
+        var name=o[0]==="return_rate"?root.CaseBus.returnLabelOf(draft):o[1];
+        return '<tr><th>'+name+'</th><td>'+format(rec.view && rec.view[o[0]],o[2])+'</td><td>'+format(result && result[o[0]],o[2])+'</td></tr>';
       }).join("")+'</tbody></table>';
       q(".pp-warnings").textContent=result?(result.warnings||[]).map(function (w) {return typeof w==="string"?w:w.message||w.msg||w.code||"";}).join("；"):"";
       if(compare)compare.updateDraft(state);

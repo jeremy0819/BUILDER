@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """合建的地主／建商分配，以及拆除、鑽探、鄰房鑑定、其他工程費用。數字全部虛構。"""
+import math
+
 import pytest
 
 from core.redcf import calc_投報全案, input_hash, recompute, recompute_review, 財務率預設
@@ -35,7 +37,26 @@ def test_break_even_share_in_the_message_really_breaks_even():
     打平 = 1 - _analysis(engine(mode="合建"))[3]["共負比"]
     assert abs(_analysis(engine(mode="合建", 地主分配比例=打平))[3]["建商利潤"]) < 1e-6
     note = message(recompute(engine(mode="合建", 地主分配比例=0.3)), "JOINT_SPLIT")
-    assert f"地主分到 {打平:.1%} 時建商剛好打平" in note["message"]
+    上限 = math.floor(打平 * 1000) / 10                # 無條件捨去，照著談不會變成虧錢
+    assert f"地主分到 {上限:.1f}% 是上限，再多建商就虧錢" in note["message"] and "不是建議的比例" in note["message"]
+    assert "拆除、鑽探、鄰房鑑定還沒算，實際的上限更低" in note["message"]
+    全填 = engine(mode="合建", 地主分配比例=0.3, 拆除費用=10, 鑽探費用=1, 鄰房鑑定費用=1)
+    assert "還沒算" not in message(recompute(全填), "JOINT_SPLIT")["message"]
+
+
+def test_no_break_even_is_offered_when_sales_cannot_cover_cost():
+    note = message(recompute(engine(mode="合建", 地主分配比例=0.3, 住宅單價=5)), "JOINT_SPLIT")["message"]
+    assert "總銷不夠付成本，地主一坪都不分，建商也虧" in note and "上限" not in note
+
+
+def test_fraction_typed_as_percent_is_questioned():
+    assert "六成要填 60，不是 0.6" in message(recompute(engine(mode="合建", 地主分配比例=0.006)), "SPLIT_LOOKS_SMALL")["message"]
+    assert not [w for w in recompute(engine(mode="合建", 地主分配比例=0.1))["warnings"] if w["code"] == "SPLIT_LOOKS_SMALL"]
+
+
+def test_site_cost_larger_than_sales_is_questioned():
+    out = [w["message"] for w in recompute(engine(拆除費用=2500000))["warnings"] if w["code"] == "PRICE_UNIT"]
+    assert out and "拆除費用 2,500,000 萬，比全案總銷還多" in out[0]
 
 
 def test_losing_split_is_an_error_not_a_footnote():

@@ -68,11 +68,11 @@ def test_整合人的六組方案是現行_Core_算的():
     html = (根 / "apps/web/os-simulator.html").read_text(encoding="utf-8")
     base = json.loads((根 / "schemas/examples/v2/v2_1_案例D_權變示範.json").read_text(encoding="utf-8"))["engine"]
     rows = re.findall(r'(weilao|duegeng)_[SML]:\{label:"[^"]+",bonus:([\d.]+),allow:([\d.-]+),remaining:([\d.-]+),'
-                      r'saleable:([\d.]+),total:(\d+),scr:([\d.]+),ratio:([\d.]+),rr:([\d.]+),warn:(\[[^\]]*\])\}', html)
+                      r'saleable:([\d.]+),total:(\d+),scr:([\d.]+),ratio:([\d.]+),rr:([\d.]+),\s*warn:(\[[^\]]*\])\}', html)
     assert len(rows) == 6
     for mode, bonus, *numbers, warn in rows:
         engine = copy.deepcopy(base)
-        engine["case_type"] = "危老" if mode == "weilao" else "都更"
+        engine["case_type"], engine["mode"] = ("危老", "合建") if mode == "weilao" else ("都更", "全案管理")
         engine["params"]["獎勵率"] = float(bonus)
         r = recompute(engine)
         core = [r[k] for k in ("allow_floor_area", "remaining_floor_area", "saleable_area", "total_sales",

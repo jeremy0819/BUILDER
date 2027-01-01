@@ -146,7 +146,8 @@
         ? row(esc(townName()), num(r.town.stock) + " 戶", "賣完要 " + months(r.town.months) + "，近一年賣 " + num(r.town.sales) + " 戶")
         : "") +
       "</div>" +
-      (r.few_sales ? '<p class="sbx-warn">這裡近一年只賣 ' + num(a.sales) + " 戶，樣本太少，月數沒有參考價值。</p>" : "")
+      (r.few_sales ? '<p class="sbx-warn">這裡近一年只賣 ' + num(a.sales) + " 戶，樣本太少，月數沒有參考價值。</p>" : "") +
+      (r.town && r.town.few_sales ? '<p class="sbx-warn">' + esc(townName()) + "近一年只賣 " + num(r.town.sales) + " 戶，樣本太少，月數沒有參考價值。</p>" : "")
     );
   }
   function townName() {
@@ -266,9 +267,11 @@
         ? '<p class="sbx-note">試算現在用的是模擬後的 ' + one(kept.to) + " 萬／坪，原本是 " + one(kept.from.value) + " 萬。</p>" +
           '<div class="sbx-btns"><button type="button" class="sbx-btn" id="sim-undo">改回原本的房價</button></div>'
         : end.price
-          ? "<p>你填的房價 " +
+          ? "<p>試算現在的房價是 " +
             one(r.start.price) +
-            " 萬／坪，套用後是 <b>" +
+            " 萬／坪" +
+            (W.priceSource() ? "（" + esc(W.priceSource().text) + "）" : "（你填的）") +
+            "，套用後是 <b>" +
             one(end.price) +
             " 萬" +
             (got.low ? "或更低" : got.high ? "或更高" : "") +
@@ -534,6 +537,14 @@
     { event: "cost_up", size: 10 },
     { event: "rate_up", size: 1 },
   ];
+  // 房價帶走以後，紙本上只剩這一句，所以假設、範圍和「不是預測」都要跟著走。
+  function assumption(r, end) {
+    return (
+      "市況模擬，" + r.area.name + "三年後的假設價：假設每年賣 " + num(r.start.sales) + " 戶、推 " + num(r.start.supply) + " 戶，推算是現在的 " +
+      result(r, end).value + "（" + result(r, end).span + "）" +
+      (r.years.some(function (y) { return y.beyond_history; }) ? "，超出當地歷史範圍" : "") + "，不是預測"
+    );
+  }
   function develop() {
     var end = shown.years[shown.years.length - 1],
       out = document.getElementById("sim-dev");
@@ -567,7 +578,7 @@
           pct(worse.shared_cost_ratio) +
           '。這三個幅度是演練假設，可以在「風險演練」調整。</p><div class="sbx-btns"><button type="button" class="sbx-btn" id="sim-use">把這個房價放進試算</button></div>';
         document.getElementById("sim-use").addEventListener("click", function () {
-          W.set(next, { text: "市況模擬，" + shown.area.name + "三年後的假設價", base: from });
+          W.set(next, { text: assumption(shown, end), base: from });
           document.getElementById("sec-dev").scrollIntoView({ block: "start", behavior: H.glide() });
         });
       },
@@ -596,7 +607,8 @@
           "。" +
           (r.few_sales ? "近一年只賣 " + num(r.actual.sales) + " 戶，樣本太少，這個月數沒有參考價值。" : "") +
           (r.town
-            ? townName() + "還有 <b>" + num(r.town.stock) + " 戶</b>，賣完要 " + months(r.town.months) + "。下面的房價是用全縣市的庫存推的。"
+            ? townName() + "還有 <b>" + num(r.town.stock) + " 戶</b>，賣完要 " + months(r.town.months) + "，近一年賣 " + num(r.town.sales) + " 戶" +
+              (r.town.few_sales ? "，樣本太少，這個月數沒有參考價值" : "") + "。下面的房價是用全縣市的庫存推的。"
             : "") +
           "</p>" +
           (end.index == null
@@ -607,7 +619,7 @@
               result(r, end).span +
               "）。這是假設推算，不是預測：只猜「維持近一年」，一年後實際落在推算範圍內的只有 " +
               pct(r.model.tests[0].hit_same, 0) +
-              "。</p>")
+              "。</p>" + warnings(r))
         );
       },
       function (error) {

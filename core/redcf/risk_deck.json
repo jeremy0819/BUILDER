@@ -107,7 +107,7 @@
     {
       "id": "cost_up", "stage": "施工", "title": "營造成本上漲", "concept": "發包風險",
       "why": "缺工與材料漲價會直接反映在發包價。營造是共同負擔裡最大的一塊。",
-      "size": 15, "unit": "%", "max": 80, "size_label": "營造單價上漲",
+      "size": 15, "unit": "%", "max": 80, "step": 0.1, "size_label": "營造單價上漲",
       "effects": [{"at": "params", "param": "營造單價", "op": "percent", "per": 1}],
       "responses": [
         {"id": "accept", "label": "照新價格發包", "assume": "漲幅全部承受"},

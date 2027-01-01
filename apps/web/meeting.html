@@ -15,12 +15,15 @@
 <body class="meeting-page">
   <main>
     <header class="meeting-toolbar"><nav><a href="executive-dashboard.html">主管 Dashboard</a> · <a href="overview.html">案件總覽</a></nav><div><button type="button" id="meeting-mark">將目前設為下次會議基準</button><button type="button" id="meeting-print">列印／存成 PDF</button></div></header>
+    <p class="meeting-note no-print" id="meeting-privacy">這份摘要可能有地主的姓名和同意態度，列印或投影前先看過，不要轉傳給其他地主。<label><input type="checkbox" id="meeting-mask"> 遮住姓名</label>（遮的是清冊和接觸紀錄裡的名字；任務裡的綽號、地址認不出來，要自己檢查）</p>
     <section id="meeting-empty" hidden><h1>尚未選擇案件</h1><p>請先開啟案件，再建立會議摘要。</p><a href="workspace.html#cases">選擇案件 →</a></section>
     <article id="meeting-case" hidden aria-label="案件會議摘要">
       <div class="meeting-heading"><span>BUILDER / MEETING BRIEF</span><h1 id="meeting-name"></h1><p id="meeting-generated"></p></div>
-      <section><div class="meeting-section-head"><span>01</span><h2>案件現況</h2></div><dl class="meeting-state"><div><dt>階段</dt><dd id="meeting-stage"></dd></div><div><dt>同意進度</dt><dd id="meeting-consent"></dd></div><div><dt>全案投報率 · Core</dt><dd id="meeting-return"></dd></div><div><dt>共同負擔比 · Core</dt><dd id="meeting-cost"></dd></div></dl><p class="meeting-note" id="meeting-core-note"></p></section>
+      <section><div class="meeting-section-head"><span>01</span><h2>案件現況</h2></div><dl class="meeting-state"><div><dt>階段</dt><dd id="meeting-stage"></dd></div><div><dt>同意進度</dt><dd id="meeting-consent"></dd></div><div><dt><span id="meeting-return-label">全案投報率</span> · Core</dt><dd id="meeting-return"></dd></div><div><dt>共同負擔比 · Core</dt><dd id="meeting-cost"></dd></div></dl><p class="meeting-note" id="meeting-core-note"></p></section>
       <section><h2 class="meeting-sub">這次用的假設</h2><dl class="meeting-state" id="meeting-inputs"></dl><p class="meeting-note" id="meeting-defaults"></p><ul id="meeting-warnings"></ul></section>
+      <section id="meeting-verdict-box"><h2 class="meeting-sub">要不要繼續投入</h2><p class="meeting-note" id="meeting-verdict"></p><ul id="meeting-verdict-why"></ul></section>
       <section><h2 class="meeting-sub" id="meeting-rules-title"></h2><p class="meeting-note">「已確認」是使用者自己對過文件後標的，本站沒有查證。還有待確認的條件時，投報率和共同負擔比都可能改變。</p><ul id="meeting-rules"></ul></section>
+      <section><h2 class="meeting-sub">送件或找銀行之前，要另外準備</h2><p class="meeting-note">這個網站沒有做這些事，每一案都一樣。</p><ul id="meeting-prepare"></ul></section>
       <section><div class="meeting-section-head"><span>02</span><h2>自上次會議的變更</h2></div><p class="meeting-note" id="meeting-baseline"></p><ol id="meeting-changes"></ol></section>
       <section><div class="meeting-section-head"><span>03</span><h2>卡住的事項</h2></div><ol id="meeting-blockers"></ol><p class="meeting-note">只列出人工標記為「卡住」的任務。</p></section>
       <section><div class="meeting-section-head"><span>04</span><h2>本次待決策議題</h2></div><label class="meeting-agenda no-print">每行一項，由會議準備者明確輸入<textarea id="meeting-agenda-input" rows="4" maxlength="1200" placeholder="例如：是否重新委託估價"></textarea></label><p class="meeting-note no-print" id="meeting-agenda-status">本機會議草稿；不寫入案件歷程或推定為已決策。</p><ol id="meeting-topics"></ol></section>

@@ -4,6 +4,7 @@
 
   function raw(obj, key) { return obj && obj[key] != null ? obj[key] : null; }
   function buildModel(rec) {
+    var rate = root.CaseBus && root.CaseBus.returnLabelOf ? root.CaseBus.returnLabelOf(rec && rec.engine) : "全案投報率";
     var view = (rec && rec.view) || {}, snap = (rec && rec.snap) || {}, decision = (rec && rec.decision) || null;
     return {
       center: {
@@ -24,12 +25,12 @@
         },
         {
           id: "product", title: "財務", source: "Core",
-          primary: { label: "全案投報率", value: raw(view, "return_rate"), unit: "ratio" },
+          primary: { label: rate, value: raw(view, "return_rate"), unit: "ratio" },
           evidence: [
             { label: "銷售坪數", value: raw(view, "saleable_area"), unit: "坪" },
             { label: "共同負擔比", value: raw(view, "shared_cost_ratio"), unit: "ratio" },
             { label: "地主分回比", value: raw(view, "owner_return_ratio"), unit: "ratio" },
-            { label: "全案投報率", value: raw(view, "return_rate"), unit: "ratio" }
+            { label: rate, value: raw(view, "return_rate"), unit: "ratio" }
           ]
         },
         {

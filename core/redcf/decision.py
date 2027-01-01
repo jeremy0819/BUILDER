@@ -217,6 +217,50 @@ def decide(result: dict, workflow: dict, inputs: dict = None,
     return out
 
 
+缺欄名稱 = {"implementer_inputs(mgmt_fee/advance)": "實施者管理收入、實施者墊付",
+        "our_inputs(我方收入/我方投入)": "我方預期收入、我方未來投入",
+        "owner_allocations[].pre_value": "更新前價值", "total_sales": "總銷", "shared_cost_ratio": "共同負擔比",
+        "core_version": "計算核心版本"}
+
+
+def explain_decision(decision: dict, result: dict, inputs: dict = None, config: dict = None) -> dict:
+    """把 decide() 的判定說成人話：為什麼、接下來先做什麼。不重新判定，也不進凍結的 decision 合約。
+
+    規則照抄 §4 的順序：資料不足 → 我方期望值 ≤0 → 地主期望值低於更新前價值的一成 → 某一方 ≤0 → 報酬門檻。"""
+    inputs, cfg = dict(inputs or {}), config or load_decision_config()
+    判, ev = decision["verdict"], decision["ev"]
+    _, V0, _ = _讀result(result)
+    V0 = inputs["V0_scenario"] if inputs.get("V0_scenario") is not None else V0
+    機率 = f"完工機率 {decision['completion_probability']:.1%}（假設值）、還要 {decision['T_remaining_yr']:.4g} 年、每年折現 {cfg['r']:.0%}"
+    原因, 下一步 = [], []
+    缺 = [缺欄名稱.get(k, k) for k in decision["insufficient_fields"]]
+    if any(v["status"] == "insufficient_data" for v in ev.values()):
+        原因.append(f"還缺 {'、'.join(缺)}。資料不齊時一律判 CAUTION，不會判 GO 或 STOP")
+        下一步.append(f"到「財務假設與情境」填：{'、'.join(缺)}")
+    else:
+        我, 地, 實 = ev["我方"], ev["地主"], ev["實施者"]
+        if 我["ev"] <= 0:
+            原因.append(f"我方收入減投入是 {我['nominal']:,.0f} 萬，但收入要蓋完才拿得到、投入先花掉；用{機率}算，期望值是 {我['ev']:,.0f} 萬")
+            下一步.append("先看我方的收入和投入填得對不對，再看能不能等階段往前走、完工機率提高後再投入")
+        if 地["ev"] is not None and V0 is not None and 地["ev"] < -V0 * 0.10:
+            原因.append(f"地主更新後比更新前{'多' if 地['nominal'] >= 0 else '少'} {abs(地['nominal']):,.0f} 萬；用{機率}算，期望值是 {地['ev']:,.0f} 萬，"
+                      "超過更新前價值的一成。這個算法假設沒蓋成時地主什麼都拿不到，偏保守")
+            下一步.append("看地主分回能不能提高，或先把整合與審議的風險降下來")
+        其他 = [k for k in ("地主", "實施者") if ev[k]["ev"] is not None and ev[k]["ev"] <= 0]
+        if not 原因 and 其他:
+            原因.append("、".join(f"{k}的期望值是 {ev[k]['ev']:,.0f} 萬" for k in 其他) + f"。我方划算，但有人不划算，整合可能卡住（用{機率}算）")
+            下一步.append(f"先處理{'、'.join(其他)}這一方的條件")
+        if not 原因 and 判 == "CAUTION":
+            原因.append(f"我方期望值 {我['ev']:,.0f} 萬，還沒到投入的 {cfg['threshold_return']:.0%}；或地主的期望值接近 0（用{機率}算）")
+            下一步.append("報酬太薄，先確認房價、造價和投入金額")
+        if 判 == "GO":
+            原因.append(f"三方的期望值都大於 0，我方期望值 {我['ev']:,.0f} 萬，超過投入的 {cfg['threshold_return']:.0%}（用{機率}算）")
+            下一步.append("把假設逐項換成實際資料，再算一次")
+    整案 = [w["message"] for w in result.get("warnings") or []
+          if w.get("code") in ("JOINT_SPLIT", "NEGATIVE_RETURN") and w.get("level") == "error"]
+    return {"reasons": 原因, "next": 下一步, "project_loss": 整案, "missing": 缺}
+
+
 def validate_decision(doc: dict) -> tuple:
     """對 decision.schema.v0.2.json 驗證。回傳 (ok, errors)。"""
     try:

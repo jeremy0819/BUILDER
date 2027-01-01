@@ -190,7 +190,8 @@ self.onmessage = (e) => {
         "_w = dict(_a['workflow'], input_hash=_h)\n" +
         "_d = _redcf.decide(_r, _w, _a['inputs'])\n" +
         "_s = _redcf.strategize(_d, _w, _a['profiles'])\n" +
-        "json.dumps({'result': _r, 'input_hash': _h, 'decision': _d, 'strategy': _s})"
+        "json.dumps({'result': _r, 'input_hash': _h, 'decision': _d, 'strategy': _s, " +
+        "'why': _redcf.explain_decision(_d, _r, _a['inputs'])})"
       );
       post("result", Object.assign({ id: m.id }, JSON.parse(out)));
     } catch (err) {

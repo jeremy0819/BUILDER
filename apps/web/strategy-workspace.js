@@ -17,7 +17,7 @@
   var ADMIN = { assist_inheritance_registration: "協助繼承登記", co_owner_agreement: "共有人協議", mortgage_clearance: "抵押處理", illegal_structure_rights_assessment: "增建權益認定" };
   var FORBIDDEN = { increase_allocation: "加碼或提高分配", verbal_guarantee_only: "只做口頭保證", authority_endorsement_as_substitute: "以權威背書取代擔保", reveal_urgency: "顯露急迫", continue_sweetening: "持續加碼說服", generic_compensation: "以一般補償取代對具體錨點的回應" };
   var COUNTERS = { do_not_sweeten: "不以加碼回應", surface_silent_supporters: "了解尚未公開表態者的意見", publish_hard_information: "提供可查證的第三方資訊", address_doubts_publicly_for_middle: "公開逐項回應疑問" };
-  var INPUTS = [["我方收入", "我方預期收入", "1"], ["我方投入", "我方未來投入", "1"], ["mgmt_fee", "實施者管理收入", "1"], ["advance", "實施者墊付", "1"], ["profit_impl", "實施者其他利潤", "1"], ["operating", "實施者營運支出", "1"], ["V0_scenario", "更新前價值情境", "1"], ["p_haircut", "存活率調整係數（0–1）", "0.05"]];
+  var INPUTS = [["我方收入", "我方預期收入", "1"], ["我方投入", "我方未來投入（還沒花的）", "1"], ["mgmt_fee", "實施者管理收入", "1"], ["advance", "實施者墊付", "1"], ["profit_impl", "實施者其他利潤", "1"], ["operating", "實施者營運支出", "1"], ["V0_scenario", "更新前價值情境", "1"], ["p_haircut", "存活率調整係數（0–1）", "0.05"]];
   function lookup(list, key) { var found = list.find(function (x) { return x[0] === key; }); return found ? found[1] : String(key || "—"); }
   function runGuard() {
     var version = 0;
@@ -210,14 +210,45 @@
   function renderBrief() {
     var d=analysis.decision,s=analysis.strategy,brief=$("decision-brief"),verdict={GO:"目前資料沒有擋下來的理由",CAUTION:"先處理資料與整合風險",STOP:"暫停並重新檢查方案"};
     $("brief-verdict").textContent=(verdict[d.verdict]||"需要人工判讀")+" · "+(d.verdict||"未判定");
-    $("brief-limits").textContent=(d.insufficient_fields||[]).length?"資料不足："+d.insufficient_fields.join("、")+"。":"";
-    var ours=d.ev["我方"].nominal,limits=$("brief-limits");
-    limits.textContent+="這是方向參考，不是「可以投錢」：完工機率還沒用真實案件校準。期望值已經扣掉我方全部的投入，不賺錢的案子不會判成 GO。"+(typeof ours==="number"?"我方收入減投入是 "+fmt(ours)+" 萬"+(ours<0?"，照現在的數字會賠錢。":"。"):"");
-    limits.classList.toggle("is-loss",typeof ours==="number"&&ours<0);
-    var actions=[].concat(s.persuasion_queue||[],s.administrative_queue||[]).sort(function(a,b){return (a.rank||999)-(b.rank||999);}).slice(0,3),list=$("brief-actions");list.replaceChildren();
+    var why=analysis.why||{reasons:[],next:[],project_loss:[]},loss=$("brief-loss"),changed=$("brief-changed"),before=lastVerdict(),now=verdictNote();
+    $("brief-why").replaceChildren.apply($("brief-why"),why.reasons.map(function(t){return el("li",t+"。");}));
+    loss.hidden=!why.project_loss.length;
+    loss.textContent=why.project_loss.length?"整案照目前的條件會虧錢："+why.project_loss.join("；")+"。上面的判定只看接下來要不要繼續，已經花掉的錢不在裡面。":"";
+    var diff=before&&(before.hash!==now.hash||before.verdict!==now.verdict)?changes(before,now):"";
+    changed.hidden=!diff;changed.textContent=diff;
+    if(!before||before.hash!==now.hash||before.verdict!==now.verdict||JSON.stringify(before.ev)!==JSON.stringify(now.ev))saveVerdict(now);
+    $("brief-limits").textContent="這是方向參考，不是「可以投錢」：完工機率還沒用真實案件校準。我方只算你填的收入和接下來的投入，已經花掉的沒有算。";
+    var actions=[].concat(s.persuasion_queue||[],s.administrative_queue||[]).sort(function(a,b){return (a.rank||999)-(b.rank||999);}).slice(0,3-why.next.length); // 連同上面的下一步，最多三項
+    var list=$("brief-actions");list.replaceChildren();
+    why.next.forEach(function(t){list.appendChild(el("li",t+"。"));});
     actions.forEach(function(item){var li=el("li"),title=el("strong",item.household_id+" · "+(ACTIONS[item.recommended_action]||ADMIN[item.action]||"待釐清")),reason=el("span",item.reason||lookup(BLOCKS,item.blocking_reason));li.append(title,reason);list.appendChild(li);});
-    if(!actions.length)list.appendChild(el("li","本次分析未產生逐戶行動；請檢查地主清冊與觀察資料。"));
+    if(!actions.length)list.appendChild(el("li",owners.length?"這次沒有逐戶的待辦。":"還沒有地主清冊，所以沒有逐戶的待辦。"));
     brief.hidden=false;
+  }
+  /* 上一次的判定留在這台裝置，改了條件才說得出「上次可以、這次為什麼不行」。數字都是 Core 算好的，這裡只並排。 */
+  function verdictNote() {
+    var d=analysis.decision,form=root.CaseBus.formOf(record);
+    return {verdict:d.verdict,hash:analysis.input_hash,core:analysis.result.core_version,at:new Date().toISOString(),
+      probability:d.completion_probability,reasons:(analysis.why||{}).reasons||[],loss:(analysis.why||{}).project_loss||[],
+      ev:{"地主":d.ev["地主"].ev,"實施者":d.ev["實施者"].ev,"我方":d.ev["我方"].ev},
+      inputs:INPUTS.filter(function(x){return assumptions[x[0]]!=null;}).map(function(x){return [x[1],assumptions[x[0]]];}),
+      form:["住宅單價","營造單價","基地面積","容積率","獎勵率","地主分配比例"].reduce(function(o,k){o[k]=form[k];return o;},{})};
+  }
+  function lastVerdict() {
+    try { return JSON.parse(localStorage.getItem("uros.analysis.last." + record.pid) || "null"); }
+    catch (e) { console.warn("讀不到上次的判定：", e.message); return null; }
+  }
+  function saveVerdict(note) {
+    try { localStorage.setItem("uros.analysis.last." + record.pid, JSON.stringify(note)); }
+    catch (e) { console.warn("這次的判定沒有記下來：", e.message); }
+  }
+  function changes(before, now) {
+    var names={}; root.CaseBus.FIELDS.forEach(function(f){names[f.k]=f.label;});
+    var said=Object.keys(now.form).filter(function(k){return String(before.form&&before.form[k])!==String(now.form[k]);})
+      .map(function(k){return (names[k]||k)+" "+fmt(before.form&&before.form[k]===""?null:before.form&&before.form[k])+" → "+fmt(now.form[k]===""?null:now.form[k]);});
+    var moved=Object.keys(now.ev).filter(function(k){return before.ev&&before.ev[k]!==now.ev[k];})
+      .map(function(k){return k+"期望值 "+fmt(before.ev[k])+" → "+fmt(now.ev[k])+" 萬";});
+    return "上次（"+String(before.at).slice(0,10)+"）判 "+before.verdict+"，這次 "+now.verdict+"。"+(said.length?"改了："+said.join("、")+"。":"")+(moved.length?moved.join("；")+"。":"");
   }
   function selectAction(item, button) {
     $("action-list").querySelectorAll("button").forEach(function (node) { node.setAttribute("aria-pressed", String(node === button)); });
@@ -252,7 +283,7 @@
     var d = analysis.decision, target = $("decision-table"), table = el("table"), head = el("tr");
     ["利害關係人", "名目", "期望值 EV", "資料"].forEach(function (text) { head.appendChild(el("th", text)); }); table.appendChild(head);
     ["地主", "實施者", "我方"].forEach(function (key) { var value = d.ev[key], tr = el("tr"); [key, fmt(value.nominal), fmt(value.ev), value.status === "ok" ? "完整" : "不足"].forEach(function (x) { tr.appendChild(el("td", x)); }); table.appendChild(tr); });
-    target.replaceChildren(table, el("p", "缺少欄位：" + (d.insufficient_fields.join("、") || "無")), el("p", "模型假設：" + assumptionText(d.assumptions)), el("p", analysis.strategy.provenance_note), el("p", "Decision " + d.decision_engine_version + " · Strategy " + analysis.strategy.strategy_engine_version));
+    target.replaceChildren(table, el("p", "缺少的資料：" + (((analysis.why || {}).missing || d.insufficient_fields).join("、") || "無")), el("p", "模型假設：" + assumptionText(d.assumptions)), el("p", analysis.strategy.provenance_note), el("p", "Decision " + d.decision_engine_version + " · Strategy " + analysis.strategy.strategy_engine_version));
   }
   function download(kind) {
     if (!analysis) return;

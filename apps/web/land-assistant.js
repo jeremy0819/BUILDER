@@ -3,6 +3,7 @@
    本檔不計算任何開發結果；條件只轉成表單欄位，數字一律由 Core 回答。 */
 (function (root) {
   "use strict";
+  var FAQ = root.LandFaq || require("./land-faq.js");
   var PING_SQM = 400 / 121; // 1 坪的法定換算，只用來把使用者輸入的面積改成表單的單位
 
   var TOPICS = [
@@ -32,10 +33,10 @@
     ],
     ["market", /市況(?:模擬)?|(?:房市|市場)(?:模擬|情境)|庫存(?:量|月數)?|餘屋|賣得掉|好賣|去化(?:量|速度|時間)?(?:多久|多少)?/],
     ["fit", /容積(?:用滿|用足|蓋滿)(?:的?樓層數?)?|(?:可以|能|最多|要)蓋幾[層樓]|幾層樓?/],
-    ["zoning", /容積率|建蔽率|土管要點|(?:使用)?分區(?:管制)?(?:是什麼|是哪[種個一])?|(?:什麼|哪[種個一])(?:使用)?分區|[甲乙丙丁](?:種)?建(?:築用)?地?|(?:相關)?法規/],
+    ["zoning", /[住商][一二三四五](?![樓層戶])|容積率|建蔽率|土管要點|(?:使用)?分區(?:管制)?(?:是什麼|是哪[種個一])?|(?:什麼|哪[種個一])(?:使用)?分區|[甲乙丙丁](?:種)?建(?:築用)?地?|(?:相關)?法規/],
     ["summary", /策略(?:摘要|分析|儀表板|整理)?|摘要|總整理|分析|評估/],
     ["rank", /排行榜?|排名|最貴|最便宜|最高|最低|各區比較|比較/],
-    ["save", /存成案件|儲存案件|存起來|建立案件/],
+    ["save", /存成案件|儲存案件|存起來|存檔|儲存|建立案件/],
     ["cases", /我的案件|繼續案件|上次的案件/],
     ["new", /新案件|新增案件|重新開始/],
     ["demo", /示範街廓|練習/],
@@ -74,6 +75,8 @@
     "(人行廣場|人行步道|廣場|退縮|地下室|標準層|每層|樓板|總?樓地板|陽台|梯廳|建築|建蔽|法定空地|空地|" +
       "每戶|一戶|室內|公設|店舖|店面|銷售|可售|車位|車道|機房|屋突)(?:面積)?[^\\d，,。；;]{0,4}$",
   );
+  var ONE_HOME = /(?:我家|我們家|自己家|爸媽|家裡|公寓|大樓|華廈|透天|房子|房屋|權狀|住家)(?:(?!基地|土地|整塊)[^\d，,。；;]){0,6}$/;
+  var ONE_HOME_AFTER = /^\s*的?(?:老|舊)?(?:公寓|房子|房屋|住家|華廈|透天)/;
   // 地名簡稱後面直接接這些詞，也算說完地名（「台南庫存」）。
   var SUBJECT =
     "新?成屋|中古|二手|預售|新案|建案|公寓|華廈|大樓|房價|房市|房子|房屋|行情|實價|市況|市場|庫存|去化|餘屋|成交|車位|未來|明年|後年|" +
@@ -87,6 +90,9 @@
     "g",
   );
 
+  function digit(c) {
+    return Number(c) || "一二三四五六七八九".indexOf(c === "兩" ? "二" : c) + 1;
+  }
   function clean(text) {
     return String(text == null ? "" : text)
       .slice(0, 200)
@@ -95,8 +101,12 @@
       })
       .replace(/臺/g, "台")
       .replace(/(\d),(?=\d{3})/g, "$1")
+      // 「兩成五」「一成半」是 25%、15%。先換掉，不然後面那個數字會不見。後面接單位的（五成三年）不算。
+      .replace(/([一二兩三四五六七八九1-9])成([一二三四五六七八九半1-9])(?![\d.年個月週戶人坪層樓萬點倍])/g, function (_, a, b) {
+        return digit(a) * 10 + (b === "半" ? 5 : digit(b)) + "%";
+      })
       .replace(/([一二兩三四五六七八九])成/g, function (_, d) {
-        return "一二三四五六七八九".indexOf(d === "兩" ? "二" : d) + 1 + "成";
+        return digit(d) + "成";
       })
       .replace(/\s+/g, " ")
       .trim();
@@ -301,6 +311,7 @@
       topics: [],
       metrics: [],
       actions: [],
+      faq: [], // 固定問答的代號（land-faq.js）
       laws: [], // 直接引用條文說明就能回答的問題
       skipped: [], // 看懂了但沒有套用的數字
       hints: [], // 要請使用者換個說法的句子
@@ -333,6 +344,33 @@
       return Number(v);
     };
 
+    function share(a, b) {
+      var sum = a + b;
+      if (sum !== 10 && sum !== 100) return false;
+      out.params.地主分配比例 = sum === 10 ? a * 10 : a;
+      out.params.mode = "合建";
+    }
+    function splits() {
+      // 「地主六建商四」「地主60建商40」「六四分」「五五分」。加起來要等於十或一百才收。
+      take(/地主\s*([一二三四五六七八九]|\d{1,2})\s*(?:%|成)?[\s,，、比:]*建商\s*([一二三四五六七八九]|\d{1,2})(?!\d)\s*(?:%|成)?/, function (m) {
+        return share(digit(m[1]), digit(m[2]));
+      });
+      take(/(?:地主)?([一二三四五六七八九])([一二三四五六七八九])分/, function (m) {
+        return share(digit(m[1]), digit(m[2]));
+      });
+      // 「分配比例 6:4」照業界習慣，前面是地主。回答會寫出「地主分配比例 60%」，讀反了看得出來。
+      take(/(?:分配(?:比例)?|合建(?:比例)?|地主(?:和|跟|與|比|:)?建商)[^\d]{0,4}(\d{1,2})\s*[:比]\s*(\d{1,2})(?!\d)/, function (m) {
+        return share(n(m[1]), n(m[2]));
+      });
+      // 「地主分 6 成」「建商分 40%」說的是合建怎麼分。「地主分回」是結果，不是條件。
+      take(/(地主|建商)(?:的)?(?:分配比例|分配|分到|可以分|分(?!回)|拿)[^\d]{0,3}([\d.]+)(?![\d.])(?:\s*(%|成)|(?!\s*[坪㎡平戶間個萬億元層樓]))/, function (m) {
+        var v = n(m[2]) * (m[3] === "成" ? 10 : 1);
+        if (!(v > 0 && v < 100)) return false;
+        out.params.地主分配比例 = m[1] === "地主" ? v : Math.round((100 - v) * 100) / 100;
+        out.params.mode = "合建";
+      });
+    }
+
     // 座標：先緯後經或先經後緯都收，但必須落在臺灣範圍。
     take(/(-?\d{2,3}\.\d+)\s*[, ]\s*(-?\d{2,3}\.\d+)/, function (m) {
       var a = n(m[1]),
@@ -341,6 +379,12 @@
         lng = a < b ? b : a;
       if (lat < 21 || lat > 27 || lng < 117 || lng > 124) return false;
       out.coord = { lng: lng, lat: lat };
+    });
+
+    // 「地主分七成建商還有賺嗎」有問題也有條件：先把分配比例讀走，剩下的才當問題。
+    splits();
+    out.faq = FAQ.find(take).map(function (f) {
+      return f.id;
     });
 
     // 條件：只搬成表單欄位（單位與首頁表單相同）。
@@ -369,6 +413,11 @@
     var fromTo = function (names, key) {
       take(
         new RegExp("(?:" + names + ")[^\\d]{0,4}[\\d.]+\\s*萬?元?\\s*(?:" + DOWN + "|" + UP + "|改|調整?|變)[^\\d]{0,2}(?:到|為|成|至)[^\\d]{0,2}([\\d.]+)\\s*(萬)?(元)?"),
+        price(key),
+      );
+      // 「從 100 變 90」沒有「到」也是新的數字。後面是 % 或成的不算。
+      take(
+        new RegExp("(?:" + names + ")[^\\d]{0,4}[\\d.]+\\s*萬?元?\\s*(?:改|變|→|->)\\s*([\\d.]+)(?![\\d.]|\\s*(?:%|成))\\s*(萬)?(元)?"),
         price(key),
       );
       take(new RegExp("(" + names + ")[^\\d]{0,4}([\\d.]+)\\s*萬?元?\\s*(" + DOWN + "|" + UP + ")[^\\d]{0,2}([\\d.]+)\\s*(%|成)"), function (m) {
@@ -432,13 +481,9 @@
       take(new RegExp("(?:" + cost[1] + ")(?:的)?(?:工程)?(?:費用|費|成本)?[^\\d]{0,3}([\\d.]+)\\s*(億|萬)"), function (m) {
         out.params[cost[0]] = n(m[1]) * (m[2] === "億" ? 10000 : 1);
       });
-    });
-    // 「地主分 6 成」「建商分 40%」說的是合建怎麼分。「地主分回」是結果，不是條件。
-    take(/(地主|建商)(?:的)?(?:分配比例|分配|分到|可以分|分(?!回)|拿)[^\d]{0,3}([\d.]+)\s*(%|成)/, function (m) {
-      var share = n(m[2]) * (m[3] === "成" ? 10 : 1);
-      if (!(share > 0 && share < 100)) return false;
-      out.params.地主分配比例 = m[1] === "地主" ? share : Math.round((100 - share) * 100) / 100;
-      out.params.mode = "合建";
+      take(new RegExp("(" + cost[1] + ")(?:的)?(?:工程)?(?:費用|費|成本)[^\\d]{0,3}([\\d.]+)(?![\\d.]|\\s*(?:元|%|成))"), function (m) {
+        out.hints.push("「" + m[0].trim() + "」沒有寫單位，沒有套用。請寫成「" + m[1] + "費用 " + m[2] + " 萬」。");
+      });
     });
     take(/(?:容積移轉|容移)[^\d]{0,4}([\d.]+)\s*(?:%|成)/, function (m) {
       out.hints.push("「" + m[0].trim() + "」沒有套用：容積移轉要填面積，請說「容積移轉 300 ㎡」。");
@@ -454,6 +499,9 @@
     take(/(?:基地|土地|面積|長寬)[^\d]{0,4}[\d.]+\s*(?:公尺|米|m)?\s*[*×xX乘]\s*[\d.]+\s*(?:公尺|米|m)?(?![\d²2])/, function (m) {
       out.hints.push("「" + m[0].trim() + "」看起來是長和寬，沒有套用。請直接說面積，例如「基地 1200 ㎡」。");
     });
+    take(/標準層(?:的)?(?:樓地板|樓板)?(?:面積)?[^\d]{0,3}([\d.]+)\s*(坪|㎡|平方公尺|平方米|m2|m²)?/i, function (m) {
+      out.params.標準樓板 = squareMetres(n(m[1]), m[2]);
+    });
     while (
       take(/([\d.]+)\s*(萬\s*)?(坪|㎡|平方公尺|平方米|m2|m²|公頃)/i, function (m) {
         var v = n(m[1]) * (m[2] ? 10000 : 1),
@@ -461,6 +509,11 @@
         if (what) {
           out.skipped.push(what[1] + " " + m[1] + " " + (m[2] || "") + m[3]);
           state.text = state.text.slice(0, what.index) + " ".repeat(m.index - what.index) + state.text.slice(m.index);
+          return true;
+        }
+        // 「我家公寓 30 坪」講的是自己那一戶。整塊基地不會這麼小，也不會寫成公寓幾坪。
+        if (m[3] === "坪" && v < 200 && (ONE_HOME.test(state.text.slice(0, m.index)) || ONE_HOME_AFTER.test(state.text.slice(m.index + m[0].length)))) {
+          out.hints.push(m[1] + " 坪看起來是一戶的坪數，不是整塊基地，沒有套用。基地面積要把全部地號的土地謄本加起來，知道的話請說「基地 300 坪」。");
           return true;
         }
         if (!(v > 0) || out.params.基地面積) return false;
@@ -558,20 +611,23 @@
       });
     };
     all(TOPICS, out.topics);
+    // 問電梯交期不是在問老屋補助：這幾題已經答完，不再附別的題目。
+    if (FAQ.LIST.some(function (f) { return f.only && out.faq.indexOf(f.id) >= 0; })) out.topics = [];
     all(METRICS, out.metrics);
     all(ACTIONS, out.actions);
 
     // 和其他條件一起說的「危老、都更、合建」也是條件；單獨說時只是想看說明。
-    if (Object.keys(out.params).length || /改成|換成|改用|改走|切到|切換/.test(out.text)) {
+    var TURN = /改成|換成|改用|改走|改為|切到|切換到?|[改換](?=權|合建|危老|都更|都市更新|全案)/g;
+    if (Object.keys(out.params).length || out.text.search(TURN) >= 0) {
       // 「危老改成都更」要的是後面那一個。
       var KIND = /危老|都更|都市更新|合建|權變|權利變換|全案管理/,
-        last = out.text.split(/改成|換成|改用|改走|切到|切換到?/).pop(),
+        last = out.text.split(TURN).pop(),
         aim = (KIND.test(last) ? last : out.text).replace(/防災都更/g, "");
       if (/危老/.test(aim)) out.params.case_type = "danger_building";
       else if (/都更|都市更新/.test(aim)) out.params.case_type = "urban_renewal";
       if (/合建/.test(aim)) out.params.mode = "合建";
       else if (/權變|權利變換|全案管理/.test(aim)) out.params.mode = "全案管理";
-      state.text = state.text.replace(/改成|換成|改用|改走|切到|切換到?|合建|權變|權利變換|全案管理/g, " ");
+      state.text = state.text.replace(TURN, " ").replace(/合建|權變|權利變換|全案管理/g, " ");
     }
     var rest = state.text
       .replace(/基地|土地|面積/g, " ")
@@ -592,6 +648,7 @@
       out.skipped.length ||
       out.hints.length ||
       out.laws.length ||
+      out.faq.length ||
       out.actions.length;
     if (!understood) out.unknown = rest || state.text || out.text;
     else if (rest.length >= 2) {

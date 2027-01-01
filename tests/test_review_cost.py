@@ -187,3 +187,12 @@ def test_fit_reports_zero_instead_of_pretending_one_floor_fits():
 
 def test_basis_file_is_shipped_to_the_browser():
     assert '"core/redcf/review_cost_basis.json"' in (ROOT / "apps/web/core-bundle.js").read_text(encoding="utf-8")
+
+
+def test_loan_terms_behind_the_interest_are_reported():
+    """試算的利息靠幾個假設撐著，畫面要講得出來：用回傳的條件手算要對得上。"""
+    for e in (engine(), engine(mode="合建", 土融土地成本=50000)):
+        loan, 投 = recompute_review(e)["trial_loan"], _analysis(e)[3]
+        手算 = 投["A工程費用"] * loan["建融成數"] * loan["建融利率"] * loan["建融年期"] * loan["現金流係數"]
+        assert loan["build"] == round(手算, 0)
+        assert abs(loan["interest"] - 投["D貸款利息"]) <= 1 and (loan["land"] > 0) == (e["mode"] == "合建")

@@ -130,10 +130,10 @@
     if (!root.CaseStore || document.getElementById("browser-backup")) return;
     var host = document.createElement("section"); host.id = "browser-backup"; host.className = "data-notice";
     host.setAttribute("aria-label", "本機資料與備份");
-    host.innerHTML = '<div class="backup-row"><strong>資料僅存在此瀏覽器，清除瀏覽資料可能永久遺失。</strong>'
+    host.innerHTML = '<div class="backup-row"><strong>資料僅存在此瀏覽器，清除瀏覽資料可能永久遺失。備份檔可能有地主姓名，不要留在共用電腦。</strong>'
       + '<button type="button" id="backup-save">匯出完整備份</button><button type="button" id="backup-confirm" hidden>已確認存檔</button></div>'
       + '<span id="backup-status" role="status" aria-live="polite">讀取備份狀態…</span>'
-      + '<details><summary>還原備份</summary><p>備份含案件、歷程、方案及本機草稿，可能包含個人資料，請妥善保管。僅能還原至沒有 BUILDER 資料的瀏覽器設定檔。</p>'
+      + '<details><summary>還原備份</summary><p>備份含案件、歷程、方案及本機草稿。僅能還原至沒有 BUILDER 資料的瀏覽器設定檔。</p>'
       + '<label>選取完整備份 JSON <input id="backup-restore" type="file" accept=".json,application/json"></label></details>'
       + '<details><summary>本機診斷</summary><p>僅包含錯誤類別與時間，不含案件名稱、輸入、錯誤原文或堆疊，最多 50 筆。</p><button type="button" id="diagnostics-export">匯出診斷摘要</button></details>';
     /* Home's spatial demo is a collapsed <details>; the backup notice must stay visible. */

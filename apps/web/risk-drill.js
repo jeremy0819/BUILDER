@@ -92,6 +92,10 @@
       "</div>";
     bindStart();
   }
+  function rate() {
+    var f = window.HomeWork.form();
+    return window.CaseBus.returnLabel(f.mode, f.土地成本, f.地主分配比例);
+  }
   function bindStart() {
     document.getElementById("drill-start").addEventListener("click", function () {
       start(Date.now());
@@ -121,7 +125,9 @@
           esc(event.why) +
           "</p>" +
           sizeField(event) +
-          '<p class="drill-now">目前全案投報率 <b>' +
+          '<p class="drill-now">目前' +
+          rate() +
+          " <b>" +
           pct(before.return_rate) +
           "</b></p>" +
           (before.remaining_floor_area < 0 ? overBase(before) : "") +
@@ -233,7 +239,7 @@
     size.addEventListener("change", function () {
       if (size.value === "" || !size.checkValidity()) {
         size.setAttribute("aria-invalid", "true");
-        document.getElementById("drill-size-note").textContent = "請填 0 到 " + size.max + "，間隔 " + size.step + "。";
+        document.getElementById("drill-size-note").textContent = "請填 0 到 " + size.max + "，間隔 " + size.step + "。下面還是改之前的結果。";
         return;
       }
       game.size = Number(size.value);
@@ -285,7 +291,7 @@
     return (
       '<table class="sbx-table"><caption>五關走完之後</caption><thead><tr><th scope="col">Core 結果</th>' +
       '<th scope="col">開始</th><th scope="col">結束</th></tr></thead><tbody>' +
-      row("全案投報率", "return_rate") +
+      row(rate(), "return_rate") +
       row("共同負擔比", "shared_cost_ratio") +
       "</tbody></table>"
     );

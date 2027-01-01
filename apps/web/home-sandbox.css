@@ -245,6 +245,9 @@ body.sbx-home #sec-dev .wrap{display:flex;flex-direction:column;width:auto;max-w
 .studio-home .start{margin-top:16px;padding:0;border:0}
 .saved-line{margin:8px 0 0;font-size:15px;color:var(--mute)}
 .saved-line a{display:inline-flex;align-items:center;min-height:44px}
+.heads-up:empty{display:none}
+.heads-up>*{margin:16px 0 0;padding:12px 14px;border-radius:6px;background:var(--panel2);font-size:15px;line-height:1.6}
+.heads-up .link{min-height:44px;font-size:15px}
 .need{margin-top:16px;padding:12px 14px;border-radius:6px;background:var(--panel2);font-size:15px;line-height:1.6}
 .need:empty{display:none}.need b{color:var(--ink)}
 .need .link{display:block;min-height:44px;font-size:15px;text-decoration-color:var(--mute)}

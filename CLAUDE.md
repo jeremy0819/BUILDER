@@ -4,11 +4,11 @@
 > **整合主線＝`main`**；待審核交付使用 feature branch，未合併不等於已部署。真實校準一律 `/local_calibration/`（gitignored）。
 > 本檔只做路由——保持 ≤150 行。**改動現況段時，數字一律以下方指令實測，不得憑印象寫。**
 >
-> ### 現況（2027-01-01｜`main` 已含 `claude/profit-and-costs`，沒有待合併的分支）
+> ### 現況（2027-01-01｜`main` 已含 `claude/profit-and-costs`；`claude/rule-status` 待使用者同意合併）
 >
 > | 座標 | 值 | 怎麼查 |
 > |---|---|---|
-> | CORE_VERSION | **0.10.0** | `grep CORE_VERSION core/redcf/_version.py` |
+> | CORE_VERSION | **0.10.1** | `grep CORE_VERSION core/redcf/_version.py` |
 > | 最新 release tag | **os-v0.6.0** | `git tag -l \| tail -1` |
 > | 凍結 schema | **24 檔** | `python tools/check_schema_freeze.py` |
 > | CI Gate steps | **29 steps**（28 個 Gate 編號） | `grep -c 'name: "Gate' .github/workflows/ci.yml` |
@@ -18,7 +18,7 @@
 > **地圖給空間資訊、資料層給事實、Core 計算、決策層解釋**；UI 不自己算，對話框不繞過 Core。
 > 差距、施工單與驗收：`docs/architecture/LAND_STRATEGY_BASELINE.md`。交接：`docs/releases/WORKSTATION_HANDOFF-2026-12-26.md`。
 >
-> **下一步**：P0-1 法規待確認狀態 → P0-2 圖層資料可信度 → P0-3 基地計算精度 → P1。**這個階段不加圖層。**
+> **下一步**：P0-1 法規待確認狀態（已在 `claude/rule-status` 做完）→ P0-2 圖層資料可信度 → P0-3 基地計算精度 → P1。**這個階段不加圖層。**
 >
 > **每次改動先過檢查表**（使用者 2026-12-26 指定的優化方式）：`docs/architecture/ENGINEERING_REVIEW-2026-12.md` §4。
 > 畫面上每句話都要指得出程式或資料來源；算不出來就寫算不出來；不准用「AI 分析／精準預測／成功率」這類沒有根據的說法。
@@ -27,14 +27,14 @@
 > 容積沒畫滿時銷坪比會低於正常帶，是正確的提醒；有容積移轉就要填 `params.容積移轉費用`；
 > 送審口徑（`recompute_review`）的公式對照過市府範本，費率級距與施工月數沒有，改之前先找到提列基準原文；《整合人》存的是 Core 結果，改公式要重算；
 > `params.建融利率` 會被 Core 默默忽略，要放在 `params.財務覆寫`；直接呼叫 Core 而沒給容積率時用預設 300%（首頁四個數字沒填齊就不算）；
-> 地點物件的 `town` 是名稱、選取物件的 `town` 是代碼，查表前先確認是哪一個；容積率上限只收讀過公告原文的（`apps/web/land-zoning.js`）；桃園的計畫範圍是描圖不是地籍線，離線 30 公尺內要列出兩份；
+> 地點物件的 `town` 是名稱、選取物件的 `town` 是代碼，查表前先確認是哪一個；容積率上限只收讀過公告原文的（`apps/web/land-zoning.js`、`land-zoning-national.js`）；「已確認」只有使用者自己對過文件才算（`rule-status.js`），程式不准代標；桃園的計畫範圍是描圖不是地籍線，離線 30 公尺內要列出兩份；
 > 市況模擬是「使用者假設銷售與推案」的推算，不是預測，不得拿現在的庫存直接推明年房價（驗證過沒有解釋力）；
 > 頁面有內容安全政策，禁止 `eval` 與外站連線，測試的等待條件要在 Node 端判斷；匯入的檔案一律當文字；存本機資料的鍵要以 `.案件編號` 結尾，刪案才清得到；
 > 合建填了 `params.地主分配比例`，投報率就是建商的，不是地主分回；拆除、鑽探、鄰房鑑定沒填就是沒算，畫面要說出來；
 > 判定的期望值要扣掉全部投入，名目不賺錢不得 GO；權利變換的營業稅照財政部公式（試算、送審同一個），合建、買賣、危老概算 2%，`財務覆寫` 填了就照填的；
 > 都更合建要全體同意（第 43 條），不是五分之四；欄位清空就是沒填，不准偷偷改用預設值；
 > 進站一律空白：打開的案件只記在分頁的 `sessionStorage`，一律經 `CaseBus.activePid()`／`setActive()` 讀寫，不得退回第一件或自動帶入；
-> 對話框是固定規則，不得稱為 AI；3D 建物高度不得拿來推導可建容積。
+> 投報率是誰的，一律用 `CaseBus.returnLabelOf()`，各頁不得另取名字；對話框是固定規則（問答文字在 `land-faq.js`），不得稱為 AI；3D 建物高度不得拿來推導可建容積。
 >
 > **已出貨**：M4 決策引擎 → M5 WORKFLOW → M5.5 瀏覽器內 Core（Pyodide）→ M6 STRATEGIST → M7 CASE OS →
 > M8.1–M8.4 圖表契約／歸因瀑布／互動量體／敏感度地圖 → M9.0／M9.1 候選證據（一律未核驗，沒有正式 M9 tag）→

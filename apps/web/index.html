@@ -188,6 +188,8 @@ details.adv .q input{font-size:14px}
 
     <div class="qgrid" id="q-basic"></div>
 
+    <!-- 看數字之前要先知道的事：舊數字、分區不合、超過上限、比例還沒填 -->
+    <div class="heads-up" id="heads-up" role="status"></div>
     <div class="need" id="need" role="status"></div>
 
     <details class="adv">
@@ -280,7 +282,7 @@ details.adv .q input{font-size:14px}
   var 儲存問題 = B.withoutStore();
   var $ = function(id){ return document.getElementById(id); };
 
-  /* 讀數的六格＝「這塊地能蓋多少 / 賣多少 / 划不划算」的最短回答。
+  /* 讀數的七格＝「這塊地能蓋多少 / 賣多少 / 划不划算」的最短回答。
      全部逐欄取自 Core result，缺值顯示「—」。 */
   var READOUT = [
     {k:"allow_floor_area",     l:"允建容積",   u:"㎡",  fmt:"num",  note:"基地×容積率×(1+獎勵)＋移轉"},
@@ -288,11 +290,12 @@ details.adv .q input{font-size:14px}
     {k:"saleable_area",        l:"銷售坪數",   u:"坪",  fmt:"num",  note:"扣公設後可售"},
     {k:"total_sales",          l:"總銷",       u:"萬元", fmt:"num", note:"住宅、店舖與車位"},
     {k:"shared_cost_ratio",    l:"共同負擔比", u:"",    fmt:"pct",  note:"共同負擔占總銷"},
+    {k:"owner_return_value",   l:"地主分回",   u:"萬元", fmt:"num", note:"全體地主合計，不是一戶分到的"},
     {k:"return_rate",          l:"全案投報率", u:"",    fmt:"pct",  note:"地主分回÷共同負擔，稅前。不是建商利潤，也不是年報酬率"}
   ];
 
   /* 這幾個結果直接跟著法規條件變。還有條件沒確認，就固定標「待確認」。 */
-  var LEGAL = ["allow_floor_area", "shared_cost_ratio", "return_rate"];
+  var LEGAL = ["allow_floor_area", "shared_cost_ratio", "owner_return_value", "return_rate"];
 
   /* 四個基本數字一開始是空的：預設值看起來像上一個人留下的資料。 */
   function 空白表單(){
@@ -356,6 +359,7 @@ details.adv .q input{font-size:14px}
       var el = $("f-"+f.k); if(!el) return;
       el.addEventListener("input", function(){
         表單[f.k] = el.value === "" ? "" : Number(el.value); 動過[f.k] = true; delete 換地前[f.k];
+        if(前一塊){ delete 前一塊[f.k]; 取名(); }
         var 標記 = el.closest(".q").querySelector(".sample"); if(標記) 標記.remove();
         $("h-"+f.k).textContent = f.ask;
         /* 樓層清空＝回到由 Core 依容積推，不是「填了空白」。 */
@@ -438,6 +442,8 @@ details.adv .q input{font-size:14px}
     if(!R) 畫送審(null);
     /* 買地自己蓋，或合建談定了分配比例：算出來的是建商的利潤，不是地主分回。 */
     var 買地 = 表單.mode === "合建" && Number(表單.土地成本) > 0, 建商的 = 買地 || 有分配();
+    /* 合建沒填分配比例：這兩格沒有扣掉建商那一份，放出來會被拿去跟權利變換比。 */
+    var 沒比例 = 表單.mode === "合建" && !建商的;
     var 待確認 = 法規.pending(法規.rows(法規狀態()), true).length;
     畫法規();
     $("ro-grid").innerHTML = READOUT.map(function(c){
@@ -447,13 +453,17 @@ details.adv .q input{font-size:14px}
          最後一種若還顯示「計算中…」就是在騙人——它不會再算了。 */
       var txt = !有 ? (失敗 ? "取不到" : 就緒 ? "—" : "計算中…")
               : (c.fmt==="pct" ? fmtPct(v) : c.fmt==="x" ? fmtX(v) : fmtNum(v));
+      if(沒比例 && 有 && (c.k === "return_rate" || c.k === "owner_return_value"))
+        return '<div class="rcell"><div class="rl">' + (c.k === "return_rate" ? "建商投報率" : c.l) + '</div><div class="rv pending">先填地主分配比例</div>'
+          + '<div class="rn">沒填就不知道建商要分多少，算出來會偏高，不能拿來比</div></div>';
+      var 利潤 = c.k === "owner_return_value" && 買地 && !有分配();
       var cls = "rv" + (有 ? "" : " pending")
               + (有 && c.sign ? (v >= 0 ? " pos" : " neg") : "");
       var 投報 = 建商的 && c.k === "return_rate";
-      return '<div class="rcell"><div class="rl">'+(投報 ? "建商投報率" : c.l)+'</div>'
+      return '<div class="rcell"><div class="rl">'+(c.k === "return_rate" ? B.returnLabel(表單.mode, 表單.土地成本, 表單.地主分配比例) : 利潤 ? "開發商稅前利潤" : c.l)+'</div>'
         + '<div class="'+cls+'">'+txt+(有&&c.u?' <span style="font-size:11px;color:var(--mute)">'+c.u+'</span>':'')+'</div>'
         + (有 && 待確認 && LEGAL.indexOf(c.k) >= 0 ? '<div class="rule-tag">待確認</div>' : "")
-        + '<div class="rn">'+(投報 ? "建商稅前利潤÷"+(買地 ? "含土地的" : "")+"總成本。不是年報酬率" : c.note)+'</div></div>';
+        + '<div class="rn">'+(投報 ? "建商稅前利潤÷"+(買地 ? "含土地的" : "")+"總成本。不是年報酬率" : 利潤 ? "你填了土地取得成本，所以是賣完扣掉全部成本" : c.note)+'</div></div>';
     }).join("");
   }
 
@@ -493,7 +503,39 @@ details.adv .q input{font-size:14px}
     if(原輸入) return B.FIELDS.filter(function(f){ return 舊預設.indexOf(f.k) >= 0 && !動過[f.k]; });
     return B.FIELDS.filter(function(f){ return f.def > 0 && !動過[f.k]; });
   }
+  /* 看結果之前要先知道的事。舊數字的提醒在還沒算之前就要出現，其餘跟著結果。 */
+  var 現地 = null, 現地名 = "", 前一塊 = null;   // 前一塊＝換地點前填的基本數字，處理過就清掉
+  function 舊數字(){ return 前一塊 ? B.BASIC.filter(function(f){ return f.k in 前一塊 && String(表單[f.k]) === String(前一塊[f.k]); }) : []; }
+  function 畫提醒(R){
+    var 列 = [], 舊 = 舊數字(), 帶 = function(t, 鈕){ 列.push('<div class="sbx-warn">' + t + (鈕 ? '<div class="sbx-btns">' + 鈕 + "</div>" : "") + "</div>"); };
+    var 鈕 = function(動作, 字){ return '<button type="button" class="sbx-btn" data-heads="' + 動作 + '">' + esc(字) + "</button>"; };
+    if(舊.length) 帶("你換了地點，" + 舊.map(function(f){ return esc(欄名(f)) + " " + fmtNum(表單[f.k]) + " " + esc(f.unit); }).join("、")
+      + " 還是上一個地方的" + (現地名 ? "，不是" + esc(現地名) + "的" : "") + "。", (目前pid ? "" : 鈕("clear", "清空重填")) + 鈕("keep", "這些數字可以沿用"));
+    if(R && 現地){
+      var 名 = 現地.names.map(function(n){ return "「" + esc(n) + "」"; }).join("、"), 上限 = 現地.cap;
+      if(現地.blocked) 帶("選到的位置是" + 名 + "，一般不能蓋住宅。下面的數字只能看用法，請先確認使用分區。");
+      else if(現地.names.length > 1) 帶("這塊地碰到 " + 現地.names.length + " 種分區：" + 名 + "。下面把整塊當成同一種算，要分開算才準。");
+      if(上限) ["建蔽率", "容積率"].forEach(function(k){
+        var 頂 = 上限[k === "建蔽率" ? "cover" : "far"];
+        if(Number(表單[k]) > 頂) 帶(k + "用 " + fmtNum(表單[k]) + "%，比" + 名 + "的上限 " + 頂 + "% 高（" + esc(上限.rule) + "）。"
+          + (k === "容積率" ? "除非原建築容積比較高，否則會高估。" : ""), 鈕(k, "改用 " + 頂 + "%"));
+      });
+    }
+    $("heads-up").innerHTML = 列.join("");
+  }
+  $("heads-up").addEventListener("click", function(e){
+    var b = e.target.closest("[data-heads]"), 做 = b && b.getAttribute("data-heads"), 改 = {};
+    if(!做) return;
+    if(做 === "clear"){ 重填(); return; }
+    if(做 === "keep"){ 前一塊 = null; 取名(); 畫提醒(最新 && 最新.result); return; }
+    改[做] = 現地.cap[做 === "建蔽率" ? "cover" : "far"];
+    window.HomeWork.set(改, {text: 現地.names[0] + "，" + 現地.cap.rule, zone: 現地.names[0]});
+  });
+  /* 數字還是上一塊地的時候，案件名稱不要先換成新的地方。 */
+  function 取名(){ if(!目前pid && !舊數字().length) $("case-name").placeholder = 現地名 || "我的案件"; }
+
   function 畫前提(R){
+    畫提醒(R);
     var 沒填 = 沒填的欄位(), 說明 = 還原說明 ? [還原說明] : [], 警示 = [], 來源 = 房價來源();
     var 範例 = 沒填.filter(function(f){ return B.BASIC.indexOf(f) >= 0; }).map(function(f){ return f.k; });
     if(R && 範例.length) 警示.push(範例.join("、") + "是範例數字，不是你的基地，結果只能看用法。");
@@ -530,18 +572,33 @@ details.adv .q input{font-size:14px}
       + 說明.map(function(t){ return '<p class="sbx-note">' + esc(t) + "</p>"; }).join("");
   }
 
+  /* 利息靠這幾個假設撐著，差一點就會從賺變虧，所以一定要寫出來。數字都是 Core 回傳的。 */
+  function 貸款說明(貸){
+    var 成 = function(v){ return fmtNum(v * 100) / 10 + " 成"; };
+    return "貸款利息 " + fmtNum(貸.interest) + " 萬：工程費貸 " + 成(貸.建融成數) + "、年利率 " + fmtPct(貸.建融利率) + "、" + 貸.建融年期 + " 年，"
+      + "照平均動用 " + fmtPct(貸.現金流係數) + " 算" + (貸.land > 0 ? "；土地貸 " + 成(貸.土融成數) + "、年利率 " + fmtPct(貸.土融利率) + "、" + 貸.土融年期 + " 年" : "")
+      + "。都是假設，不是銀行核定的條件；自己準備的錢沒有算成本，這裡也不是逐月的現金流。";
+  }
+  function 稅說明(v){
+    var 稅 = v.trial_vat, 率 = 稅.rate != null ? fmtPct(稅.rate).replace(".0%", "%") : "", 額 = fmtNum(稅.amount) + " 萬。";
+    if(稅.typed) return "這件案子自己填了營業稅率 " + 率 + "，試算照填的算，是 " + 額;
+    if(稅.rate == null) return "試算的營業稅照財政部權利變換的公式算，是 " + 額;
+    return "營業稅用房地總銷（不含車位）的 " + 率 + " 概算，是 " + 額 + "等於假設房屋占房地總價四成，比例不同稅就不同。"
+      + "財政部的公式只用在權利變換，所以和權利變換比共同負擔時，有一部分差別只是稅的算法不同。"
+      + (表單.mode === "合建" ? "合建時地主那幾戶的稅由誰付要看合約，這裡全部算在建商。" : "");
+  }
+
   /* ── 送審口徑：和試算並列，不取代試算。差多少由 Core 算好 ── */
   function 畫送審(v){
     var host = $("review-cost");
-    var 稅 = v && v.trial_vat, 稅率 = 稅 && 稅.rate != null ? fmtPct(稅.rate).replace(".0%", "%") : "";
-    var 照填 = "這件案子自己填了營業稅率 " + 稅率 + "，試算照填的算，是 ", 稅額 = 稅 ? fmtNum(稅.amount) + " 萬。" : "";
+    var 稅 = v && v.trial_vat, 稅額 = 稅 ? fmtNum(稅.amount) + " 萬。" : "";
+    var 貸 = v ? '<p class="sbx-note">' + esc(貸款說明(v.trial_loan)) + "</p>" : "";
     if(!v || !v.applicable){
-      host.innerHTML = 稅 ? '<p class="sbx-note">' + (稅.typed ? 照填 : "營業稅用房屋總銷（不含車位）的 " + 稅率 + " 概算，是 ") + 稅額
-        + (稅.typed ? "" : "財政部的公式只用在權利變換，合建和危老要看合約怎麼分。") + "</p>" : "";
+      host.innerHTML = 貸 + (稅 ? '<p class="sbx-note">' + esc(稅說明(v)) + "</p>" : "");
       return;
     }
     var 高低 = Math.abs(v.ratio_gap) < 0.0005 ? "和上面相同" : "比上面" + (v.ratio_gap > 0 ? "高 " : "低 ") + (Math.abs(v.ratio_gap)*100).toFixed(1) + " 個百分點";
-    host.innerHTML = '<p class="sbx-note"><b>送審口徑的共同負擔比：' + fmtPct(v.shared_cost_ratio) + "</b>（" + 高低 + "），地主分回 "
+    host.innerHTML = 貸 + '<p class="sbx-note"><b>送審口徑的共同負擔比：' + fmtPct(v.shared_cost_ratio) + "</b>（" + 高低 + "），地主分回 "
       + fmtNum(v.owner_return_value) + " 萬。地主在公聽會看到的是這種算法。</p>"
       + '<details class="sbx-more"><summary>兩種算法差在哪</summary><table class="sbx-table"><thead><tr><th scope="col">萬元</th><th scope="col">試算</th><th scope="col">送審</th></tr></thead><tbody>'
       + v.items.map(function(i){ return '<tr><th scope="row">' + esc(i.label) + "</th><td>" + fmtNum(i.trial) + "</td><td>" + fmtNum(i.review) + "</td></tr>"; }).join("")
@@ -550,7 +607,7 @@ details.adv .q input{font-size:14px}
       + "，人事行政 " + fmtPct(v.terms.人事行政費率) + "、風險管理 " + fmtPct(v.terms.風險管理費率) + "。" + esc(v.basis.verified.tiers) + "。其他縣市的基準不同，只能參考。"
       + '<a href="' + esc(v.basis.source_url) + '" target="_blank" rel="noopener noreferrer">市府範本 ↗</a></p>'
       + '<p class="sbx-note">送審的營業稅 ' + fmtNum(v.terms.營業稅) + " 萬，照" + esc(v.basis.vat.source) + "計算，適用" + esc(v.basis.vat.applies) + "。" + esc(v.basis.vat.alternative) + "。"
-      + (稅.typed ? 照填 : "試算用同一個公式，共同負擔不同，所以稅額是 ") + 稅額 + '<a href="' + esc(v.basis.vat.source_url) + '" target="_blank" rel="noopener noreferrer">財政部原文 ↗</a></p></details>';
+      + (稅.typed ? 稅說明(v) : "試算用同一個公式，共同負擔不同，所以稅額是 " + 稅額) + '<a href="' + esc(v.basis.vat.source_url) + '" target="_blank" rel="noopener noreferrer">財政部原文 ↗</a></p></details>';
   }
 
   /* 錯誤訊息人話化已抽到 core-runtime.js——原本這裡是私有拷貝，
@@ -629,7 +686,7 @@ details.adv .q input{font-size:14px}
     }).then(function(r){
       if(token!==輸入序){等待=true;return;}
       最新 = {engine: eng, result: r.result || {}, input_hash: r.input_hash || "", cashflow:r.cashflow||null,
-        consent: r.consent || null, consent_route: 表單.consent_route};
+        consent: r.consent || null, consent_route: 表單.consent_route, review: r.review || null};
       狀態("Core " + (最新.result.core_version || "") + " 就緒", true);
       畫讀數(最新.result);
       畫前提(最新.result);
@@ -669,14 +726,12 @@ details.adv .q input{font-size:14px}
     var existing = store && store.projects ? store.projects[目前pid] : null;
     if(目前pid && !existing){
       /* 在別的分頁刪掉了：不默默建回來，先說清楚，再按一次才存成新的。 */
-      目前pid = null;
-      $("start-title").textContent = "這件案件已經被刪除";
-      $("start-sub").textContent = "剛才的修改沒有存。條件還在這一頁，再按一次會存成新的案件。";
-      主動作("存成新的案件","plus");
+      已刪除();
       return;
     }
     最新.defaults = 沒填的欄位().map(function(f){ return f.k; });
     最新.price_source = 房價來源();
+    最新.loan = 最新.review ? 貸款說明(最新.review.trial_loan) : null;
     最新.name = $("case-name").value.trim() || $("case-name").placeholder;
     var rec = existing ? B.applyResult(existing, 最新) : B.buildRecord(最新);
     try {
@@ -695,6 +750,13 @@ details.adv .q input{font-size:14px}
     location.href = "dashboard.html";
   });
 
+  function 已刪除(){
+    目前pid = null; 原輸入 = null;
+    $("btn-reset-label").textContent = "清空重填";
+    $("start-title").textContent = "這件案件已經被刪除";
+    $("start-sub").textContent = "剛才的修改沒有存。條件還在這一頁，再按一次會存成新的案件。";
+    主動作("存成新的案件","plus");
+  }
   /* 法規條件的狀態跟案件一起存。來源紀錄寫不進去（滿了或格式壞了）時案件照存，下次打開會是待確認。 */
   function 記法規(rec){
     try{ return 法規.write(rec, 法規狀態(), function(){ return crypto.randomUUID(); }, new Date().toISOString()); }
@@ -703,13 +765,15 @@ details.adv .q input{font-size:14px}
 
   /* 新的地：清空。既有案件：改回存檔時的條件。 */
   function 重填(){
-    動過 = {}; 還原說明 = ""; 專案前 = {};
+    if(原輸入 && !B.activeRecord()){ 已刪除(); return; }
+    動過 = {}; 還原說明 = ""; 專案前 = {}; 前一塊 = null;
     表單 = 原輸入 ? B.formOf(B.activeRecord()) : 空白表單();
     帶入 = 原輸入 ? B.activeRecord().price_source || null : null;
     var 地圖分區 = 原輸入 ? null : 分區;   // 清空的是數字，選到的地點還在
     讀法規(原輸入 ? B.activeRecord() : null);
     if(地圖分區 && 地圖分區.from) 分區 = 地圖分區;
     if(!原輸入) $("case-name").value = "";
+    取名(); 畫提醒(null);
     輸入失效(); 畫表單(); 試算();
     $("f-基地面積").focus();
   }
@@ -718,6 +782,11 @@ details.adv .q input{font-size:14px}
   window.addEventListener("pageshow", function(e){ if(e.persisted && 目前pid) location.reload(); });
 
   /* ── 既有案件：從案件頁按「調整試算條件」（#entry）進來才接上 ── */
+  function 舊版說明(snap){
+    var 現在 = (window.UROS_VERSION || {}).core, 存的 = snap.core_version;
+    if(!存的 || !現在 || 存的 === 現在) return "";
+    return "這件是計算核心 " + 存的 + " 算的" + (snap.return_rate != null ? "，當時投報率 " + fmtPct(snap.return_rate) : "") + "；下面用 " + 現在 + " 重算，數字可能不同。";
+  }
   function 接既有(){
     var rec = B.activeRecord();
     if(!rec || !rec.engine) return false;
@@ -728,7 +797,7 @@ details.adv .q input{font-size:14px}
     $("btn-reset-label").textContent = "改回存檔時的條件";
     $("start-title").textContent = "調整：" + ((rec.snap && rec.snap.code_name) || "你的案件");
     $("case-name").value = $("case-name").placeholder = (rec.snap && rec.snap.code_name) || "我的案件";
-    $("start-sub").textContent = "按「更新案件」之前，原本的案件不會變。";
+    $("start-sub").textContent = 舊版說明(rec.snap || {}) + "按「更新案件」之前，原本的案件不會變。";
     主動作("更新案件","arrow");
     return true;
   }
@@ -791,7 +860,14 @@ details.adv .q input{font-size:14px}
     form: function(){ return Object.assign({}, 表單); },
     pid: function(){ return 目前pid; },
     /* 還沒取名時，用選到的地方當預設案名。 */
-    place: function(label){ if(!目前pid) $("case-name").placeholder = label || "我的案件"; },
+    place: function(label){ 現地名 = label || ""; 取名(); 畫提醒(最新 && 最新.result); },
+    /* 這塊地查到的分區與上限（LandZoning.siteOf），只用來提醒，不會改使用者填的數字。 */
+    site: function(s){
+      if(JSON.stringify(s) === JSON.stringify(現地)) return;
+      現地 = s; 畫提醒(最新 && 最新.result);
+    },
+    loanText: function(review){ return 貸款說明(review.trial_loan); },
+    vatText: 稅說明,
     /* 沒有結果時要說的話：核心壞了，或是哪個輸入有問題。 */
     why: function(e){ return 失敗 ? "計算核心目前無法使用，這裡不顯示估算值。你填的條件已保留。" : 人話(e && e.message) + "。"; },
     latest: function(){ return 最新; },
@@ -799,6 +875,7 @@ details.adv .q input{font-size:14px}
     /* from＝數字的出處 {text, place, zone}；自己打的沒有出處。 */
     set: function(fields, from){
       換條件(fields);
+      if(前一塊){ Object.keys(fields).forEach(function(k){ delete 前一塊[k]; }); 取名(); }
       法規.ITEMS.forEach(function(i){
         if(!(i.k in fields)) return;
         delete 換地前[i.k]; delete 出處[i.k];
@@ -818,6 +895,9 @@ details.adv .q input{font-size:14px}
     moved: function(){
       確認 = {}; 出處 = {}; 分區 = null; 換地前 = {};
       法規.ITEMS.forEach(function(i){ if(動過[i.k] || 原輸入) 換地前[i.k] = 表單[i.k]; });
+      前一塊 = {};
+      B.BASIC.forEach(function(f){ if((動過[f.k] || 原輸入) && String(表單[f.k]).trim() !== "") 前一塊[f.k] = 表單[f.k]; });
+      現地 = null;
       改法規();
     },
     rules: function(){ return 法規.rows(法規狀態()); },
@@ -864,6 +944,7 @@ details.adv .q input{font-size:14px}
 <script src="land-zoning-national.js"></script>
 <script src="land-zoning.js"></script>
 <script src="land-sources.js"></script>
+<script src="land-faq.js"></script>
 <script src="land-assistant.js"></script>
 <script src="home-sandbox.js"></script>
 <script src="risk-drill.js"></script>

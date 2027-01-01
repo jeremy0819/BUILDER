@@ -12,6 +12,7 @@
       $("overview-name").textContent=m.name;$("overview-stage").textContent=m.stage+" · 上次開啟："+m.step+(m.computedAt?" · 最近計算："+m.computedAt.slice(0,10):"");
       $("overview-consent").textContent=m.metrics.agreed==null||m.metrics.total==null?"—":m.metrics.agreed+" / "+m.metrics.total+" 戶";
       $("overview-consent-source").textContent=(m.consentSource==="recorded-events"?"逐戶紀錄":"案件快照；請核對最新紀錄")+" · 不代表法定面積門檻";
+      $("overview-return-label").textContent=bus.returnLabelOf(rec.engine);
       $("overview-return").textContent=helper.percent(m.metrics.return_rate);$("overview-cost").textContent=helper.percent(m.metrics.shared_cost_ratio);
       $("overview-model-status").textContent=root.UROSCalibration&&root.UROSCalibration.label?root.UROSCalibration.label+" · 判定僅供方向性比較":"模型校準狀態未取得；請勿把判定視為已校準";
       $("overview-next").textContent=m.next.text;$("overview-go").href=m.next.href;

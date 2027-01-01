@@ -23,6 +23,7 @@
 | `main` `a5c8185` | 測試人員回報後的修正：進站空白、首頁精簡、重做描基地範圍（審查文件 E31–E35） | 2026-12-29 經使用者同意合併，main 的 CI 成功；網站部署又失敗，原因相同，隨下一列一起上線 |
 | `main` `993de73` | Core 0.9.1 與第二輪測試後的修正（審查文件 E36–E45）；`pages.yml` 拆成建置與部署兩個工作並重試一次 | 2026-12-29 經使用者同意合併，**網站部署一次成功，公開網站已是這一版** |
 | `main`（2027-01-01 合併 `claude/profit-and-costs`） | Core 0.10.0：不賺錢的案子不會是 GO、合建分配比例、拆除等費用欄位、權利變換的營業稅照財政部原文；刪除全部示範案 | 經使用者同意合併；網站部署結果看 Actions 的「Deploy apps/web to GitHub Pages」 |
+| `claude/rule-status` | Core 0.10.1；P0-1 法規條件標「已確認／待確認」；新北市、都市計畫區外與臺灣省 14 縣市的分區資料；第三輪測試修正（審查文件 E46–E58） | 2027-01-01 完成並推送，**等使用者同意合併** |
 | `claude/profit-and-costs`、`claude/second-review`、`claude/clean-start`、`claude/expert-review`、`claude/market-scenario`、`claude/review-basis-cost`、`claude/plan-boundaries`、`claude/field-test`、`claude/saleable-and-consent`、`claude/engineer-critique`、`claude/land-baseline-handoff`、`claude/land-strategy`、`claude/model-desk` | 已全部在 main 內 | 可刪，刪前問使用者 |
 | 上一個可退回的版本 | `6b4b507` | — |
 
@@ -33,7 +34,7 @@
 
 | 順序 | 工作 | 為什麼排這裡 |
 |---|---|---|
-| 1 | **P0-1 法規待確認狀態** | 首頁已列出哪些還是預設值；分區已能自動判斷台北市與桃園區一帶（做法與誤差見 ADR「分區與計畫範圍」）；還缺「待確認／已確認」狀態與其他縣市 |
+| 1 | ~~P0-1 法規待確認狀態~~ | 已在 `claude/rule-status` 做完。還缺台中市、台南市、桃園市其他區與高雄市的分區範圍，原因見 ADR「分區與計畫範圍」 |
 | 2 | **P0-2 圖層資料可信度** | 只動 `land-sources.js` 與圖例，風險低；四層缺日期 |
 | 3 | **P0-3 基地計算精度** | 把面積計算從地圖頁移到 Core；描繪不得蓋掉謄本面積 |
 | 4 | P1-1 Core 參數守衛 | P1-2 的前置：Core 現在會默默忽略放錯位置的利率 |

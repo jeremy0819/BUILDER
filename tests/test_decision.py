@@ -4,6 +4,7 @@
 通過＝模型「懂」都更破局模式，不只會算術。"""
 import json
 import pathlib
+import re
 import pytest
 from core.redcf.decision import (decide, validate_decision, calc_完工機率,
                                   load_stage_tree, load_decision_config, ENGINE_VERSION)
@@ -309,3 +310,51 @@ def test_v0_1契約檔仍凍結未動():
     import pathlib
     v1 = pathlib.Path(__file__).resolve().parents[1] / "schemas/decision.schema.v0.1.json"
     assert v1.exists() and "core_version" not in json.loads(v1.read_text(encoding="utf-8"))["required"]
+
+
+# ── 判定要講得出原因（explain_decision；不進凍結的 decision 合約）──
+
+from core.redcf.decision import explain_decision  # noqa: E402
+
+
+def _explain(result, wf, inputs):
+    d = decide(result, wf, inputs)
+    return d, explain_decision(d, result, inputs)
+
+
+def test_STOP會說是哪一方_用了哪個機率():
+    d, why = _explain(_result(V0=20000), _wf(), {**IMPL, "我方收入": 3000, "我方投入": 2500})
+    assert d["verdict"] == "STOP" and d["ev"]["我方"]["nominal"] == 500
+    said = why["reasons"][0]
+    assert "我方收入減投入是 500 萬" in said and f"{d['ev']['我方']['ev']:,.0f} 萬" in said
+    assert "完工機率 29.6%（假設值）" in said and why["next"]
+
+
+def test_地主造成的STOP不會說成我方():
+    d, why = _explain(_result(V0=70000), _wf(), {**IMPL, "我方收入": 90000, "我方投入": 2500})
+    assert d["verdict"] == "STOP" and d["ev"]["我方"]["ev"] > 0
+    assert len(why["reasons"]) == 1 and why["reasons"][0].startswith("地主更新後比更新前多")
+    assert "沒蓋成時地主什麼都拿不到" in why["reasons"][0]
+
+
+def test_資料不足用中文欄名_不露程式名稱():
+    _, why = _explain({"total_sales": 1000, "shared_cost_ratio": 0.5}, _wf(), {})
+    said = "".join(why["reasons"] + why["next"])
+    assert "我方預期收入、我方未來投入" in said and "更新前價值" in said
+    assert not re.search(r"[a-z_]{4,}", said)
+
+
+@pytest.mark.parametrize("stage", [f"S{i}" for i in range(1, 12)])
+@pytest.mark.parametrize("V0", [5000, 20000, 60000])
+@pytest.mark.parametrize("收,投", [(2600, 2500), (9000, 2500), (90000, 2500), (0, 100)])
+def test_每一種判定都有原因和下一步(stage, V0, 收, 投):
+    d, why = _explain(_result(V0=V0), _wf(stage=stage), {**IMPL, "我方收入": 收, "我方投入": 投})
+    assert why["reasons"] and why["next"], d["verdict"]
+
+
+def test_整案會虧時_就算判GO也要說出來():
+    """只填剩下的投入時，已經花掉的不在判定裡；整案賠錢要另外講。"""
+    r = {**_result(V0=20000), "core_version": "x", "warnings": [
+        {"code": "JOINT_SPLIT", "level": "error", "message": "建商虧 6,887 萬", "field": "return_rate"}]}
+    d, why = _explain(r, _wf(stage="S10"), {**IMPL, "我方收入": 62861, "我方投入": 27899})
+    assert d["verdict"] == "GO" and why["project_loss"] == ["建商虧 6,887 萬"]

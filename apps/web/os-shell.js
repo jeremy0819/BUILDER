@@ -67,7 +67,7 @@
       + kpi("允建容積", fmt(v.allow_floor_area, "㎡"))
       + kpi("銷售坪數", fmt(v.saleable_area, "坪"))
       + kpi("共同負擔比", fmt(v.shared_cost_ratio, "ratio"))
-      + kpi("全案投報率", fmt(v.return_rate, "ratio"))
+      + kpi(self.CaseBus ? self.CaseBus.returnLabelOf(rec && rec.engine) : "全案投報率", fmt(v.return_rate, "ratio"))
       + '</div>'
       /* 「Core 摘要」視圖刻意不展開任何教學 section（沒有 <section id="core">），
          結果是四張 KPI 底下一整片空白——玩家讀起來就是壞頁。

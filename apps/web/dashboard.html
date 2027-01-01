@@ -916,7 +916,7 @@ try{ CaseDrafts.set(CaseBus.activePid(),"site_visited",true); }catch(e){}
       <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn-sm" onclick="addRosterRow()">＋ 新增一筆</button>
         <button class="btn-sm" onclick="exportRoster()">⤓ 匯出清冊 CSV</button></div>
-      <div class="src" style="margin-top:6px">合成清冊（欄位結構比照審議版謄本；所有名稱與數值皆生成，零真實資料）。
+      <div class="src" style="margin-top:6px">${rec.demo?"合成清冊（欄位結構比照審議版謄本；所有名稱與數值皆生成，零真實資料）。":"你匯入或登打的清冊，可能有地主姓名，匯出後請自己保管。"}
         限制登記＝可簽性事實來源：非「無」者屬<b>行政工作量</b>，與說服工作量分流（M6 雙軸）。
         <b>改動只存在你的瀏覽器</b>，不上傳。</div></details>`;
   }

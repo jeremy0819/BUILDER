@@ -321,11 +321,11 @@ footer.pg{margin-top:26px;border-top:1px solid var(--line);padding-top:12px;disp
   <div class="logo-strand">整合<b>人</b></div>
   <div class="tagline">THE INTEGRATOR — 整合，是把每一戶聽完。</div>
   <div class="brief">
-    <b>任務簡報 — 案例D 街區（合成資料）</b><br>
+    <b>任務簡報 — 示範街區（虛構）</b><br>
     這條街有 <b>48 戶</b>。34 戶已同意重建，<b class="hi">剩下 14 戶</b>。
     在按下門鈴之前，你要先做一個建築人的決定：<b class="hi">蓋多大、用什麼模式</b>。
     規劃會決定財務，財務會決定人心——Core 會把每個方案的真話算給你看。
-    <div class="src">AUTHORITATIVE DATA · 快照 core 0.3.0（本局財務為當時算好的快照）· schema v2.1 · 人物皆為虛構原型</div>
+    <div class="src">財務是 Core 替這塊虛構基地算好的結果，不是你的案子 · 人物皆為虛構原型</div>
   </div>
   <button class="btn" id="btn-start">▶ 開始整合</button>
   <div style="margin-top:14px"><a href="index.html" style="font-family:var(--mono);font-size:10.5px;color:var(--dim)">← 回 OS 主選單</a></div>
@@ -333,14 +333,14 @@ footer.pg{margin-top:26px;border-top:1px solid var(--line);padding-top:12px;disp
 
 <!-- ═══ PLAN PHASE（建築規劃 → 整合難度）═══ -->
 <div class="ovl" id="ovl-plan"><div class="plan-box fadein">
-  <h2>PLAN PHASE — 建築規劃</h2>
-  <div class="sub">同一塊基地、同一套 Core 公式：你的規模與模式決定共負比，共負比決定這場整合有多難。</div>
+  <h2>先決定要蓋什麼</h2>
+  <div class="sub">同一塊基地、同一套 Core 公式。模式決定要幾戶同意，規模影響開局信任和週數；信任和週數是遊戲設定，不是 Core 算的。</div>
   <div id="bridge-banner" style="display:none"></div>
   <div class="plan-lab">① 開發模式</div>
   <div class="optrow two" id="opt-mode"></div>
-  <div class="plan-lab">② 建築規模（獎勵率＝輸入參數；各方案財務為 Core 重算結果）</div>
+  <div class="plan-lab">② 建築規模</div>
   <div class="optrow three" id="opt-scale"></div>
-  <div class="plan-lab">③ 基地文理（B 系列 · 三滑桿＝這條街的長相；係數表＝coefficients.json 核准權重）</div>
+  <div class="plan-lab">③ 這條街的長相（可以不動）</div>
   <div class="fabric" id="fabric">
     <label>戶數 <b id="fv-n">48</b><input type="range" id="sl-n" min="12" max="80" step="1" value="48"></label>
     <label>開局同意比 <b id="fv-c">71%</b><input type="range" id="sl-c" min="0" max="90" step="1" value="71"></label>
@@ -349,8 +349,7 @@ footer.pg{margin-top:26px;border-top:1px solid var(--line);padding-top:12px;disp
       <button class="btn ghost sm-seed" id="btn-seed">🎲</button></span>
   </div>
   <div class="plan-src" id="fabric-note">預設＝經典局（48 戶・34 同意・固定家族）。動任一滑桿＝程序生成新街區（同 seed 可重現）；每戶更新前價值＝基準單價×路寬×分區×型態×樓層×面積（合成示意，非估價值）。</div>
-  <div class="plan-src">SCEN 資料＝core/redcf recompute（engine 輸入變更 → result），schema v2.1 · law_db builtin-2026-07。
-  沙盤效果（信任修正/週數）為遊戲規則，依 Core 共負比對應，非財務計算。</div>
+  <div class="plan-src" id="plan-src">六張卡的數字都是 Core 替示範基地算的，危老算合建、都更算權利變換，兩種模式的投報率不能直接比。</div>
   <div class="plan-go"><button class="btn" id="btn-plan-go" disabled>▶ 定案，開始整合</button></div>
 </div></div>
 
@@ -377,7 +376,7 @@ footer.pg{margin-top:26px;border-top:1px solid var(--line);padding-top:12px;disp
   <div class="foot">
     <button class="btn" id="cd-listen">傾聽（1 AP）</button>
     <button class="btn" id="cd-offer">客製方案（1 AP · 50萬）</button>
-    <button class="btn" id="cd-ticket">🎫 選屋順位（1 AP · 限量）</button>
+    <button class="btn" id="cd-ticket">🎫 優先選屋（1 AP · 限量）</button>
     <button class="btn ghost" id="cd-close">結束通話</button>
   </div>
 </div></div>
@@ -493,14 +492,17 @@ const SIMCORE = (() => {
   const COLS = 8, ROWS = 6, N = 48, BOSS = 47;      // 經典局常數（N=48·seed=1412 時完全重現）
   const FAMILY = [[36,39,44],[38,42],[40,43,46]];   // 經典局家族（其餘參數→程序生成）
 
-  // Core 預算方案＝快照（tools：recompute(engine)；core 0.7.1）；tests/test_saleable.py 會重算比對
+  // Core 預算方案＝快照：危老算合建、都更算權利變換；tests/test_saleable.py 會重算比對
   const SCEN = {
     weilao_S:{label:"保守規劃",bonus:0.20,allow:5400.0,remaining:-757.5,saleable:2820.54,total:204425,scr:0.7202,ratio:0.2798,rr:0.3884,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
     weilao_M:{label:"基準規劃",bonus:0.40,allow:6120.0,remaining:-37.5,saleable:3153.84,total:226089,scr:0.6600,ratio:0.3400,rr:0.5150,warn:["BONUS_OVER_CAP","EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
     weilao_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.6572,ratio:0.3428,rr:0.5215,warn:["BONUS_OVER_CAP","SHARED_COST_HIGH"]},
-    duegeng_S:{label:"保守規劃",bonus:0.20,allow:5400.0,remaining:-757.5,saleable:2820.54,total:204425,scr:0.7202,ratio:0.2798,rr:0.3884,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
-    duegeng_M:{label:"基準規劃",bonus:0.40,allow:6120.0,remaining:-37.5,saleable:3153.84,total:226089,scr:0.6600,ratio:0.3400,rr:0.5150,warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","SHARED_COST_HIGH"]},
-    duegeng_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.6572,ratio:0.3428,rr:0.5215,warn:["BONUS_OVER_CAP","SHARED_COST_HIGH"]},
+    duegeng_S:{label:"保守規劃",bonus:0.20,allow:5400.0,remaining:-757.5,saleable:2820.54,total:204425,scr:0.5127,ratio:0.4873,rr:0.9503,
+      warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","TRANSFER_COST_MISSING","SHARED_COST_HIGH"]},
+    duegeng_M:{label:"基準規劃",bonus:0.40,allow:6120.0,remaining:-37.5,saleable:3153.84,total:226089,scr:0.4779,ratio:0.5221,rr:1.0926,
+      warn:["EFFICIENCY_OUT_OF_BAND","VOLUME_EXCEEDED","TRANSFER_COST_MISSING"]},
+    duegeng_L:{label:"積極拉滿",bonus:0.52,allow:6552.0,remaining:394.5,saleable:3171.2,total:227218,scr:0.4762,ratio:0.5238,rr:1.0998,
+      warn:["BONUS_OVER_CAP","TRANSFER_COST_MISSING"]},
   };
   // 沙盤規則表（遊戲層）：規模→信任修正；積極方案審議期長→整合窗口縮短；都更程序→再縮短
   const TRUST_OFF = {S:-5, M:0, L:4};
@@ -509,6 +511,7 @@ const SIMCORE = (() => {
   const ruleOf = cfg => ConsentRules.rule(cfg.mode==="weilao" ? "danger_building" : "urban_renewal", cfg.route, cfg.build);
   const targetOf = (cfg,n) => { const r=ruleOf(cfg); return r.num===r.den ? n : Math.floor(n*r.num/r.den)+1; };
 
+  const openingAgreed = (n,consent) => Math.min(Math.round(n*consent/100), n-3);
   function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;
     let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
     return ((t^t>>>14)>>>0)/4294967296}}
@@ -575,8 +578,9 @@ const SIMCORE = (() => {
       for(const id of 反對集){ const pv=(ownersById[id].pre_value||0);
         if(pv>=best){best=pv;boss=id;} }
     } else {
-      const agreedN = Math.min(Math.round(n*cfg.consent/100), n-3);
-      const oppN = Math.max(2, Math.round(n*0.083));
+      // 案件有登記同意戶數就照登記的開局；自訂街區至少留三戶可以談。
+      const agreedN = cfg.agreedN!=null ? Math.min(cfg.agreedN, n) : openingAgreed(n, cfg.consent);
+      const oppN = Math.min(Math.max(2, Math.round(n*0.083)), n-agreedN);
       同意集=new Set(); 反對集=new Set();
       for(let i=1;i<=agreedN;i++)同意集.add(i);
       for(let i=n-oppN+1;i<=n;i++)反對集.add(i);
@@ -636,7 +640,7 @@ const SIMCORE = (() => {
                           {n:target-1,ep:4,name:"最後一哩"});
     else ms.push({n:agreed0+Math.round(span*0.4),ep:2,name:"牆上的裂縫"},
                  {n:target-1,ep:3,name:"臨門一腳"});
-    return {cfg,scen,target,weeksMax,milestones:ms,epDone:{},N:n,agreed0,cols,rows,families,
+    return {cfg,scen,target,weeksMax,milestones:ms.filter(m=>m.n>agreed0),epDone:{},N:n,agreed0,cols,rows,families,
             willingness_source:"simulated",   // A1.4：沙盤意願＝模擬值；Workspace 的才是 recorded（事實）
             week:1,ap:AP_MAX,budget:BUDGET0,tickets:TICKETS0,units,pos,log:[],over:false,won:false,
             briefedWeek:0,spent:0,acts:0};
@@ -705,21 +709,21 @@ const SIMCORE = (() => {
     if(u.boss){s.log.unshift({w:s.week,t:"✕ 「我要的不是先挑哪一戶。」——順位券對祖厝無效。"});return{ok:false,boss:true};}
     s.ap--;s.tickets--;s.acts++;u.ticketed=true;u.touched=true;
     u.stance=Math.min(100,u.stance+12);
-    s.log.unshift({w:s.week,t:`🎫 ${code(u.id)} 收下選屋順位承諾——他開始想像新家的樣子。（+12）`});
+    s.log.unshift({w:s.week,t:`🎫 ${code(u.id)} 收下優先選屋的承諾——他開始想像新家的樣子。（+12；真的要分配時仍照選配原則，兩戶選同一間才抽籤）`});
     _check(s,u);return{ok:true,d:12};
   }
-  // B3/B5 結算：三態守恆 Σ(選屋+抽籤+現金補償)=N；抽籤戶依 seed 決定性抽序
+  // B3/B5 結算：Σ(選屋+抽籤+未同意)=N；抽籤戶依 seed 決定性抽序。沒同意不等於領現金（第 52 條）。
   function settle(s){
-    const 選屋=[],抽籤=[],現金=[];
+    const 選屋=[],抽籤=[],未同意=[];
     for(const u of Object.values(s.units)){
-      if(u.consent!=="agreed")現金.push(u.id);
+      if(u.consent!=="agreed")未同意.push(u.id);
       else if(u.tri==="選屋")選屋.push(u.id);
       else 抽籤.push(u.id);
     }
     const lrng=mulberry32(((s.cfg.seed||1412)^0x10771)>>>0);
     const 抽序=抽籤.slice();
     for(let i=抽序.length-1;i>0;i--){const j=Math.floor(lrng()*(i+1));[抽序[i],抽序[j]]=[抽序[j],抽序[i]];}
-    return {選屋,抽籤,現金,抽序,total:選屋.length+抽籤.length+現金.length};
+    return {選屋,抽籤,未同意,抽序,total:選屋.length+抽籤.length+未同意.length};
   }
   function briefing(s){
     if(s.over||s.ap<1||s.budget<20||s.briefedWeek===s.week)return{ok:false};
@@ -737,6 +741,7 @@ const SIMCORE = (() => {
   const EVENTS={4:"comp",9:"news",14:"comp2",19:"rain"};
   function endWeek(s){
     if(s.over)return;
+    if(agreedCount(s)>=s.target){s.over=true;s.won=true;return;}   // 開局就過門檻
     for(const u of Object.values(s.units)) if(u.consent!=="agreed"&&!u.boss&&u.touched){
       const k=neighbors(s,u.id).filter(n=>s.units[n].consent==="agreed").length;
       if(k>0){u.stance=Math.min(100,u.stance+Math.min(3,k));_check(s,u);}  // 鄰里效應：接觸過才生效
@@ -800,7 +805,7 @@ const SIMCORE = (() => {
     return rows;
   }
   return{create,listen,offer,briefing,ticket,settle,endWeek,agreedCount,neighbors,code,pendingMilestone,dialogue,
-         buildOwnerMatrix,willingnessDelta,willingnessBase,WILLING_DEFAULT,
+         buildOwnerMatrix,willingnessDelta,willingnessBase,WILLING_DEFAULT,openingAgreed,
          SCEN,TRUST_OFF,FAMILY,AP_MAX,BUDGET0,AGREE_AT,BRIEF_CEIL,BOSS,N,TICKETS0,ruleOf};
 })();
 /*SIMCORE-END*/
@@ -818,33 +823,39 @@ const PHASE_NOW=1;   // 目前關卡索引（整合）
 
 /* PLAN PHASE UI */
 const MODES=[
-  {k:"weilao",n:"危老重建",d:"時程快、獎勵明確。但同意門檻＝100%——一戶都不能少，關鍵戶必須攻略。",fx:["目標 48/48 全體","▲ 必須攻略","週期 24 週基準"]},
-  {k:"duegeng",n:"都更（權利變換）",d:"未劃定地區要超過五分之四才能送件，未同意戶後續走權利變換。但行政程序更長。",fx:["目標 39/48（超過 4/5）","▲ 可繞過","−2 週（程序較長）"]},
+  {k:"weilao",n:"危老重建（合建）",d:"時程快、獎勵明確。但要全體同意，一戶都不能少，關鍵戶一定要談成。",fx:["目標 48/48 全體","▲ 必須攻略","週期 24 週基準"]},
+  {k:"duegeng",n:"都更（權利變換）",d:"未劃定地區要超過五分之四才能送件。沒同意的人仍照權利價值參與分配。但行政程序更長。",fx:["目標 39/48（超過 4/5）","▲ 不必全部同意","−2 週（程序較長）"]},
 ];
 function scaleCard(sk){
-  const sc=SIMCORE.SCEN["weilao_"+sk];
+  const 模式=plan.mode||"weilao", sc=SIMCORE.SCEN[模式+"_"+sk], 本案=scenFromCase(activeCaseRec());
   const off=SIMCORE.TRUST_OFF[sk];
   const okvol=sc.remaining>=0;
   return `<div class="opt" tabindex="0" data-scale="${sk}">
-    <div class="on">${sc.label}<span class="mono" style="font-size:10px;color:var(--dim)">　獎勵率 ${sc.bonus}</span></div>
-    <div class="stats">
+    <div class="on">${sc.label}<span class="mono" style="font-size:10px;color:var(--dim)">　獎勵率 ${n0(sc.bonus*100)}%</span></div>
+    <div class="stats">${本案?`你的案件財務不會跟著這張卡變，仍用存檔時 Core 算的：<br>總銷 <b class="tnum">${n0(本案.total)}</b> 萬 · ${本案.names[1]} <b class="tnum">${pct(本案.rr)}</b>`:`
       允建 <b class="tnum">${n0(sc.allow)}</b> m² · 餘量 <b class="tnum" style="color:${okvol?'var(--ok)':'var(--err)'}">${sc.remaining>0?'+':''}${sc.remaining}</b><br>
       總銷 <b class="tnum">${n0(sc.total)}</b> 萬 · 共負比 <b class="tnum">${pct(sc.scr)}</b><br>
-      分回比 <b class="tnum">${pct(sc.ratio)}</b> · 投報 <b class="tnum">${pct(sc.rr)}</b> · 健檢 ${sc.warn.length} 項
+      ${rateNames(模式)[0]} <b class="tnum">${pct(sc.ratio)}</b> · ${rateNames(模式)[1]} <b class="tnum">${pct(sc.rr)}</b> · 健檢 ${sc.warn.length} 項`}
     </div>
     <div class="fx">
       <span class="fxc ${off>0?'good':off<0?'bad':''}">開局信任 ${off>0?'+':''}${off}</span>
       ${sk==='L'?'<span class="fxc bad">審議較長 −2 週</span>':''}
-      ${okvol?'<span class="fxc good">容積合規</span>':'<span class="fxc bad">超容需調設計</span>'}
+      ${本案?'':okvol?'<span class="fxc good">沒有超過允建容積</span>':'<span class="fxc bad">超過允建容積，實際送不了件</span>'}
     </div></div>`;
+}
+/* 危老這裡算合建：扣掉成本剩下的不是地主分回，投報率是建商的。 */
+const rateNames=mode=>mode==="weilao"?["扣掉成本後剩","建商投報率"]:["地主分回比","全案投報率"];
+const namesOf=()=>S.scen.names||rateNames(S.cfg.mode);
+function bindScale(){
+  $("opt-scale").innerHTML=["S","M","L"].map(scaleCard).join("");
+  document.querySelectorAll("#opt-scale .opt").forEach(el=>el.onclick=()=>{plan.scale=el.dataset.scale;syncPlan();});
 }
 function renderPlan(){
   $("opt-mode").innerHTML=MODES.map(m=>`<div class="opt" tabindex="0" data-mode="${m.k}">
     <div class="on">${m.n}</div><div class="od">${m.d}</div>
     <div class="fx">${m.fx.map(x=>`<span class="fxc">${x}</span>`).join("")}</div></div>`).join("");
-  $("opt-scale").innerHTML=["S","M","L"].map(scaleCard).join("");
-  document.querySelectorAll("#opt-mode .opt").forEach(el=>el.onclick=()=>{plan.mode=el.dataset.mode;syncPlan();});
-  document.querySelectorAll("#opt-scale .opt").forEach(el=>el.onclick=()=>{plan.scale=el.dataset.scale;syncPlan();});
+  document.querySelectorAll("#opt-mode .opt").forEach(el=>el.onclick=()=>{plan.mode=el.dataset.mode;bindScale();syncPlan();});
+  bindScale();
 }
 function syncPlan(){
   document.querySelectorAll("#opt-mode .opt").forEach(el=>el.classList.toggle("sel",el.dataset.mode===plan.mode));
@@ -880,16 +891,24 @@ function renderCore(){
   $("hud-scen").textContent=`· ${S.cfg.mode==="weilao"?"危老":"都更"} × ${sc.label}`;
   $("corebox").innerHTML=`
     <div class="card-head"><span class="lbl">RE-DCF Core · 本方案財務</span><span class="chip">${
-      sc._fromCase?`本案實算 · ${UROSSecurity.esc(sc._case)}`:"快照 core 0.3.0"} · 只讀</span></div>
+      sc._fromCase?`本案實算 · ${UROSSecurity.esc(sc._case)}`:"示範基地，不是你的案子"} · 只讀</span></div>
     ${sc._fromCase?`<div class="row" style="border:0;padding-top:0"><span style="font-size:10.5px;color:var(--dim)">
-      承接 ①基地×②產品 的規劃：基地面積・容積率・獎勵・公設比改變，這裡與下方人心反應一起變。</span></div>`:""}
+      用你存檔時的 Core 結果。回試算改了數字再存，這裡才會變；地主的反應是遊戲設定，不會跟著這些數字變。</span></div>`:""}
     <div class="row"><span>允建容積 / 餘量</span><b class="tnum">${n0(sc.allow)} m² / ${sc.remaining>0?'+':''}${UROSSecurity.esc(sc.remaining)}</b></div>
     <div class="row"><span>總銷</span><b class="tnum">${n0(sc.total)} 萬</b></div>
     <div class="row"><span>共同負擔比</span><b class="tnum">${pct(sc.scr)}</b></div>
-    <div class="row"><span>地主分回比</span><b class="tnum">${pct(sc.ratio)}</b></div>
-    <div class="row"><span>投報率</span><b class="tnum">${pct(sc.rr)}</b></div>
-    ${sc.warn.map(w=>`<div class="warn ${w==="SHARED_COST_HIGH"||w==="VOLUME_EXCEEDED"?"err":"warn"}">${UROSSecurity.esc(w)}${w==="SHARED_COST_HIGH"?` — 共負比 ${pct(sc.scr)} 偏高，地主接受度下降（＝難度來源）`:w==="VOLUME_EXCEEDED"?` — 超容 ${Math.abs(sc.remaining)} m²，需調整設計`:w==="BONUS_OVER_CAP"?" — 獎勵率超過法定一般上限，實務上要先確認適用哪一條例外":""}</div>`).join("")}
-    <div class="src">recompute(engine) 預算結果 · schema v2.1 · 遊戲層零財務公式</div>`;
+    <div class="row"><span>${namesOf()[0]}</span><b class="tnum">${pct(sc.ratio)}</b></div>
+    <div class="row"><span>${namesOf()[1]}</span><b class="tnum">${pct(sc.rr)}</b></div>
+    ${sc.warn.map(w=>`<div class="warn ${w==="SHARED_COST_HIGH"||w==="VOLUME_EXCEEDED"?"err":"warn"}">${UROSSecurity.esc(warnText(w,sc))}</div>`).join("")}
+    <div class="src">這一頁不做財務計算，數字都是 Core 的結果</div>`;
+}
+/* Core 的提醒代號換成中文；沒有對照的就照原樣列出，不吞掉。 */
+function warnText(w,sc){
+  return ({SHARED_COST_HIGH:`共同負擔 ${pct(sc.scr)}，偏高`,
+    VOLUME_EXCEEDED:`畫出來的樓層超過允建容積 ${Math.abs(sc.remaining)} m²，要調整設計才能送件`,
+    BONUS_OVER_CAP:"獎勵率超過法定一般上限，要先確認適用哪一條例外",
+    EFFICIENCY_OUT_OF_BAND:"銷售面積和允建容積的比例不在常見範圍，請核對樓層和公設比",
+    TRANSFER_COST_MISSING:"有容積移轉，但沒填費用，成本可能低估"})[w]||w;
 }
 /* v3 呈現層記帳：每週支出快照（UI 紀錄，非 SIMCORE 狀態、非財務公式） */
 const FLOW={hist:{}};
@@ -901,7 +920,7 @@ function renderFlow(){
   for(let w=1;w<=weeks;w++)peak=Math.max(peak,spendOf(w));
   for(let w=1;w<=weeks;w++){
     const s=Math.max(0,spendOf(w));
-    bars+=`<i class="${w===S.week?'now':''}" title="W${w} 投入 ${s} 萬" style="height:${Math.max(3,s/peak*44)}px"></i>`;
+    bars+=`<i class="${w===S.week?'now':''}" title="第 ${w} 週投入 ${s} 萬" style="height:${Math.max(3,s/peak*44)}px"></i>`;
   }
   $("flowbars").innerHTML=bars;
   $("flow-total").textContent=S.spent;
@@ -916,7 +935,8 @@ function render(){
   $("m-budget").textContent=S.budget; $("m-spent").textContent=S.spent;
   $("m-budgetbar").firstElementChild.style.width=Math.max(0,S.budget/SIMCORE.BUDGET0*100)+"%";
   $("m-budgetbar").classList.toggle("low",S.budget<50);
-  $("m-hint").textContent=(S.cfg.mode==="weilao"&&SIMCORE.agreedCount(S)===S.target-1&&!S.over)?"⚠ 只差最後一戶":(S.budget<50?"預算吃緊":"");
+  $("m-hint").textContent=(S.cfg.mode==="weilao"&&SIMCORE.agreedCount(S)===S.target-1&&!S.over)?"⚠ 只差最後一戶":(S.budget<50?"預算吃緊"
+    :S.week===1&&S.acts===0&&S.agreed0<S.N/5?"同意的人很少，先開說明會讓大家願意聽，再一戶一戶談":"");
   $("btn-week").classList.toggle("urgent",S.ap===0&&!S.over);
   renderJourney(); renderFlow();
   const g=$("grid");g.innerHTML="";
@@ -950,7 +970,7 @@ function render(){
       d.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openCodec(id);}};}
     g.appendChild(d);
   });
-  $("log").innerHTML=S.log.slice(0,30).map(l=>`<div class="li"><b>W${l.w}</b> ${l.t}</div>`).join("");
+  $("log").innerHTML=S.log.slice(0,30).map(l=>`<div class="li"><b>第 ${l.w} 週</b> ${l.t}</div>`).join("");
   const m=SIMCORE.pendingMilestone(S);
   if(m&&!S.over)chapter("第 "+m.ep+" 章", m.name, "同意 "+SIMCORE.agreedCount(S)+" 戶——路，開始往前走了。",1700);
   if(S.over)ending();
@@ -964,7 +984,7 @@ function openCodec(id){
   sel=id;const u=S.units[id];
   $("cd-freq").textContent="模擬對話 · "+SIMCORE.code(id)+" · 非訪談紀錄";
   $("cd-who").textContent=SIMCORE.code(id)+" · "+u.persona;
-  $("cd-role").textContent=(u.boss?"KEY HOLDOUT ▲":u.consent.toUpperCase())+" · "+u.trait+(u.family>=0?" · ⌂家族":"");
+  $("cd-role").textContent=(u.boss?"關鍵戶 ▲":u.consent==="opposed"?"反對":"觀望")+" · "+u.trait+(u.family>=0?" · ⌂家族":"");
   type(SIMCORE.dialogue(S,id));
   // 逐戶歸因（傳動軸）：他為什麼是這個態度——把「更新前價值→權值→開局信任」攤開，數字說故事
   let 歸因="";
@@ -975,10 +995,16 @@ function openCodec(id){
       (u.alloc&&u.alloc.return_value!=null?` → 分回 <b>${Math.round(u.alloc.return_value).toLocaleString()}</b> 萬`:"")+`</div>`;
   }
   $("cd-stat").innerHTML=`信任 <b>${u.stance}</b>/100 ${u.boss?"· 對「客製方案」免疫——只能傾聽":""}`+歸因;
-  $("cd-offer").disabled=!!u.boss;
-  $("cd-ticket").disabled=!!u.boss||u.ticketed||S.tickets<1;
-  $("cd-ticket").textContent=u.ticketed?"🎫 已承諾選屋順位":`🎫 選屋順位（1 AP · 剩 ${S.tickets} 張）`;
+  syncCodec(u);
   $("ovl-codec").classList.add("show");
+}
+/* 按不了的按鈕要說出為什麼。 */
+function syncCodec(u){
+  const 沒點=S.ap<1?"本週行動點用完了":"";
+  const set=(id,why,text)=>{$(id).disabled=!!why;$(id).textContent=why?`${text}｜${why}`:text;};
+  set("cd-listen",沒點,"傾聽（1 AP）");
+  set("cd-offer",u.boss?"對這一戶沒有用":沒點||(S.budget<50?`預算剩 ${S.budget} 萬，不夠 50 萬`:""),"客製方案（1 AP · 50萬）");
+  set("cd-ticket",u.ticketed?"已經承諾過":u.boss?"對這一戶沒有用":沒點||(S.tickets<1?"三張都用完了":""),`🎫 優先選屋（1 AP · 剩 ${S.tickets} 張）`);
 }
 let typing=null;
 function type(txt){clearInterval(typing);const el=$("cd-say");el.textContent="";let i=0;
@@ -989,25 +1015,32 @@ $("cd-listen").onclick=()=>{const r=SIMCORE.listen(S,sel);
   const u=S.units[sel];
   if(u.consent==="agreed"){$("ovl-codec").classList.remove("show");render();return;}
   type(SIMCORE.dialogue(S,sel,"listen")+`　（信任 +${r.d}）`);
-  $("cd-stat").innerHTML=`信任 <b>${u.stance}</b>/100`;render();};
+  $("cd-stat").innerHTML=`信任 <b>${u.stance}</b>/100`;syncCodec(u);render();};
 $("cd-offer").onclick=()=>{const r=SIMCORE.offer(S,sel);
   if(!r.ok){type("（AP 或預算不足。）");return;}
   const u=S.units[sel];
   if(u.consent==="agreed"){$("ovl-codec").classList.remove("show");render();return;}
   type(SIMCORE.dialogue(S,sel,"offer")+`　（${r.d>0?"+":""}${r.d}，同招遞減）`);
-  $("cd-stat").innerHTML=`信任 <b>${u.stance}</b>/100`;render();};
+  $("cd-stat").innerHTML=`信任 <b>${u.stance}</b>/100`;syncCodec(u);render();};
 $("cd-ticket").onclick=()=>{const r=SIMCORE.ticket(S,sel);
   if(!r.ok){type(r.boss?"「我要的不是先挑哪一戶。你先聽懂我要什麼。」":"（AP 不足，或順位券用完了。）");return;}
   const u=S.units[sel];
   if(u.consent==="agreed"){$("ovl-codec").classList.remove("show");render();return;}
   type(SIMCORE.dialogue(S,sel,"ticket")+`　（信任 +${r.d}）`);
-  $("cd-stat").innerHTML=`信任 <b>${u.stance}</b>/100`;
-  $("cd-ticket").disabled=true;$("cd-ticket").textContent="🎫 已承諾選屋順位";render();};
+  $("cd-stat").innerHTML=`信任 <b>${u.stance}</b>/100`;syncCodec(u);render();};
 $("btn-brief").onclick=()=>{SIMCORE.briefing(S);render();};
 $("btn-week").onclick=()=>{SIMCORE.endWeek(S);render();};
 
+/* 輸了要說出差在哪裡。只講這一局真的發生的事，不猜原因。 */
+function whyLost(還沒,差){
+  const 沒談=還沒.filter(u=>u.listens+u.offers===0&&!u.ticketed).length, 鍵=S.target===S.N&&還沒.some(u=>u.boss), 總=SIMCORE.AP_MAX*S.weeksMax;
+  return `還差 ${差} 戶。`+(沒談?`有 ${沒談} 戶你從來沒有單獨談過。`:"")+(鍵?"關鍵戶還沒點頭，他只認傾聽，要談滿三次。":"")+
+    (S.acts<總*0.8?`行動點用了 ${S.acts}，這一局總共有 ${總}。`:"")+(S.agreed0<S.N/5&&!S.briefedWeek?"一開始同意的人很少，你也沒有開過說明會。":"");
+}
+const withdrawNote=()=>{const 條文=ConsentRules.data.notes.withdraw;return 條文?" 門檻不是終點："+條文+"送件前最好多留幾戶。":"";};
 function ending(){
   const won=S.won, sc=S.scen, n=SIMCORE.agreedCount(S), wk=Math.min(S.week,S.weeksMax);
+  const 權變=S.cfg.mode==="duegeng"&&S.cfg.build!=="合建", 還沒=Object.values(S.units).filter(u=>u.consent!=="agreed");
   const 差一戶=!won&&S.cfg.mode==="weilao"&&n===S.target-1;   // ② 47/48＝歸零：全遊戲最殘酷的一格
   const modeL=S.cfg.mode==="weilao"?"危老":"都更", target=S.target;
   $("end-eyebrow").textContent=won?"結算報告 · 整合成立":(差一戶?`結算報告 · 差一扇門`:"結算報告 · 時間到");
@@ -1015,10 +1048,13 @@ function ending(){
   $("end-quote").textContent=won
     ?(S.cfg.mode==="weilao"
       ?`第 ${wk} 週，最後一扇門開了。${target} 戶第一次同時點頭——整合成立，階段推進：整合 ✓ → 事業計畫。`
-      :`${SIMCORE.ruleOf(S.cfg).text}的門開了（${n}/${S.N}）。剩下的人，制度會替你繼續對話——階段推進：整合 ✓ → 事業計畫，未同意戶進入權利變換。`)
+      :!權變?`${n} 戶全部點頭。協議合建要全體同意，你做到了——階段推進：整合 ✓ → 事業計畫。`
+      :`${SIMCORE.ruleOf(S.cfg).text}的門開了（${n}/${S.N}）——階段推進：整合 ✓ → 事業計畫。${還沒.length?`沒同意的 ${還沒.length} 戶仍照權利價值參與分配，還是要繼續談。`:""}${withdrawNote()}`)
+      +(sc.rr<0?` 但這個方案的${namesOf()[1]}是 ${pct(sc.rr)}，整合成了也是虧錢。`:"")
+      +(sc.remaining<0?" 而且樓層超過允建容積，要先改設計才能送件。":"")
     :(差一戶
       ?`${n} 戶點了頭。差一戶——在危老 100% 的規則裡，${n} 戶等於零戶。你不是輸給誰，是輸給最後一扇沒開的門。`
-      :`時間走完了 ${S.weeksMax} 週，同意停在 ${n}/${target}。還有人沒被聽見——回到規劃桌，換個規模或模式，再來一次。`);
+      :`時間走完了 ${S.weeksMax} 週，同意停在 ${n}/${target}。${whyLost(還沒,target-n)}`);
 
   // 四格戰報數據
   $("end-stats").innerHTML=[
@@ -1032,22 +1068,25 @@ function ending(){
   const 章=[...S.log].reverse().filter(l=>/[✚⌂◆⚡📰🌧]/u.test(l.t));   // u 旗標：避免代理對半字元誤配（🏫≠🌧）
   const beats = 章.length ? 章.slice(-9) : [{w:1,t:"這一局你沒有敲任何一扇門——下次，先坐下來聽一戶說話。"}];
   const strip=t=>t.replace(/^[✚⌂◆⚡📰🌧]\s*/u,"");
-  $("end-story").innerHTML=beats.map(l=>`<div class="beat"><span class="w">W${l.w}</span><span>${strip(l.t)}</span></div>`).join("");
+  $("end-story").innerHTML=beats.map(l=>`<div class="beat"><span class="w">第${l.w}週</span><span>${strip(l.t)}</span></div>`).join("");
 
   // 逐戶結局（B3/B5）：三態結算＋權變表
   const us=Object.values(S.units), holdouts=us.filter(u=>u.consent!=="agreed");
   const stl=SIMCORE.settle(S);
-  let rows=`<div class="hrow"><span class="who">三態結算（Σ＝${stl.total} 戶）</span>`+
-    `<span class="st ok">選屋 ${stl.選屋.length} · 抽籤 ${stl.抽籤.length} · 現金補償 ${stl.現金.length}</span></div>`;
+  const 同意數=stl.選屋.length+stl.抽籤.length;
+  let rows=`<div class="hrow"><span class="who">已同意 ${同意數} 戶${stl.選屋.length?`，其中 ${stl.選屋.length} 戶答應過優先選屋`:""}</span>`+
+    `<span class="st ${stl.未同意.length?"no":"ok"}">還沒同意 ${stl.未同意.length} 戶</span></div>`;
+  if(won&&權變) rows+=`<div class="hrow"><span class="who p" style="font-size:10px">選屋要照選配原則，兩戶選同一間才抽籤。沒同意的人也照權利價值分配；`+
+    `不願參與分配，或分不到一個最小單元的，才領現金補償（都市更新條例第 52 條）。</span><span></span></div>`;
   const hasAlloc=us.some(u=>u.alloc);   // B4 匯入案件 → B5 權變表（owner_allocations verbatim，只讀）
   if(hasAlloc){
     rows+=us.slice().sort((a,b)=>(b.alloc?.return_value||0)-(a.alloc?.return_value||0)).map(u=>{
-      const a=u.alloc||{}, tri=u.consent==="agreed"?(u.tri||"抽籤"):"現金補償";
+      const a=u.alloc||{}, tri=u.consent==="agreed"?"已同意":"還沒同意";
       const eq=a.equalization!=null?(a.equalization>=0?`找補 +${n0(a.equalization)}`:`找補 −${n0(-a.equalization)}`):"—";
       return `<div class="hrow"><span class="who">${UROSSecurity.esc(u.oid||SIMCORE.code(u.id))} <span class="p">${tri}</span></span>`+
         `<span class="st ${u.consent==="agreed"?"ok":"no"}">分回 ${a.return_value!=null?n0(a.return_value)+"萬":"—"} · ${eq}</span></div>`;
     }).join("");
-    rows+=`<div class="hrow"><span class="who p" style="font-size:10px">權變表數字＝匯入 result.owner_allocations 逐欄（§56 Core 權威，本頁只讀）</span><span></span></div>`;
+    rows+=`<div class="hrow"><span class="who p" style="font-size:10px">分回和找補是案件存檔時 Core 照第 52 條的權利價值比例算的</span><span></span></div>`;
   } else {
     rows+=holdouts.sort((a,b)=>(b.boss?1:0)-(a.boss?1:0)||b.stance-a.stance).map(u=>{
       const lab=u.boss?"關鍵戶 ▲":(u.consent==="opposed"?"反對":"觀望");
@@ -1061,18 +1100,19 @@ function ending(){
 
   // Core 財務結算（唯讀，權威數字）
   $("end-core").innerHTML=`
-    <div class="rc-row"><span>方案</span><b>${modeL} × ${UROSSecurity.esc(sc.label)}（獎勵率 ${UROSSecurity.esc(sc.bonus)}）</b></div>
+    <div class="rc-row"><span>方案</span><b>${modeL} × ${UROSSecurity.esc(sc.label)}（獎勵率 ${n0(sc.bonus*100)}%）</b></div>
     <div class="rc-row"><span>總銷</span><b>${n0(sc.total)} 萬</b></div>
     <div class="rc-row"><span>共同負擔比</span><b>${pct(sc.scr)}</b></div>
-    <div class="rc-row"><span>地主分回比 / 投報率</span><b>${pct(sc.ratio)} / ${pct(sc.rr)}</b></div>
-    <div class="src">recompute(engine) 預算結果 · 逐戶分回/找補見開發評估儀表板（§56, schema v2.1）· 遊戲層零財務公式</div>`;
+    <div class="rc-row"><span>${namesOf()[0]} / ${namesOf()[1]}</span><b>${pct(sc.ratio)} / ${pct(sc.rr)}</b></div>
+    ${sc.remaining<0?`<div class="rc-row"><span>容積</span><b>超過允建 ${Math.abs(sc.remaining)} m²，送不了件</b></div>`:""}
+    <div class="src">${sc._fromCase?"你存檔時的 Core 結果":"示範基地的 Core 結果，不是你的案子"}</div>`;
 
   // 複製戰報（純文字，供分享/回饋）
   $("end-copy").onclick=()=>{
     const txt=`【整合人 THE INTEGRATOR 戰報】\n方案：${modeL}×${sc.label}｜結果：${won?"整合成立":(差一戶?"差一戶":"破局")}\n`
       +`同意 ${n}/${target}｜用時 ${wk}/${S.weeksMax} 週｜花費 ${S.spent} 萬\n`
-      +`Core：總銷 ${n0(sc.total)}萬 · 共負 ${pct(sc.scr)} · 投報 ${pct(sc.rr)}\n`
-      +beats.map(l=>`W${l.w} ${strip(l.t)}`).join("\n");
+      +`Core：總銷 ${n0(sc.total)}萬 · 共負 ${pct(sc.scr)} · ${namesOf()[1]} ${pct(sc.rr)}\n`
+      +beats.map(l=>`第 ${l.w} 週 ${strip(l.t)}`).join("\n");
     navigator.clipboard?.writeText(txt).then(
       ()=>{$("end-copy").textContent="✓ 已複製";setTimeout(()=>$("end-copy").textContent="⧉ 複製戰報",1600);},
       ()=>{$("end-copy").textContent="（瀏覽器不支援）";});
@@ -1081,7 +1121,7 @@ function ending(){
 }
 
 /* ── C6/B4 沙盤橋接：讀工作區帶入的案件「事實」——模式＋逐戶 owners（不搬判斷）── */
-let BRIDGE_OWNERS=null;
+let BRIDGE_OWNERS=null, BRIDGE_AGREED=null;   // 案件登記的同意戶數；戶數超過沙盤上下限時不用
 function applyBridge(){
   /* 四步連動：③ 預設跟著作用中案件走。消費端（下面這段）本來就在，
      缺的是生產端——過去只有 workspace 會寫橋接，走四步動線進來永遠落回經典局，
@@ -1089,6 +1129,7 @@ function applyBridge(){
   try{ if(window.CaseBus && CaseBus.syncSandboxBridge) CaseBus.syncSandboxBridge(); }catch(e){}
   let b=null; try{ b=JSON.parse(localStorage.getItem("uros.bridge.case")||"null"); }catch(e){}
   const el=$("bridge-banner"); if(!el) return;
+  BRIDGE_AGREED = b&&b.total>=12&&b.total<=80&&b.agreed!=null ? b.agreed : null;
   if(!b){ el.style.display="none"; BRIDGE_OWNERS=null; FABRIC_NOTE_LOCKED=false; CONSENT_ILLUSTRATIVE=false; return; }
   plan.mode = b.case_type==="danger_building" ? "weilao" : "duegeng";  // 帶入案件類型（事實）
   syncPlan();
@@ -1123,7 +1164,7 @@ function applyBridge(){
   el.style.display="block";
   el.style.cssText="display:block;margin:12px 0 4px;padding:10px 13px;border:1px solid var(--strand);"+
     "border-radius:9px;background:rgba(120,120,255,.06);font-size:12px;line-height:1.6";
-  el.innerHTML=`🗂️ 以工作區案件 <b>${UROSSecurity.esc(b.code_name||"案件")}</b> 為背景（地主 ${UROSSecurity.esc(b.owners_n||"—")} 戶 · 同意 ${UROSSecurity.esc(b.agreed||0)}/${UROSSecurity.esc(b.total||"—")} · 階段 ${UROSSecurity.esc(b.stage||"—")}${BRIDGE_OWNERS?" · 逐戶事實已載入":""}）`+
+  el.innerHTML=`🗂️ 以工作區案件 <b>${UROSSecurity.esc(b.code_name||"案件")}</b> 為背景（地主 ${UROSSecurity.esc(b.owners_n||b.total||"—")} 戶 · 同意 ${UROSSecurity.esc(b.agreed||0)}/${UROSSecurity.esc(b.total||"—")} · 階段 ${UROSSecurity.esc(b.stage||"—")}${BRIDGE_OWNERS?" · 逐戶事實已載入":""}）`+
     `<br><span style="color:var(--dim);font-size:10.5px">已依案件類型預選「${b.case_type==="danger_building"?"危老重建":"都更（權利變換）"}」。沙盤只帶入案件事實作背景，推演結果不回寫案件（只搬狀態、不搬判斷）。</span>`+
     /* ⚠️ 這句必須留在**遊戲進行中也看得到的地方**。盤面上一格一格的戶別會讓人以為
        「這幾戶同意了、那幾戶沒有」是案件事實——當案件只有彙總同意數時，那是示意分佈。
@@ -1140,7 +1181,7 @@ function applyBridge(){
        使用者會覺得「我明明清掉了」。 */
     try{ localStorage.setItem("uros.bridge.optout","1"); }catch(err){}
     FABRIC_NOTE_LOCKED=false; CONSENT_ILLUSTRATIVE=false;
-    plan.mode=null;BRIDGE_OWNERS=null;$("sl-n").disabled=false;$("sl-c").disabled=false;syncPlan();syncFabric();el.style.display="none";};
+    plan.mode=null;BRIDGE_OWNERS=null;BRIDGE_AGREED=null;$("sl-n").disabled=false;$("sl-c").disabled=false;syncPlan();syncFabric();el.style.display="none";};
 }
 /* ── B2 基地文理三滑桿（值域＝coefficients.json scenario_sliders）── */
 let COEFF=null;
@@ -1161,7 +1202,7 @@ function syncFabric(){
   const classic=(fabric.N===48&&fabric.consent===71&&fabric.fam===40&&fabric.seed===1412);
   $("fabric-note").textContent=classic
     ?"預設＝經典局（48 戶・34 同意・固定家族）。動任一滑桿＝程序生成新街區（同 seed 可重現）。"
-    :`程序生成：${fabric.N} 戶・開局同意 ${Math.round(fabric.N*fabric.consent/100)} 戶・家族密度 ${fabric.fam}%・seed ${fabric.seed}（同 seed 可重現；每戶價值＝係數表合成示意，非估價值）`;
+    :`程序生成：${fabric.N} 戶・開局同意 ${SIMCORE.openingAgreed(fabric.N,fabric.consent)} 戶・家族密度 ${fabric.fam}%・seed ${fabric.seed}（同 seed 可重現；每戶價值＝係數表合成示意，非估價值）`;
 }
 $("sl-n").oninput=e=>{fabric.N=+e.target.value;syncFabric();};
 $("sl-c").oninput=e=>{fabric.consent=+e.target.value;syncFabric();};
@@ -1190,12 +1231,13 @@ function activeCaseRec(){
 function scenFromCase(rec){
   const v=rec&&rec.view; if(!v) return null;
   if(v.total_sales==null||v.shared_cost_ratio==null) return null;
-  const site=(rec.snap&&rec.snap.site)||{};
+  const site=(rec.snap&&rec.snap.site)||{}, mode=rec.engine&&rec.engine.mode, par=(rec.engine&&rec.engine.params)||{};
   return {
     label:"本案（Core 實算）",
     bonus: site.bonus_ratio!=null?site.bonus_ratio:0,
     allow: v.allow_floor_area, remaining: v.remaining_floor_area,
     saleable: v.saleable_area, total: v.total_sales,
+    names: [mode==="合建"&&!(Number(par.地主分配比例)>0)?"扣掉成本後剩":"地主分回比", CaseBus.returnLabelOf(rec.engine)],
     scr: v.shared_cost_ratio, ratio: v.owner_return_ratio, rr: v.return_rate,
     warn: (v.warnings||[]).slice(0,4),
     _fromCase:true, _case:(rec.snap&&rec.snap.code_name)||rec.pid
@@ -1222,6 +1264,7 @@ function startPlay(inherited){
   const cfg={mode:plan.mode,scale:plan.scale,
              N:fabric.N,consent:fabric.consent,fam:fabric.fam,seed:fabric.seed,coeff:COEFF};
   if(BRIDGE_OWNERS){cfg.owners=BRIDGE_OWNERS;}          // B4：匯入案件＝事實開局
+  else if(BRIDGE_AGREED!=null) cfg.agreedN=BRIDGE_AGREED;
   // 傳動軸貫通：有作用中案件時，財務改吃該案 Core 實算結果（非六組預算快照）。
   // 這讓「①基地面積×容積率×獎勵×公設比」的規劃決策，真正傳到③人心層。
   const _rec=activeCaseRec(), _scen=scenFromCase(_rec);
@@ -1232,7 +1275,9 @@ function startPlay(inherited){
   FLOW.hist={};                       // 新局：清空沙盤資金流紀錄
   renderProcess(); renderCore(); render();
   const 未=S.target-S.agreed0;
-  if(inherited){
+  if(未<=0){
+    chapter("第 1 章","門檻已經到了",`開局就有 ${S.agreed0} 戶同意，目標是 ${S.target} 戶。可以先和還沒同意的人談，再按「結束本週」結算。`,2600);
+  } else if(inherited){
     chapter("第 1 章", S.agreed0===34&&S.N===48?"剩下的十四戶":`剩下的${未}戶`,
             "建築規劃已在 ①基地 ②產品 定案——這一步只談人。",1900);
   } else {
@@ -1246,6 +1291,6 @@ if(introRec&&intro){
   const snap=introRec.snap||{};
   intro.innerHTML=`<b>任務簡報 · ${UROSSecurity.esc(snap.code_name||introRec.pid)}</b>`+
     `<p>案件同意紀錄 ${UROSSecurity.esc(snap.agreed??"—")} / ${UROSSecurity.esc(snap.total??"—")} 戶。推演結果不會改寫案件紀錄。</p>`+
-    `<div class="src">案件快照 core ${UROSSecurity.esc(snap.core_version||"—")} · 戶別資料不足時以示意盤面呈現。</div>`;
+    `<div class="src">財務是存檔時 Core ${UROSSecurity.esc(snap.core_version||"—")} 算的 · 沒有逐戶資料時，盤面是示意。</div>`;
 }
 </script>

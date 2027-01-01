@@ -131,6 +131,116 @@
     ],
     far: "容積率由各都市計畫書訂定，全市沒有共同的數字。",
   };
+  /* 新北市各計畫的土管要點（都是核定公告的原文）：分區 → [建蔽率, 容積率]。分區名稱要完全相同才算，
+     例如板橋的「第二種住宅區」屬於別的細部計畫，不在這張表裡。建蔽率沒寫的照施行細則附表一。
+     road：臨路不到 8 公尺時的上限 [住宅區, 商業區]，沒有限制是 null；都更案臨路 6 公尺以上可到 240%。 */
+  var NTPC = "https://www.planning.ntpc.gov.tw/home.jsp?id=24&act=be4f48068b2b0031&dataserno=";
+  function book(point, date, id, zones, road) {
+    return { point: point, date: date, url: NTPC + id, zones: zones, road: road || null };
+  }
+  var NARROW = [200, 320],
+    LIVING = [50, 300],
+    SPECIAL = [50, 250];
+  var PLANS = {
+    板橋都市計畫: book(
+      "第五點",
+      "2023-12-26",
+      "68849ec2b2ae8efb8f1020f3e5c6bf70",
+      { 住宅區: LIVING, 商業區: [70, 460] },
+      NARROW,
+    ),
+    三重都市計畫: book(
+      "第四點",
+      "2023-12-26",
+      "68849ec2b2ae8efbe2ea96a6255d864b",
+      { 住宅區: LIVING, "住宅區(特)": SPECIAL, 商業區: [70, 440] },
+      NARROW,
+    ),
+    中和都市計畫: book(
+      "第四點",
+      "2023-12-26",
+      "68849ec2b2ae8efbc623056541afba9f",
+      { 住宅區: LIVING, 商業區: [70, 440] },
+      NARROW,
+    ),
+    永和都市計畫: book(
+      "第四點",
+      "2023-12-26",
+      "68849ec2b2ae8efbb3a775651942aa27",
+      { 住宅區: LIVING, 商業區: [70, 440] },
+      NARROW,
+    ),
+    新莊都市計畫: book(
+      "第四點",
+      "2023-12-26",
+      "68849ec2b2ae8efb7ddc164c9cda422b",
+      { 住宅區: LIVING, "住宅區(特)": SPECIAL, 商業區: [70, 440] },
+      NARROW,
+    ),
+    新店都市計畫: book(
+      "第四點",
+      "2023-12-26",
+      "68849ec2b2ae8efb28c53168bcab8165",
+      {
+        第三種住宅區: [50, 280],
+        第四種住宅區: LIVING,
+        第二種商業區: [70, 420],
+        第三種商業區: [70, 440],
+        景觀商業區: [60, 300],
+      },
+      NARROW,
+    ),
+    樹林都市計畫: book(
+      "第四點",
+      "2023-12-26",
+      "68849ec2b2ae8efbff7766b0cb970b3f",
+      { 第一種住宅區: [50, 260], 第二種住宅區: SPECIAL, 第三種住宅區: [50, 120], 商業區: [70, 380] },
+      NARROW,
+    ),
+    汐止都市計畫: book(
+      "第四點",
+      "2023-12-26",
+      "68849ec2b2ae8efbeeabc672f6827cb6",
+      { 第一種住宅區: [50, 200], 第二種住宅區: [50, 240], 商業區: [70, 320] },
+      [200, null],
+    ),
+    土城都市計畫: book("第四點", "2024-10-01", "f10b1995803e6e92277a843303ff0502", {
+      第一種住宅區: [50, 180],
+      第二種住宅區: [50, 240],
+      第一種商業區: [70, 240],
+      第二種商業區: [70, 320],
+      第三種商業區: [70, 300],
+    }),
+    蘆洲都市計畫: book("第三點", "2022-05-05", "8c87eca730f4002b7fede1facbf25802", {
+      住宅區: [50, 200],
+      商業區: [60, 320],
+    }),
+    五股都市計畫: book("第三點", "2020-12-09", "81abc92811fb6876f05932b9ae46fa3e", {
+      住宅區: [50, 200],
+      商業區: [70, 300],
+    }),
+    淡水都市計畫: book("第四點", "2020-11-30", "8c137af2735f10ce0dd8324ba9fe9874", {
+      住宅區: [50, 200],
+      商業區: [70, 320],
+    }),
+  };
+  /* 這個計畫、這個分區的上限；沒收錄回 null。narrow 是臨路不到 8 公尺時的容積率（比一般上限低才有）。 */
+  function planLimit(plan, zone) {
+    var b = Object.prototype.hasOwnProperty.call(PLANS, plan || "") ? PLANS[plan] : null,
+      z = b && Object.prototype.hasOwnProperty.call(b.zones, zone) ? b.zones[zone] : null;
+    if (!z) return null;
+    var living = zone.indexOf("住宅區") >= 0,
+      cap = b.road && b.road[living ? 0 : 1];
+    return {
+      cover: z[0],
+      far: z[1],
+      narrow: cap && cap < z[1] ? cap : null,
+      renewal: living && cap && cap < z[1] && z[1] >= 240 ? 240 : null,
+      rule: plan.replace("都市計畫", "") + "土管要點" + b.point,
+      date: b.date,
+      url: b.url,
+    };
+  }
   var BYLAWS = { 65000: NEWTAIPEI };
   // 臺灣省的 14 個縣市：代碼 10 開頭。金門、連江不屬於臺灣省，沒有收錄。
   function bylaw(code) {
@@ -144,6 +254,8 @@
     USE_COLOR: USE_COLOR,
     PROVINCE: PROVINCE,
     BYLAWS: BYLAWS,
+    PLANS: PLANS,
+    planLimit: planLimit,
     read: read,
     bylaw: bylaw,
   };

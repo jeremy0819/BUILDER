@@ -327,7 +327,7 @@
     return "建蔽率 " + z[1] + "% 容積率 " + z[2] + "%";
   }
   // 按下去會帶進試算，出處一起帶過去，「法規條件」才說得出數字從哪裡來。
-  function askButton(z, esc, from) {
+  function askButton(z, esc, from, label) {
     return (
       '<button type="button" data-ask="' +
       words(z) +
@@ -336,18 +336,19 @@
       '" data-from="' +
       esc(from) +
       '">' +
-      esc(z[0]) +
+      esc(label || z[0]) +
       "：" +
       words(z) +
       "</button>"
     );
   }
-  function source(name, date, url, esc) {
+  function source(name, date, url, esc, verb) {
     return (
       '<p class="sbx-note">' +
       esc(name) +
       date +
-      ' 公告，<a href="' +
+      (verb || " 公告") +
+      '，<a href="' +
       esc(url) +
       '" target="_blank" rel="noopener noreferrer">看原文 ↗</a></p>'
     );
@@ -456,7 +457,23 @@
       " 更新）。之後變更過的看不出來，正式認定以分區證明為準。</p>"
     );
   }
-  /* 查得到分區、但容積率寫在各計畫書裡的城市：說得出分區、計畫和建蔽率上限，不給容積率。 */
+  /* 計畫書寫明的上限。臨路不到 8 公尺會再打折，這裡不知道路多寬，所以幾種情況都列，由使用者選。 */
+  function limitHtml(name, p, esc) {
+    var button = function (far, label) {
+      return askButton([name, p.cover, far], esc, p.rule, label && name + "，" + label);
+    };
+    return (
+      '<div class="chips col">' +
+      button(p.far, p.narrow && "臨路 8 公尺以上") +
+      (p.narrow ? button(p.narrow, "臨路不到 8 公尺") : "") +
+      (p.renewal ? button(p.renewal, "臨路 6 到 8 公尺的都更案") : "") +
+      "</div>" +
+      (p.narrow ? "<p>本站不知道這塊地臨多寬的路，請先量好再選。</p>" : "") +
+      '<p class="sbx-note">重劃、區段徵收、開發許可的地區另有計畫書，不適用這些數字。</p>' +
+      source(p.rule + "，", p.date, p.url, esc, " 起實施")
+    );
+  }
+  /* 查得到分區、但容積率寫在各計畫書裡的城市：計畫書讀過的給數字，沒讀過的只說分區、計畫和建蔽率上限。 */
   function localHtml(view, law) {
     var esc = view.esc,
       f = view.found,
@@ -478,7 +495,10 @@
       one
         .slice(0, 3)
         .map(function (item) {
-          var c = living(item.name);
+          var c = living(item.name),
+            known = N.planLimit(view.plan, item.name);
+          if (known)
+            return "<p>「" + esc(item.name) + "」，在" + plan + "範圍內。土管要點的上限：</p>" + limitHtml(item.name, known, esc);
           return (
             "<p>「" +
             esc(item.name) +
@@ -495,7 +515,7 @@
         })
         .join("") +
       (one.some(function (item) {
-        return living(item.name);
+        return living(item.name) && !N.planLimit(view.plan, item.name);
       })
         ? "<p>" +
           esc(law.far) +
@@ -661,7 +681,7 @@
       body +
       '<p class="sbx-note">試算目前用' +
       esc(view.now) +
-      (view.isDefault ? "，這是預設值，不是這塊地的資料。" : "。") +
+      (view.isDefault ? "。" + esc(view.isDefault) + "是預設值，不是這塊地的資料。" : "。") +
       "</p>"
     );
   }
@@ -698,15 +718,19 @@
       ];
     }
     var item = f.inside[0] || f.near[0],
-      z = item && limitOf(view.code, item.name);
+      z = item && limitOf(view.code, item.name),
+      known = item && N.planLimit(view.plan, item.name);
+    if (known) z = [item.name, known.cover, known.far, known.narrow ? "臨路不到 8 公尺 " + known.narrow + "%" : ""];
     return [
       label,
       !item
         ? "不在分區範圍"
         : (f.inside.length ? "" : "旁邊是") +
           esc(item.name) +
-          (f.inside.length > 1 ? " 等 " + f.inside.length + " 種" : "") +
-          (z ? "<small>建蔽率 " + z[1] + "%、容積率 " + z[2] + "%" + (z[3] ? "，有附帶條件" : "") + "</small>" : "") +
+          (f.inside.length > 1 ? "<small>還碰到" + names(f.inside.slice(1), esc) + "，以下是第一種的數字</small>" : "") +
+          (z
+            ? "<small>建蔽率 " + z[1] + "%、容積率 " + z[2] + "%" + (known ? z[3] && "，" + z[3] : z[3] ? "，有附帶條件" : "") + "</small>"
+            : "") +
           (view.plan ? "<small>" + esc(view.plan) + "</small>" : ""),
     ];
   }
@@ -723,6 +747,39 @@
     if (view.state !== "ready" || !name || f.inside.length !== 1) return null;
     return { name: f.inside[0].name, from: name + "使用分區圖（" + view.date + "）" };
   }
+  /* 這塊地查到的分區，給試算結果上方的提醒用：碰到哪幾種、一般能不能蓋住宅、上限多少。判斷不了就回 null。
+     上限只收讀過公告原文的；碰到兩種以上就不給上限，因為不知道各占多少。 */
+  var NO_HOME = /用地|道路|步道|公園|綠地|河川|行水|保護區|農業區/;
+  function siteOf(view) {
+    var land = N.read(view.paint),
+      f = view.found,
+      label = CITIES[city(view.code)] || BY_TOWN[city(view.code)];
+    if (land.state === "ready") {
+      var one = land.limits.length === 1 ? land.limits[0] : null;
+      return {
+        names: [[land.zone, land.use].filter(Boolean).join("，")],
+        blocked: !!land.use && !/建築用地/.test(land.use),
+        cap: one ? { cover: one[1], far: one[2], rule: N.NONURBAN.rule } : null,
+      };
+    }
+    if (view.state !== "ready" || view.rough || !label || !f.inside.length) return null;
+    var names = f.inside.map(function (n) {
+        return n.name;
+      }),
+      z = names.length === 1 ? limitOf(view.code, names[0]) : null,
+      known = names.length === 1 ? N.planLimit(view.plan, names[0]) : null;
+    return {
+      names: names,
+      blocked: names.every(function (n) {
+        return NO_HOME.test(n);
+      }),
+      cap: known
+        ? { cover: known.cover, far: known.far, rule: known.rule }
+        : z
+          ? { cover: z[1], far: z[2], rule: label.name + "的公告" }
+          : null,
+    };
+  }
   var api = {
     TOWNS: TOWNS,
     CITIES: CITIES,
@@ -734,6 +791,7 @@
     html: html,
     brief: brief,
     zoneOf: zoneOf,
+    siteOf: siteOf,
   };
   root.LandZoning = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

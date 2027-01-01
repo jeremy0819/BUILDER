@@ -19,6 +19,7 @@ v1.1 合約的已知缺口：不含逐層樓板表（floors），故「從合約
 
 import hashlib
 import json
+import math
 
 from core.redcf.capacity import calc_容積查核, 平方米換坪
 from core.redcf.efficiency import calc_坪效
@@ -36,6 +37,8 @@ _容差_絕對 = 0.5
 _容差_比率 = 1e-6
 最小車位樓板 = 30.0   # m²／個。實案約 50，機械車位較小；低於這個值多半是填錯
 單價上限 = (("住宅單價", 1000, "坪"), ("車位單價", 5000, "個"), ("營造單價", 200, "坪"))   # 超過多半是把元當成萬元填
+費用欄 = ("拆除費用", "鑽探費用", "鄰房鑑定費用", "其他工程費用", "容積移轉費用")
+最小百分比 = 0.01       # 地主分不到 1% 不合常理，多半是把六成填成 0.6
 _比率欄位 = {"efficiency_ratio", "shared_cost_ratio", "owner_return_ratio",
              "return_rate", "value_multiple"}
 
@@ -66,6 +69,9 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
     for 欄, 上限, 單位 in 單價上限:
         if P.get(欄, 0) > 上限:
             add("PRICE_UNIT", "warn", f"{欄} {P[欄]:,.0f} 萬／{單位}，遠高於一般行情，請確認單位是萬元，不是元", "total_sales" if 欄 != "營造單價" else "shared_cost")
+    for 欄 in 費用欄:
+        if P.get(欄, 0) > max(投["總銷"], 1):
+            add("PRICE_UNIT", "warn", f"{欄} {P[欄]:,.0f} 萬，比全案總銷還多，請確認單位是萬元，不是元", "shared_cost")
     if 最大層 > P["基地面積"] + 0.5:
         add("SLAB_OVER_SITE", "error", f"有一層樓板 {最大層:,.0f} m²，比基地 {P['基地面積']:,.0f} m² 還大，請檢查建蔽率或標準層樓板", "used_floor_area")
     if 最大地下層 > P["基地面積"] + 0.5:
@@ -81,8 +87,14 @@ def _input_warnings(engine: dict, 容: dict, 坪: dict, 投: dict) -> list:
         add("PARKING_WITHOUT_BASEMENT", "warn", f"沒有地下室，但總銷算進 {車位:,.0f} 個車位。如果不是平面或機械車位，請把車位數改成 0", "total_sales")
     比例, 利潤 = P.get("地主分配比例"), 投["建商利潤"]
     if 利潤 is not None:
+        零分 = 投["總銷"] * (1 - 投["共負比"])      # 地主一坪都不分時建商的損益；小於 0 就沒有打平點
+        沒算 = "、".join(欄.replace("費用", "") for 欄 in 費用欄[:3] if not P.get(欄))
+        上限 = (f"地主分到 {math.floor((1 - 投['共負比']) * 1000) / 10:.1f}% 是上限，再多建商就虧錢；這時建商沒有利潤，不是建議的比例"
+              + (f"。{沒算}還沒算，實際的上限更低" if 沒算 else "")) if 零分 > 0 else f"總銷不夠付成本，地主一坪都不分，建商也虧 {-零分:,.0f} 萬"
         add("JOINT_SPLIT", "info" if 利潤 >= 0 else "error", f"按總銷分，地主 {比例 * 100:.4g}%、建商 {100 - 比例 * 100:.4g}%。成本由建商出，扣掉後建商{'賺' if 利潤 >= 0 else '虧'} {abs(利潤):,.0f} 萬，"
-            f"投報率是建商的。地主分到 {max(0.0, 1 - 投['共負比']):.1%} 時建商剛好打平", "return_rate")
+            f"投報率是建商的。{上限}", "return_rate")
+        if 比例 < 最小百分比:
+            add("SPLIT_LOOKS_SMALL", "warn", f"地主只分 {比例 * 100:.4g}%。這一欄填百分比的數字，六成要填 60，不是 0.6", "return_rate")
     elif 比例 is not None:
         add("SPLIT_NOT_USED", "warn", "地主分配比例只用在合建，這次沒有算進去", "owner_return_value")
     elif 投["模式"] == "合建" and not 投.get("G土地成本"):
@@ -126,6 +138,9 @@ def recompute_review(engine: dict) -> dict:
     案件類型, 自填 = engine.get("case_type", "都更"), P.get("財務覆寫", {}).get("營業稅率")
     head["trial_vat"] = {"amount": round(投["_明細"]["營業稅"], 0), "typed": 自填 is not None,
                          "rate": 營業稅適用率(自填, 投["模式"], 案件類型)}      # None＝照財政部公式；數字＝房地總銷×rate
+    head["trial_loan"] = {"interest": round(投["D貸款利息"], 0), "build": round(投["_明細"]["建融利息"], 0),
+                          "land": round(投["_明細"]["土融利息"], 0),
+                          **投["_融資條件"]}
     if 案件類型 != "都更" or 投["模式"] != "全案管理":
         return {**head, "applicable": False, "reason": "送審口徑只用在都更的權利變換（全案管理）。"}
     floors = [f for f in engine["floors"] if f.get("啟用", True)]

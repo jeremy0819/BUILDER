@@ -148,10 +148,14 @@
     }
     q(".sm-generate").addEventListener("submit",generateDraft);
     q(".sm-generate").addEventListener("input",generateDraft);
-    [["基地面積","基地面積（㎡）",0.01,10000000],["容積率","容積率（填倍數，3 代表 300%）",0,20],["獎勵率","獎勵率（填倍數，0.3 代表 30%）",0,20],["容積移轉","容積移轉（㎡）",0,10000000]].forEach(function (field) {
+    /* 案件存的是倍數，畫面和首頁一樣填百分比。 */
+    function shownParam(input){ var v=draft.params[input.dataset.param]; return v==null?"":Number((v*input.dataset.per).toFixed(4)); }
+    [["基地面積","基地面積（㎡）",0.01,10000000],
+      ["容積率","容積率（%）",0,2000,100],["獎勵率","獎勵率（%）",0,2000,100],["容積移轉","容積移轉（㎡）",0,10000000]].forEach(function (field) {
       var label = document.createElement("label"); label.textContent = field[1]; var input = document.createElement("input");
-      input.type="number"; input.min=field[2]; input.max=field[3]; input.step="any"; input.required=true; input.value=draft.params[field[0]] == null ? "" : draft.params[field[0]];
-      input.dataset.param=field[0]; input.addEventListener("input",function () { if(input.validity.valid) draft.params[field[0]]=input.valueAsNumber; changed(valid()); });
+      input.type="number"; input.min=field[2]; input.max=field[3]; input.step="any"; input.required=true; input.dataset.per=field[4]||1;
+      input.dataset.param=field[0]; input.value=shownParam(input);
+      input.addEventListener("input",function () { if(input.validity.valid) draft.params[field[0]]=Number((input.valueAsNumber/input.dataset.per).toFixed(6)); changed(valid()); });
       label.appendChild(input); (intake && (field[0]==="基地面積"||field[0]==="容積率") ? intake.fields : q(".sm-site-inputs div")).appendChild(label);
     });
     q('[data-sm="overlay"]').addEventListener("change",function (e) { overlay=e.target.checked; draw(); });
@@ -159,7 +163,7 @@
     q('[data-sm="run"]').addEventListener("click",function () { if(valid()) session.retry(); });
     q('[data-sm="reset"]').addEventListener("click",function () {
       draft=JSON.parse(JSON.stringify(rec.engine)); selected=above>=0?above:0; syncForm(); draw(); edit();
-      host.querySelectorAll("[data-param]").forEach(function (i) { i.value=draft.params[i.dataset.param] == null ? "" : draft.params[i.dataset.param]; });
+      host.querySelectorAll("[data-param]").forEach(function (i) { i.value=shownParam(i); });
       session.reset();
     });
     q('[data-sm="skip"]').addEventListener("click",function (e) {

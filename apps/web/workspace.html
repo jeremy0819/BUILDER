@@ -258,7 +258,8 @@ function caseCard(pid, rec){
     <div class="sgrp">Core Output · 逐欄自 result</div>
     <div class="kpis">
       <div class="kpi"><div class="k">共負比</div><div class="v">${pct(snap.shared_cost_ratio)}</div></div>
-      <div class="kpi"><div class="k">投報率</div><div class="v">${pct(snap.return_rate)}</div></div>
+      <div class="kpi"><div class="k">${CaseBus.returnLabelOf(rec.engine)}</div><div class="v">${pct(snap.return_rate)}</div>
+        <div class="k">${rec.engine?CaseBus.returnCaveat(rec.engine):""}</div></div>
       <div class="kpi"><div class="k">健檢</div><div class="v">${esc(snap.warnings_n)}</div></div>
     </div>
     <div class="sgrp">Workflow State · 事實</div>
@@ -282,7 +283,7 @@ function renderList(){
   });
   $("cases").innerHTML = order.length
     ? order.map(pid => caseCard(pid, s.projects[pid])).join("")
-    : `<div class="empty">尚無案件——匯入一份 v2.1 案件 JSON 開始。<br><span style="font-size:11.5px">（可用 schemas/examples/v2/v2_1_案例D_權變示範.json 測試）</span></div>`;
+    : `<div class="empty">尚無案件——匯入一份 v2.1 案件 JSON 開始。<br><span style="font-size:11.5px">沒有案件檔的話，從首頁填四個數字就能存成案件。</span></div>`;
 }
 function openCase(pid){
   if(!loadStore().projects[pid]) return;
@@ -309,7 +310,9 @@ function toSandbox(pid){
   localStorage.setItem("uros.bridge.case", JSON.stringify(bridge));
   location.href="os-simulator.html";
 }
-function removeCase(pid){ if(confirm("刪除此案件？\n會一併刪掉這台瀏覽器裡的清冊、地點、期限與草稿。操作紀錄只能新增不能刪，會留著；你電腦裡的原始檔案不受影響。")){ delProject(pid); renderList(); } }
+function removeCase(pid){ if(confirm("刪除此案件？\n會一併刪掉這台瀏覽器裡的清冊、地點、期限與草稿。"
+  +"操作紀錄只能新增不能刪，會留著，裡面可能有地主姓名，之後的備份檔也會帶出來。"
+  +"\n要把電腦交給別人，請到首頁右上角「更多」按「清除這台裝置的資料」。\n你電腦裡的原始檔案不受影響。")){ delProject(pid); renderList(); } }
 function exportCase(pid){
   const rec=loadStore().projects[pid]; if(!rec) return;
   const blob=new Blob([JSON.stringify(rec.wf,null,2)],{type:"application/json"});

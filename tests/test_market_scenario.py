@@ -108,7 +108,7 @@ def test_沒有穩定關係的縣市_只有庫存沒有房價():
 
 def test_行政區只給庫存事實_推算仍用縣市():
     town = run_market_scenario({"area": "00001010"}, SMALL)
-    assert town["town"] == {"stock": 90, "sales": 30, "supply": 12, "months": 36}
+    assert town["town"] == {"stock": 90, "sales": 30, "supply": 12, "months": 36, "few_sales": False}
     assert town["years"] == run()["years"]
 
 

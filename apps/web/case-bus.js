@@ -146,6 +146,22 @@
     return engine;
   }
 
+  /* 投報率是誰的：買地自己蓋，或合建談定了分配比例，算出來的是建商的利潤；其餘是全案的。
+     每一頁都用這裡的名字，同一個數字不能有兩種叫法。 */
+  function returnLabel(mode, 土地成本, 分配比例) {
+    return mode === "合建" && (Number(土地成本) > 0 || Number(分配比例) > 0) ? "建商投報率" : "全案投報率";
+  }
+  function returnLabelOf(engine) {
+    var P = (engine && engine.params) || {};
+    return returnLabel(engine && engine.mode, P.土融土地成本, P.地主分配比例);
+  }
+  /* 合建還沒填分配比例：投報率沒有扣掉建商那一份，不能拿來跟別的案子排名。 */
+  function returnCaveat(engine) {
+    var P = (engine && engine.params) || {};
+    return engine && engine.mode === "合建" && !(Number(P.土融土地成本) > 0) && !(Number(P.地主分配比例) > 0)
+      ? "還沒扣建商要分的那一份，不能比" : returnLabelOf(engine) === "建商投報率" ? "建商利潤÷總成本" : "地主分回÷共同負擔";
+  }
+
   /* 案件的計算輸入 → 首頁表單。表單只有這幾欄，案件的輸入比表單多。 */
   function formOf(rec) {
     var P = rec.engine.params || {}, floors = rec.engine.floors || [];
@@ -155,6 +171,9 @@
     var typical = floors.filter(function (f) { return /^\d+F$/.test(name(f)); })[0];
     var percent = function (v) { return Math.round((v || 0) * 1e6) / 1e4; };
     var 有 = function (v) { return v != null ? v : ""; };
+    /* 案件只存樓板。建蔽率照「標準樓板÷可建面積」還原，不能一律顯示預設的 50%。 */
+    var 可建 = (P.基地面積 || 0) - (P.人行廣場 || 0);
+    var 建蔽 = typical && typical.樓板 > 0 && 可建 > 0 ? Math.round(typical.樓板 / 可建 * 1e4) / 100 : defaults().建蔽率;
     return {
       案件名稱: P.案件名稱, 基地面積: P.基地面積, 人行廣場: P.人行廣場,
       容積率: percent(P.容積率), 獎勵率: percent(P.獎勵率), 公設比: percent(P.公設比),
@@ -162,7 +181,7 @@
       地價: P.地價, 土地成本: P.土融土地成本,
       地主分配比例: P.地主分配比例 != null ? percent(P.地主分配比例) : "",
       拆除費用: 有(P.拆除費用), 鑽探費用: 有(P.鑽探費用), 鄰房鑑定費用: 有(P.鄰房鑑定費用), 其他工程費用: 有(P.其他工程費用),
-      地上樓層: above || defaults().地上樓層, 地下樓層: below, 標準樓板: typical ? typical.樓板 : null, 建蔽率: defaults().建蔽率,
+      地上樓層: above || defaults().地上樓層, 地下樓層: below, 標準樓板: typical ? typical.樓板 : null, 建蔽率: 建蔽,
       計容比: typical && typical.計容積 > 0 ? percent(typical.計容積 / typical.樓板) : defaults().計容比,
       case_type: (rec.snap && rec.snap.case_type) || "urban_renewal",
       mode: rec.engine.mode || "全案管理",
@@ -184,8 +203,10 @@
   /* 修改既有案件：只換 keys 列出的欄位，其餘原樣保留。
      不能用 buildEngine 重組——清冊、店舖、車位、逐層樓板、財務覆寫都不在表單上，重組就會被清掉。 */
   function editEngine(engine, form, keys) {
-    var next = JSON.parse(JSON.stringify(engine)), built = buildEngine(form);
     var touched = function (k) { return keys.indexOf(k) >= 0; };
+    /* 只改建蔽率時，樓板要照新的建蔽率重推；存下來的樓板是用舊的推的。 */
+    if (touched("建蔽率") && !touched("標準樓板")) form = Object.assign({}, form, { 標準樓板: null });
+    var next = JSON.parse(JSON.stringify(engine)), built = buildEngine(form);
     var derivedParking = engine.params.車位數 === 推車位(engine.floors);
     var sameHouseholds = next.params.權變戶數 === next.params.戶數;
     keys.forEach(function (k) {
@@ -260,7 +281,7 @@
                       tdr_transfer_sqm: eng.params.容積移轉 },
               public_ratio: eng.params.公設比 },
       engine: eng, decision: null, roster: [], view: view, cashflow: boundCashflow(o.cashflow,ih,R.core_version),
-      defaults: o.defaults || [], price_source: o.price_source || null, demo: false, dirty: true
+      defaults: o.defaults || [], price_source: o.price_source || null, loan: o.loan || null, demo: false, dirty: true
     };
   }
 
@@ -278,6 +299,9 @@
     next.engine = eng;
     if (o.defaults) next.defaults = o.defaults;   // 哪些輸入還是預設值，會議摘要要講得出來
     if ("price_source" in o) next.price_source = o.price_source;   // 房價是從哪個行情帶進來的
+    // 貸款說明裡有利息金額：條件或版本變了又沒有附新的，就不能留著舊的。
+    if ("loan" in o) next.loan = o.loan;
+    else if (ih !== (rec.snap && rec.snap.input_hash) || (R.core_version || "") !== (rec.snap && rec.snap.core_version)) next.loan = null;
     next.view = next.view || {};
     VIEW_KEYS.forEach(function (k) { next.view[k] = (k in R) ? R[k] : null; });
     next.view.warnings = (R.warnings || []).map(function (w) {
@@ -374,7 +398,7 @@
           { label: "銷售坪數", value: 取(v, "saleable_area"), unit: "坪", source: "core" },
           { label: "坪效", value: 取(v, "efficiency_ratio"), unit: "x", source: "core" },
           { label: "共同負擔比", value: 取(v, "shared_cost_ratio"), unit: "ratio", source: "core" },
-          { label: "全案投報率", value: 取(v, "return_rate"), unit: "ratio", source: "core" }
+          { label: returnLabelOf(rec && rec.engine), value: 取(v, "return_rate"), unit: "ratio", source: "core" }
         ]
       },
       people: {
@@ -422,12 +446,15 @@
     if (dc === UNKNOWN_CORE) return { bound: false, reason: "core_version_unknown" };
     if (!sn.core_version) return { bound: false, reason: "snapshot_core_version_missing" };
     if (dc !== sn.core_version) return { bound: false, reason: "core_version_mismatch" };
+    /* 判定規則改過（虧錢的案子以前會判 GO），舊版算的判定不能當成現在的結論。 */
+    if (runningCore() && dc !== runningCore()) return { bound: false, reason: "core_outdated" };
     return { bound: true, reason: "ok" };
   }
   var BIND_NOTE = {
     no_decision: "尚未產生判定",
     hash_mismatch: "輸入已變更，需重算",
     core_version_unknown: "判定未記錄 Core 版本，需重算",
+    core_outdated: "判定是舊版算的，需重算",
     core_version_mismatch: "判定由其他 Core 版本算出，需重算",
     snapshot_core_version_missing: "快照未記錄 Core 版本"
   };
@@ -438,11 +465,10 @@
 
      另附**陳舊**判斷。這與 N1 的「綁定」是兩件不同的事，很容易混為一談：
        · 綁定（decisionBinds）＝ decision 與**快照**是不是同一對（同輸入、同 Core）。
-         0.4.0 的判定配 0.4.0 的快照，是一致的歷史配對，**綁得上**。
+         0.4.0 的判定配 0.4.0 的快照是一致的歷史配對，但現行 Core 已經換版，**不再顯示**（2027-01-01）。
        · 陳舊（stale）＝ 這份快照是不是由**現行** Core 算的。
          0.4.0 的快照在現行 Core 之下就是舊的——數字沒錯，但公式已經換過。
-     示範案就是「綁得上但陳舊」：畫面同時出現現行 core 徽章與舊版的 STOP，
-     不標出來會讓人以為那是現在這版算的。 */
+     數字可以標「來自舊版快照」繼續看；判定不行，因為判定規則本身改過。 */
   function runningCore() {
     try { return (self.UROS_VERSION && self.UROS_VERSION.core) || ""; } catch (e) { return ""; }
   }
@@ -478,7 +504,7 @@
     }
     var 映射 = { "允建容積": "allow_floor_area", "容積餘量": "remaining_floor_area",
       "銷售坪數": "saleable_area", "坪效": "efficiency_ratio", "共同負擔比": "shared_cost_ratio",
-      "全案投報率": "return_rate", "地主分回比": "owner_return_ratio", "判定": "verdict",
+      "全案投報率": "return_rate", "建商投報率": "return_rate", "地主分回比": "owner_return_ratio", "判定": "verdict",
       "完工機率": "completion_probability", "決策急迫度": "decision_urgency" };
     STEP_ORDER.forEach(function (s) {
       sv[s].items.forEach(function (it) {
@@ -696,6 +722,7 @@
     BASIC: BASIC, ADVANCED: ADVANCED, SPLIT: SPLIT, COSTS: COSTS, FIELDS: FIELDS, STEP_ORDER: STEP_ORDER,
     VIEW_KEYS: VIEW_KEYS, DERIVED_OUTPUTS: DERIVED_OUTPUTS,
     defaults: defaults, buildEngine: buildEngine, formOf: formOf, editEngine: editEngine, buildRecord: buildRecord,
+    returnLabel: returnLabel, returnLabelOf: returnLabelOf, returnCaveat: returnCaveat,
     decisionBinds: decisionBinds, BIND_NOTE: BIND_NOTE,
     buildSandboxBridge: buildSandboxBridge, syncSandboxBridge: syncSandboxBridge,
     BRIDGE_KEY: BRIDGE_KEY, BRIDGE_OPTOUT_KEY: BRIDGE_OPTOUT,

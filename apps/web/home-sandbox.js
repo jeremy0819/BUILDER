@@ -1196,7 +1196,7 @@
         big("分回價值", num(mine.return_value) + "<small>萬元</small>") +
         '<div class="sbx-rows">' +
         row("更新前權利價值（示範假設）", num(mine.pre_value) + " 萬元") +
-        row("權值比例，依都更條例 §56", pct(mine.value_share)) +
+        row("權值比例，依都更條例第 52 條", pct(mine.value_share)) +
         row("地主分回總額", num(r.owner_return_value) + " 萬元") +
         "</div>" +
         '<details class="sbx-more"><summary>各類住戶的分回</summary><table class="sbx-table"><caption>單位：萬元</caption>' +

@@ -59,6 +59,66 @@ const cors = { "access-control-allow-origin": "*" },
   FLAT = tile([128, 40, 0, 255]),
   RED = tile([200, 60, 40, 255]),
   CLEAR = tile([0, 0, 0, 0]);
+// 第三輪測試人員回報的問題（審查文件 E46–E58）。
+async function thirdReview() {
+  const v = await visit({ sample: false }),
+    { page } = v,
+    heads = () => page.locator("#heads-up").innerText(),
+    settled = () => page.waitForFunction(() => HomeCore.ready() && HomeWork.latest(), null, { timeout: 120000 }),
+    ask = async (text) => {
+      await v.ask(text);
+      await page.waitForFunction((t) => document.getElementById("ask-out").textContent.includes(t), text, { timeout: 30000 });
+      return v.said();
+    };
+  await ask("23.97531, 120.95454");
+  await ask("基地 300 坪 容積率 300 房價 95 20 戶");
+  await settled();
+  check((await heads()) === "", "numbers typed for this site raise no warning about another site");
+  await ask("25.02934, 121.53996");
+  await page.waitForFunction(() => /你換了地點/.test(document.getElementById("heads-up").textContent), null, { timeout: 30000 });
+  check(/還是上一個地方的/.test(await heads()), "moving to another site says which numbers belong to the last one");
+  await page.locator('#heads-up [data-heads="keep"]').click();
+  check(!/你換了地點/.test(await heads()), "the person can say the numbers still apply");
+  const over = (await heads()).match(/建蔽率用 50%，比「[^」]+」的上限 (\d+)% 高/);
+  check(over, "a building coverage above the zone's limit is pointed out");
+  await page.locator('#heads-up [data-heads="建蔽率"]').click();
+  await page.waitForFunction((n) => HomeWork.latest() && Number(HomeWork.form().建蔽率) === n, Number(over[1]), { timeout: 30000 });
+  check(!/建蔽率用/.test(await heads()), "one click applies the limit, and the warning goes away");
+
+  await v.ask("利息算多少");
+  await page.waitForFunction(() => /貸款利息 [\d,]+ 萬/.test(document.querySelector("#ask-out .faq-core").textContent), null, { timeout: 60000 });
+  check(/年利率/.test(await v.said()) && /不是銀行核定/.test(await v.said()), "a loan question shows the loan terms this case used");
+  check(/營業稅/.test(await ask("營業稅怎麼算")), "a tax question is answered with the tax rule");
+  check((await ask("哈囉在嗎")).includes("哈囉在嗎"), "a question it cannot read is quoted back");
+  check(/還沒有存/.test(await ask("存成案件")), "asking to save does not pretend that it saved");
+
+  await page.locator("#case-name").fill("測試案");
+  await page.locator("#btn-go:not([disabled])").click();
+  await page.waitForURL("**/dashboard.html");
+  await page.evaluate(() => {
+    const store = CaseBus.readStore(), rec = store.projects[CaseBus.activePid()];
+    rec.roster = [{ 土地所有權人: "合成甲" }];
+    rec.wf.tasks = [{ task_id: "t1", title: "再拜訪合成甲", status: "todo", owner_role: "整合人" }];
+    rec.snap.core_version = "0.9.0";
+    CaseBus.replace(rec.pid, rec);
+  });
+  await page.goto(origin + "/meeting.html");
+  await page.waitForFunction(() => /合成甲/.test(document.getElementById("meeting-case").textContent));
+  check(/年利率/.test(await page.locator("#meeting-inputs").innerText()), "the meeting brief lists the loan terms");
+  await page.locator("#meeting-mask").check();
+  const masked = await page.locator("#meeting-case").innerText();
+  check(!masked.includes("合成甲") && masked.includes("地主 1 號"), "names can be hidden before printing");
+
+  await page.goto(origin + "/index.html#entry");
+  await v.until((d) => d.ready);
+  await settled();
+  check(/計算核心 0\.9\.0 算的.*當時投報率/.test(await page.locator("body").innerText()), "a case from an older Core says so, with the return it had then");
+  await page.evaluate(() => localStorage.clear());
+  await page.locator("#btn-go:not([disabled])").click();
+  check(/已經被刪除/.test(await page.locator("#start-title").innerText()), "a case deleted in another tab is not silently written back");
+  check(v.errors.length === 0, "no unhandled errors in the third review");
+}
+
 async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed, sample = true, touch = false, paint = {} } = {}) {
   // 每組用自己的瀏覽器：同一個瀏覽器的 3D 頁面共用一個繪圖程序，會互相排隊，慢的主機上一次點擊等過 30 秒。
   const browser = await chromium.launch({
@@ -181,7 +241,7 @@ async function visit({ viewport = { width: 1440, height: 900 }, down = [], seed,
 }
 try {
   const groups = { desktop, offlinePhone, riskDrill, savedCase, consentRoute, siteQuestions, marketScenario, expertReview, caseFiles,
-    outline, touchOutline, secondReview, simulatedPrice, jointAndCosts, ruleStatus };
+    outline, touchOutline, secondReview, simulatedPrice, jointAndCosts, ruleStatus, thirdReview };
   const only = process.argv.slice(2); // 本機只想重跑幾組時，把組名接在後面
   for (const name of only) await groups[name]();
   // 各組互不影響，可以同時跑。但每組都開一個 3D 頁面，六組一起跑時 CI 主機曾經忙到有一頁 30 秒內沒載完，所以分批。
@@ -190,7 +250,7 @@ try {
     [savedCase, consentRoute, siteQuestions],
     [marketScenario, expertReview, caseFiles],
     [outline, touchOutline],
-    [secondReview, simulatedPrice],
+    [secondReview, simulatedPrice, thirdReview],
     [jointAndCosts, ruleStatus],
   ];
   assert.deepEqual(new Set(batches.flat()), new Set(Object.values(groups)), "每一組都要排進批次，不然自動檢查不會跑到");
@@ -405,7 +465,7 @@ async function desktop() {
   const brief = await v.said();
   check(
     ["位置", "行情", "試算", "還沒確認的事", "預售中位數", "共同負擔比"].every((w) => brief.includes(w)) &&
-      /還沒對照官方資料/.test(brief) &&
+      /還沒對過官方文件/.test(brief) && /項待確認/.test(brief) &&
       (await page.locator("#area-price").isHidden()),
     "one question gathers place, prices, Core figures and what is still unconfirmed",
   );
@@ -579,7 +639,7 @@ async function siteQuestions() {
   check(true, "typing another price drops the old source");
 
   await v.ask("桃園市桃園區 容積率 建蔽率");
-  check((await v.said()).includes("這是預設值，不是這塊地的資料"), "assumed ratios are never shown as the site's own");
+  check(/是預設值，不是這塊地的資料/.test(await v.said()), "assumed ratios are never shown as the site's own");
   await page.locator("#area-say details summary").first().click();
   await page.locator('#area-say [data-ask*="容積率 200%"]').first().click();
   await v.answered();
@@ -985,8 +1045,8 @@ async function jointAndCosts() {
 
   await page.locator('[data-val="合建"]').click();
   await page.waitForFunction(() => /還沒填地主分配比例/.test(document.getElementById("premises").textContent), null, { timeout: 60000 });
-  check(/營業稅用房屋總銷（不含車位）的 2% 概算，是 [\d,]+ 萬/.test(await text("#review-cost")), "joint building says its tax is a 2% estimate");
-  check(/全案投報率/.test(await text("#ro-grid")), "without a split the return is still labelled as the whole project's");
+  check(/營業稅用房地總銷（不含車位）的 2% 概算，是 [\d,]+ 萬/.test(await text("#review-cost")), "joint building says its tax is a 2% estimate");
+  check(/建商投報率\s*先填地主分配比例/.test(await text("#ro-grid")), "without a split the return is withheld instead of looking too good");
   await fill("地主分配比例", 45);
   const split = await latest();
   check(split.p.地主分配比例 === 0.45 && Math.abs(split.r.owner_return_value - split.r.total_sales * 0.45) < 1, "the owners get the agreed share of the sales");
@@ -1423,7 +1483,7 @@ async function ruleStatus() {
   await v.answered();
   await settled();
   check(/待確認.*使用分區.*法定容積率/s.test(await v.said()), "the answer itself says which conditions are still open");
-  check((await marks()) === 3, "floor area, shared cost and return are each marked while a condition is open");
+  check((await marks()) === 4, "floor area, shared cost, the owners' share and return are each marked while a condition is open");
   const list = await page.locator("#rules").innerText();
   check(list.includes("6 項待確認") && (await page.locator("#rules details").count()) === 0, "every condition is listed and nothing is folded away");
   check(/國土測繪中心非都市土地圖.*地圖不能當證明/.test(await row("使用分區").innerText()), "a zone read from a map says the map is not proof");
@@ -1446,7 +1506,7 @@ async function ruleStatus() {
   await page.locator("#f-容積率").fill("230");
   await page.waitForFunction(() => /待確認/.test(document.querySelector('[data-rule="容積率"]').textContent), null, { timeout: 60000 });
   await settled();
-  check((await marks()) === 3, "changing a confirmed number puts it back to unconfirmed");
+  check((await marks()) === 4, "changing a confirmed number puts it back to unconfirmed");
 
   await page.locator("#btn-go:not([disabled])").click();
   await page.waitForURL("**/dashboard.html");

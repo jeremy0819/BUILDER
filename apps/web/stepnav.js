@@ -38,7 +38,7 @@
       if (全 && 全.value != null) return { label: "權變戶數", text: 全.value + " 戶", na: false };
       return { label: "同意進度", text: "—", na: true };
     }
-    var it = (group.items || []).filter(function (x) { return x.label === step.pick; })[0];
+    var it = (group.items || []).filter(function (x) { return x.label === step.pick || (step.key === "product" && /投報率$/.test(x.label)); })[0];
     if (!it || it.value == null) {
       /* 決策那格：說出「為什麼沒有值」。一個沉默的「—」會讓人以為系統壞了，
          而「需重算」是可行動的——這正是 N1 從嚴裁決要傳達給使用者的訊息。 */
@@ -52,7 +52,7 @@
     else if (typeof it.value === "number") t = Number(it.value).toLocaleString("en-US", { maximumFractionDigits: 0 })
       + (it.unit && it.unit !== "text" ? " " + it.unit : "");
     else t = String(it.value);
-    return { label: (step.key === "decision" ? "快照判定" : step.pick) + (step.key === "decision" && self.UROSCalibration ? " · " + self.UROSCalibration.label : ""), text: t, na: false };
+    return { label: (step.key === "decision" ? "快照判定" : it.label) + (step.key === "decision" && self.UROSCalibration ? " · " + self.UROSCalibration.label : ""), text: t, na: false };
   }
   var MAP = { "dashboard.html": 0, "evaluator.html": 1, "os-simulator.html": 2, "report.html": 3 };
 

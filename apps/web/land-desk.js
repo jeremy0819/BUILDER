@@ -259,6 +259,7 @@
   }
   function renderPlace() {
     W.zone(window.LandZoning.zoneOf(zoneView()));
+    W.site(window.LandZoning.siteOf(zoneView()));
     var links = S.linksFor(spot.county),
       name = spot.label || "全台灣";
     var groups = S.GROUPS.map(function (g) {
@@ -568,8 +569,8 @@
     var p = pricesOf(s),
       v = p && p.rows[0],
       mine = Number(W.form().住宅單價);
-    if (!v || !(mine > 0)) return "";
-    var where =
+    if (!(mine > 0) || (!v && !s.town)) return "";
+    var where = !v ? "這裡的預售成交太少，沒有可以比的" :
         mine > v[2] ? "高於四分之三的預售成交" : mine < v[1] ? "低於四分之三的預售成交" : "在預售成交的中間一半",
       sample = W.unset().indexOf("住宅單價") >= 0,
       from = W.priceSource();
@@ -616,7 +617,11 @@
         label: spot.town ? townLabel(spot.town) : spot.county || "",
         link: '到<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">官方圖台 ↗</a>',
         now: "建蔽率 " + num(f.建蔽率) + "%、容積率 " + (f.容積率 === "" ? "還沒填" : num(f.容積率) + "%"),
-        isDefault: f.容積率 !== "" && (unset.indexOf("容積率") >= 0 || unset.indexOf("建蔽率") >= 0),
+        isDefault: ["建蔽率", "容積率"]
+          .filter(function (k) {
+            return f[k] !== "" && unset.indexOf(k) >= 0;
+          })
+          .join("和"),
       }),
     );
   }
@@ -950,7 +955,7 @@
   // 買地自己蓋，或合建談定分配比例時，投報率是建商的。
   var metricLabel = function (k) {
     var f = W.form();
-    return k === "return_rate" && f.mode === "合建" && (Number(f.土地成本) > 0 || Number(f.地主分配比例) > 0) ? "建商投報率" : METRIC[k][0];
+    return k === "return_rate" ? window.CaseBus.returnLabel(f.mode, f.土地成本, f.地主分配比例) : METRIC[k][0];
   };
   var figure = function (r, k) {
     if (k === "value_multiple" && r && r[k] != null) return num(r[k], 2) + " 倍";
@@ -1038,7 +1043,7 @@
       : '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
   }
   function welcome() {
-    answer("", ["往下填四個數字，就會算這塊地能蓋多少、划不划算。想先看位置和行情，點地圖或輸入地址。", '<div class="start-chips">' + chips(CHIPS.slice(0, 3)) + "</div>"]);
+    answer("", ["往下填四個數字，就會算這塊地能蓋多少、划不划算。想先看位置和行情，點地圖或輸入地址。", '<div class="start-chips">' + chips(CHIPS.slice(0, 3).concat("高雄市 庫存")) + "</div>"]);
   }
 
   function whenCore(run) {
@@ -1420,7 +1425,7 @@
     }
     if (q.unknown) {
       answer(text, [
-        "看不懂「" + esc(q.unknown) + "」。這裡用固定規則比對，不是 AI，問法要貼近下面這些。",
+        "看不懂「" + esc(q.text.slice(0, 40)) + "」。這裡用固定規則比對，不是 AI，問法要貼近下面這些。",
         chips(CHIPS),
       ]);
       return;
@@ -1519,6 +1524,13 @@
     });
     q.hints.forEach(function (text) {
       say.push(esc(text));
+    });
+    window.LandFaq.LIST.filter(function (f) {
+      return q.faq.indexOf(f.id) >= 0;
+    }).forEach(function (f) {
+      // 要用 Core 數字回答的，先放固定說明，算好再換掉。
+      var fixed = "<p>" + esc(f.say) + "</p>";
+      say.push((f.need ? '<div class="faq-core" data-need="' + f.need + '">' + fixed + "</div>" : fixed) + (f.chips ? chips(f.chips) : ""));
     });
     if (q.skipped.length) say.push("「" + esc(q.skipped.join("」「")) + "」不是基地面積，沒有套用。這一項請到試算的「其他條件」填。");
     if (q.leftover && (q.places.length === 1 || q.where) && !missing)
@@ -1662,8 +1674,20 @@
         q.changes.length ||
         q.metrics.length ||
         q.actions.indexOf("calc") >= 0 ||
-        q.actions.indexOf("fit") >= 0 ||
-        q.actions.indexOf("save") >= 0;
+        q.actions.indexOf("fit") >= 0;
+    // 存檔要使用者自己按：先說還沒存，再指到按鈕。
+    if (q.actions.indexOf("save") >= 0)
+      say.unshift(
+        "<p><b>還沒有存。</b>" +
+          (W.missing() ? esc(W.missing()) + "。" : "請按「開發試算」最下面的「" + esc($("btn-go-label").textContent) + "」。") +
+          '</p><div class="sbx-btns"><button type="button" class="sbx-go" data-to="' +
+          (W.missing() ? "sec-dev" : "case-name") +
+          '">帶我去</button></div>',
+      );
+    var was = W.form(),
+      typed = keys.filter(function (k) {
+        return W.typed(k) !== "" && String(was[k]) !== String(q.params[k]);
+      });
     if (keys.length) {
       W.set(q.params, priceFrom && { text: priceFrom, place: spot.town, zone: zoneFrom });
       say.push(
@@ -1672,7 +1696,8 @@
             .map(function (k) {
               return (
                 esc(fieldText(k, q.params[k])) +
-                (k === "基地面積" && q.ping ? "（" + num(q.ping, q.ping % 1 ? 1 : 0) + " 坪）" : "")
+                (k === "基地面積" && q.ping ? "（" + num(q.ping, q.ping % 1 ? 1 : 0) + " 坪）" : "") +
+                (typed.indexOf(k) >= 0 ? "（原本 " + esc(fieldText(k, was[k]).replace(/^[^\d]*/, "")) + "）" : "")
               );
             })
             .join("、") +
@@ -1689,6 +1714,7 @@
     if (consenting && !q.laws.length) say.push('<div id="consent-say"><p class="sbx-status">Core 計算中…</p></div>');
     if (wantsDev) say.push('<div id="dev-say"><p class="sbx-status">Core 計算中…</p></div>');
     answer(text, say.filter(Boolean));
+    fillFaq(token);
     fillArea();
     if (q.address && !q.coord) searchPlace(q.where ? q.where.search : q.address, q.where);
     fillMarket();
@@ -1705,6 +1731,40 @@
     // 摘要已經列出位置與行情，下面那張卡就先收起重複的部分。
     place.classList.toggle("in-summary", summing && !q.address);
     if (summing) summarise(token);
+  }
+  // 貸款、營業稅、合建分配的答案要用 Core 剛算出的那一份。還沒填齊就說還差什麼。
+  function fillFaq(token) {
+    var hosts = out.querySelectorAll(".faq-core");
+    if (!hosts.length) return;
+    if (W.missing()) {
+      hosts[0].insertAdjacentHTML("beforeend", "<p>" + esc(W.missing()) + "。</p>");
+      return;
+    }
+    var put = function (html) {
+      if (token !== asked) return;
+      hosts.forEach(function (h) {
+        var text = html(h.getAttribute("data-need"));
+        if (text) h.innerHTML = text;
+      });
+    };
+    whenCore(function () {
+      return W.run({});
+    }).then(
+      function (m) {
+        put(function (need) {
+          var note = (m.result.warnings || []).filter(function (w) {
+            return w.code === "JOINT_SPLIT";
+          })[0];
+          var text = need === "loan" ? W.loanText(m.review) : need === "vat" ? W.vatText(m.review) : note ? note.message + "。" : "";
+          return text && "<p>" + esc(text) + "</p>";
+        });
+      },
+      function (error) {
+        put(function () {
+          return '<p class="sbx-warn">' + esc(W.why(error)) + "</p>";
+        });
+      },
+    );
   }
   function typoSay(typed, p) {
     return esc(p.county) + "沒有「" + esc(typed) + "」，改用「" + esc(p.town) + "」查。";

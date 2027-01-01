@@ -38,7 +38,7 @@ from core.redcf.timeline import (build_timeline, build_today, classify_milestone
     validate_milestones, load_statutory_deadlines, statutory_milestone)
 from core.redcf.workflow import (validate_workflow, migrate_workflow,
     derive_consent_state, derive_signability)
-from core.redcf.decision import (decide, validate_decision, calc_完工機率,
+from core.redcf.decision import (decide, explain_decision, validate_decision, calc_完工機率,
     load_stage_tree, load_decision_config, snapshot_matches, match_snapshot_in,
     MISMATCH_REASONS, UNKNOWN_CORE)
 from core.redcf.allocation import calc_選配映射, validate_household_outcome
@@ -99,7 +99,7 @@ __all__ = [
     # 案件管理層（M3-C Workflow OS）
     "validate_workflow", "migrate_workflow", "derive_consent_state",
     # 決策引擎（M4 推論層）
-    "decide", "validate_decision", "calc_完工機率", "load_stage_tree", "load_decision_config",
+    "decide", "explain_decision", "validate_decision", "calc_完工機率", "load_stage_tree", "load_decision_config",
     "snapshot_matches", "match_snapshot_in", "MISMATCH_REASONS", "UNKNOWN_CORE",
     # 傳動軸（M5.5 選配映射層）
     "calc_選配映射", "validate_household_outcome",

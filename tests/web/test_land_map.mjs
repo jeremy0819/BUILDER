@@ -132,7 +132,7 @@ check("every example chip and the placeholder are understood", () => {
 check("hostile input stays text", () => {
   const q = ask('<img src=x onerror=1> ' + "區".repeat(500));
   assert.ok(q.text.length <= 200);
-  assert.match(desk, /看不懂「" \+ esc\(q\.unknown\)/);
+  assert.match(desk, /看不懂「" \+ esc\(q\.text\.slice\(0, 40\)\)/);
   assert.match(desk, /'<p class="ask-q">' \+ esc\(question\)/);
 });
 
@@ -181,6 +181,7 @@ check("road prices are aggregates of at least 20 sales with no house number", ()
 const Z = require(resolve(root, "apps/web/land-zoning.js"));
 const ZONES = {63000: require(resolve(root, "apps/web/land-zones-taipei.js")), 68000: require(resolve(root, "apps/web/land-zones-taoyuan.js"))};
 const zoneView = (code, more) => ({esc: String, link: "到官方圖台", label: "某區", now: "建蔽率 55%、容積率 300%", isDefault: true, code, state: "none", ...more});
+const BANQIAO_HOME = [121.455, 25.0028];
 const zoneAt = (code, point, outline) => {
   const data = ZONES[Z.city(code)];
   return zoneView(code, {state: "ready", date: data.date, near: data.near, found: Z.locate(data, point, outline)});
@@ -200,7 +201,7 @@ check("zoning limits come from dated official documents, and every offered numbe
   const pages = [Z.html(zoneView("68000010")), Z.html(zoneView("63000030")), Z.html(zoneView("64000010"))];
   for (const page of pages) {
     const offers = [...page.matchAll(/data-ask="([^"]+)"/g)];
-    assert.ok(offers.length >= 10); assert.match(page, /這是預設值，不是這塊地的資料/);
+    assert.ok(offers.length >= 10); assert.match(page, /是預設值，不是這塊地的資料/);
     for (const [, q] of offers) assert.deepEqual(Object.keys(ask(q).params).sort(), ["容積率", "建蔽率"].sort(), q);
   }
   assert.match(pages[2], /沒有高雄市的分區範圍/); assert.match(pages[2], /以計畫書為準/);
@@ -294,6 +295,64 @@ check("the zone handed to the rule list is one zone with its source, or nothing"
   assert.equal(Z.zoneOf(zoneAt("63000030", [121.5355, 25.03])).name, "公園用地");
   assert.equal(Z.zoneOf(zoneView("63000030")), null);
   assert.equal(Z.zoneOf(zoneAt("68000010", [121.3135, 24.9893])), null, "a plan boundary is not a zone");
+});
+check("New Taipei: a point gets its zone and plan, and a limit only when that plan's rules were read", () => {
+  const data = require(resolve(root, "apps/web/zones/65000010.js"));
+  const at = (point, outline) => zoneView("65000010", {
+    state: "ready", date: data.date, near: data.near, found: Z.locate(data, point, outline), plan: Z.planAt(data, point),
+  });
+  assert.equal(Z.keyOf("65000010"), "65000010"); assert.equal(Z.fileOf("65000010"), "zones/65000010.js");
+  assert.equal(Z.fileOf("65000"), null, "a whole city has no single file");
+  const home = at(BANQIAO_HOME);
+  assert.deepEqual([home.found.inside.map(i => i.name), home.plan], [["住宅區"], "板橋都市計畫"]);
+  assert.match(Z.html(home), /臨路不到 8 公尺/); assert.match(Z.html(home), /2023-12-26/); assert.match(Z.brief(home)[1], /容積率 300%，臨路不到 8 公尺 200%/);
+  assert.deepEqual(Z.siteOf(home), {names: ["住宅區"], blocked: false, cap: {cover: 50, far: 300, rule: "板橋土管要點第五點"}});
+  // 計畫書沒讀過：只說分區、計畫和建蔽率上限，不給容積率。
+  const unread = at([121.4417, 25.0053]);
+  assert.equal(unread.plan, "板橋(浮洲地區)都市計畫"); assert.equal(Z.siteOf(unread).cap, null);
+  assert.ok(!/data-ask/.test(Z.html(unread)), "no far is offered for a plan nobody read"); assert.match(Z.html(unread), /浮洲地區/);
+  assert.equal(N.planLimit("板橋(浮洲地區)都市計畫", "第二種住宅區"), null); assert.equal(N.planLimit("板橋都市計畫", "不存在"), null);
+  // 農業區、道路用地不能蓋住宅，試算上方要提醒。
+  assert.equal(Z.siteOf(at([121.4485, 24.9934])).blocked, true);
+  // 描到兩種以上的分區：列出來，不給上限。
+  const k = 150 / 111000, [x, y] = BANQIAO_HOME, wide = at(BANQIAO_HOME, [[x - k, y - k], [x + k, y - k], [x + k, y + k], [x - k, y + k]]);
+  assert.ok(Z.siteOf(wide).names.length > 1); assert.equal(Z.siteOf(wide).cap, null); assert.match(Z.brief(wide)[1], /還碰到/);
+  for (const [name, plan] of Object.entries(N.PLANS)) {
+    assert.match(plan.url, /^https:\/\/[a-z.-]+\.ntpc\.gov\.tw\//, name); assert.match(plan.date, /^\d{4}-\d\d-\d\d$/);
+    for (const [zone, [cover, far]] of Object.entries(plan.zones)) {
+      assert.ok(cover > 0 && cover <= 100 && far >= cover && far < 1000, name + zone);
+      const limit = N.planLimit(name, zone);
+      assert.ok(limit.narrow === null || limit.narrow < far, name + zone);
+    }
+  }
+});
+check("questions with a fixed answer are answered, and do not change the inputs", () => {
+  const F = require(resolve(root, "apps/web/land-faq.js"));
+  const cases = {
+    "地主要分多少才打平": "split", "建商賺多少": "split", "房價多少才打平": "price", "建議售價": "price", "我家公寓30坪 重建可以分幾坪": "share",
+    "權變和合建哪個對地主比較好": "routes", "工期延誤 6 個月": "delay", "電梯和鋼筋交期要多久": "supply", "缺工怎麼辦": "tender",
+    "拆除費用要抓多少": "fees", "西屯 車位行情": "parking", "利息算多少": "loan", "營業稅怎麼算": "vat", "幫我清掉資料": "privacy", "這個網站可以做什麼": "about",
+  };
+  for (const [q, id] of Object.entries(cases)) { assert.deepEqual(ask(q).faq, [id], q); assert.deepEqual(ask(q).params, {}, q); }
+  assert.deepEqual(new Set(F.LIST.map(f => f.id)), new Set(Object.values(cases)), "every fixed answer has a test sentence");
+  for (const f of F.LIST) for (const q of f.chips || []) assert.equal(ask(q).unknown, null, q);
+  for (const word of ["AI 分析", "精準", "成功率"]) assert.ok(!F.LIST.some(f => f.say.includes(word)));
+  // 同一句裡有條件也有問題：條件照用，沒套用的要講。
+  const both = ask("地下4層 營造漲15% 工期延一年");
+  assert.deepEqual([both.params.地下樓層, both.changes[0].percent, both.faq], [4, 15, ["delay"]]);
+  assert.deepEqual([ask("地主分七成建商還有賺嗎").params.地主分配比例, ask("地主分七成建商還有賺嗎").faq], [70, ["split"]]);
+  assert.deepEqual(ask("電梯補助").topics, ["renew"]); assert.deepEqual(ask("拆除費用 500 萬").params, {拆除費用: 500});
+});
+check("landowner shares, one flat's size and the standard floor are read the way people write them", () => {
+  for (const q of ["地主六建商四", "六四分", "地主60建商40", "地主分 6 成", "分配比例 6:4"]) assert.equal(ask(q).params.地主分配比例, 60, q);
+  assert.equal(ask("地主五五分").params.地主分配比例, 50);
+  for (const q of ["我家公寓30坪 重建可以分幾坪", "30坪的公寓可以換幾坪"]) {
+    assert.equal(ask(q).params.基地面積, undefined, q); assert.equal(ask(q).hints.length, 1, q);
+  }
+  assert.ok(ask("老公寓 基地 150 坪").params.基地面積 > 495); assert.ok(ask("基地300坪 公寓").params.基地面積 > 991);
+  assert.deepEqual(ask("蓋25層 標準層樓板 300").params, {標準樓板: 300, 地上樓層: 25});
+  assert.equal(ask("容積率 200 房價 55 戶數 20").params.戶數, 20);
+  assert.equal(ask("房價跌一成半會賠嗎").changes[0].percent, -15);
 });
 check("without an exact position, or without the file, no zone is claimed", () => {
   const rough = zoneView("63000030", {rough: true});

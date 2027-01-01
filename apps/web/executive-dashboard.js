@@ -22,6 +22,7 @@
     }
     return points;
   }
+  function labelOf(key){var rec;if(key==='return_rate'&&root.CaseBus){rec=root.CaseBus.activeRecord();if(rec)return root.CaseBus.returnLabelOf(rec.engine);}return LABELS[key];}
   root.ExecutiveDashboard={sources:sources,labels:LABELS};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.ExecutiveDashboard;
   if(typeof document==='undefined')return;
@@ -33,7 +34,7 @@
   function detail(html){$('executive-evidence-body').innerHTML=html;$('executive-evidence').showModal();}
   function evidence(point,key){
     day=point.ts?date(point.ts):null;renderEvents();
-    detail('<p><b>'+esc(point.label)+'</b> · '+esc(date(point.ts))+'</p><p>'+esc(LABELS[key]||key||'資料')+'：'+esc(point.display[key]||point.cost_display[key]||'—')+'</p>'
+    detail('<p><b>'+esc(point.label)+'</b> · '+esc(date(point.ts))+'</p><p>'+esc(labelOf(key)||key||'資料')+'：'+esc(point.display[key]||point.cost_display[key]||'—')+'</p>'
       +'<p>來源：'+esc(point.source)+' · '+esc(point.source_id)+'</p><p>記錄版本：'+esc(point.recorded_core_version||'未記錄')+'；重播版本：'+esc(point.core_version)+'</p><p><code>'+esc(point.input_hash)+'</code></p>'
       +(point.error?'<p>'+esc(point.error)+'</p>':'')+'<p>以下為同日已登錄事件；時間相近不代表因果。</p><ul>'+events.filter(function(e){return date(e.ts)===day;}).map(function(e){return '<li>'+esc(e.text)+'</li>';}).join('')+'</ul><a href="'+(point.source==='scenario'||point.source==='adoption'?'evaluator.html#scenario-comparison':'dashboard.html')+'">查看 Workspace 來源 →</a>');
   }
@@ -44,7 +45,7 @@
       if(key==='agreed'){value=consentLabel;note='現場最新 · '+(facts.source==='recorded-events'?'逐戶事件':'快照彙總');}
       if(key==='funding_gap')note='尚無淨現金流契約';
       if(key==='owner_return_value')note='地主分回口徑 · '+note;
-      return '<button type="button" data-kpi="'+key+'"><span>'+LABELS[key]+'</span><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></button>';
+      return '<button type="button" data-kpi="'+key+'"><span>'+labelOf(key)+'</span><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></button>';
     }).join('');
     $('executive-kpis').querySelectorAll('button').forEach(function(button){button.onclick=function(){var key=button.dataset.kpi;
       if(key==='agreed'){detail('<p>'+esc(consentLabel)+' 戶 · 現場最新紀錄</p><p>期間查詢不會將目前同意數回填到過去日期；目前未保存完整同意數歷史。</p><a href="os-simulator.html#workflow-board">查看同意與接觸紀錄 →</a>');return;}
@@ -58,7 +59,7 @@
   }
   function renderChart(){
     var key=$('executive-metric').value,points=report.points,valid=points.filter(function(p){return Number.isFinite(p.values[key])&&p.ts;}),host=$('executive-chart');
-    text('executive-trend-title',LABELS[key]+'歷史');
+    text('executive-trend-title',labelOf(key)+'歷史');
     var runtimeLabel=root.UROS_RUNTIME_SOURCE==='same-origin'?'同源':root.UROS_RUNTIME_SOURCE==='cdn-fallback'?'CDN 備援':'來源未回報';
     text('executive-basis',report.basis==='stored-snapshot'?'查詢未完成 · 僅顯示已存快照，不重播或比較':(series==='adopted'?'案件快照／已採用事件':'方案建立時間，未必採用')+' · 依現行 Core '+report.core_version+' 重播 · '+runtimeLabel);
     text('executive-chart-note',valid.length+' 個有值時間點 · 相鄰點連線僅供閱讀');
@@ -75,7 +76,8 @@
     var x=function(p){return maxT===minT?(W+L-R)/2:L+(Date.parse(p.ts)-minT)/(maxT-minT)*(W-L-R);};
     var y=function(p){return maxV===minV?(H+T-B)/2:H-B-(p.values[key]-minV)/(maxV-minV)*(H-T-B);};
     var path='',wasValid=false;points.forEach(function(p){if(!Number.isFinite(p.values[key])||!p.ts){wasValid=false;return;}path+=(wasValid?' L ':' M ')+x(p)+' '+y(p);wasValid=true;});
-    host.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="group" aria-label="'+LABELS[key]+'時間序列"><path class="trend-grid" d="M'+L+' '+T+'V'+(H-B)+'H'+(W-R)+'"/><path class="trend-line" d="'+path+'"/>'
+    host.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="group" aria-label="'+labelOf(key)+'時間序列">'
+      +'<path class="trend-grid" d="M'+L+' '+T+'V'+(H-B)+'H'+(W-R)+'"/><path class="trend-line" d="'+path+'"/>'
       +valid.map(function(p){return '<g><circle tabindex="0" role="button" aria-label="'+esc(date(p.ts)+' '+p.display[key]+' '+p.label)+'" class="trend-point" data-point="'+esc(p.point_id)+'" cx="'+x(p)+'" cy="'+y(p)+'" r="5"/><title>'+esc(p.label+' · '+date(p.ts)+' · '+p.display[key])+'</title></g>';}).join('')
       +'<text x="'+x(dated[0])+'" y="'+(H-12)+'" text-anchor="'+(dated.length===1?'middle':'start')+'">'+esc(date(dated[0].ts))+'</text>'
       +(dated.length>1?'<text x="'+x(dated[dated.length-1])+'" y="'+(H-12)+'" text-anchor="end">'+esc(date(dated[dated.length-1].ts))+'</text>':'')
